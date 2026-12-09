@@ -1,0 +1,20 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: sile-store-xtream-downloader_web_1
+      APP_PORT: 8080
+
+  web:
+    # Built from src/xtream-downloader by .github/workflows/xtream-downloader.yml
+    image: ghcr.io/sili-dev/xtream-downloader:latest
+    restart: on-failure
+    stop_grace_period: 1m
+    user: "1000:1000"
+    environment:
+      DATA_DIR: /data
+      DOWNLOAD_ROOT: /downloads
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+      - ${UMBREL_ROOT}/data/storage/downloads:/downloads

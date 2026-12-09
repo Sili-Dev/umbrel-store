@@ -1,0 +1,16 @@
+# Plain Docker Compose (any Linux host, or Umbrel over SSH).
+# Note: this has no login of its own. Only expose it on your home network.
+services:
+  xtream-downloader:
+    build: .
+    # or, once you've pushed the image:  image: ghcr.io/sili-dev/xtream-downloader:latest
+    container_name: xtream-downloader
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "8765:8080"
+    volumes:
+      - ./data:/data
+      # Change the left side to the folder you want downloads to go into.
+      # On Umbrel this is the Downloads folder shown in the Files app:
+      - /home/umbrel/umbrel/data/storage/downloads:/downloads

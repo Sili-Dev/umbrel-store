@@ -20,7 +20,7 @@ if ($storeYml -notmatch '(?m)^name:\s*\S') { $errors.Add('umbrel-app-store.yml: 
 $ports = @{}
 $required = 'manifestVersion','id','category','name','version','tagline','icon','description','developer','website','port','submitter'
 
-$appDirs = Get-ChildItem $root -Directory | Where-Object { $_.Name -notin 'scripts','templates' -and -not $_.Name.StartsWith('.') }
+$appDirs = Get-ChildItem $root -Directory | Where-Object { $_.Name -notin 'scripts','templates','src','assets' -and -not $_.Name.StartsWith('.') }
 foreach ($dir in $appDirs) {
   $app = $dir.Name
   $manifest = Join-Path $dir.FullName 'umbrel-app.yml'

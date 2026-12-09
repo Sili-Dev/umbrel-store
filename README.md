@@ -8,9 +8,12 @@ show up alongside the official ones.
 
 ```
 umbrel-app-store.yml          # store id + display name
-sile-store-whoami/            # one folder per app, named <store-id>-<app>
+sile-store-xtream-downloader/ # one folder per app, named <store-id>-<app>
   umbrel-app.yml              #   app manifest (name, icon, port, description…)
   docker-compose.yml          #   containers to run
+src/xtream-downloader/        # source + Dockerfile for apps built here
+.github/workflows/            # GitHub Actions that build those images to ghcr.io
+assets/                       # app icons (served via raw.githubusercontent.com)
 templates/app/*.tmpl          # template used by scripts/new-app.ps1
 scripts/new-app.ps1           # scaffold a new app
 scripts/validate.ps1          # sanity-check the store before pushing
@@ -42,23 +45,35 @@ Then fill in the manifest and compose file, and run:
 ./scripts/validate.ps1
 ```
 
-## Publish
+## Apps
 
-```powershell
-git init; git add .; git commit -m "Initial store"
-git remote add origin https://github.com/<you>/<repo>.git
-git push -u origin main
-```
+| App | Port | Image |
+|-----|------|-------|
+| Xtream Downloader | 8765 | `ghcr.io/sili-dev/xtream-downloader` (built from `src/xtream-downloader`) |
 
-The repository must be public (or reachable by your Umbrel). In umbrelOS, add
-the repo URL as a community app store. Umbrel pulls updates periodically; bump
-`version` in `umbrel-app.yml` to offer an update to installed apps.
+## Publish (one-time)
+
+1. Create a **public** GitHub repository `Sili-Dev/sile-store` and push:
+   ```powershell
+   git remote add origin git@github.com:Sili-Dev/sile-store.git
+   ```
+   ```powershell
+   git push -u origin main
+   ```
+2. The **Actions** tab builds `ghcr.io/sili-dev/xtream-downloader` for x86 and ARM.
+3. On GitHub: profile → **Packages** → `xtream-downloader` → **Package settings** →
+   set visibility to **Public**. Umbrel cannot pull private images.
+4. In umbrelOS: **App Store → ⋯ → Community App Stores**, add
+   `https://github.com/Sili-Dev/sile-store`, then install Xtream Downloader.
+
+Umbrel pulls store updates periodically; bump `version` in an app's
+`umbrel-app.yml` to offer an update to installed apps.
 
 ## Test locally first
 
-Before pushing, check the containers start on any Docker machine (the
-`app_proxy` service only exists on Umbrel, so test the app service alone):
+Build and run an app's container on any Docker machine (no Umbrel login in
+front of it, so keep it on your home network):
 
 ```powershell
-docker compose -f sile-store-whoami/docker-compose.yml run --rm -p 8787:80 web
+docker compose -f src/xtream-downloader/docker-compose.yml up -d --build
 ```

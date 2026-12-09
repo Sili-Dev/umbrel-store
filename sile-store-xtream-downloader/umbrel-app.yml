@@ -1,0 +1,29 @@
+manifestVersion: 1
+id: sile-store-xtream-downloader
+category: media
+name: Xtream Downloader
+version: "1.0.0"
+tagline: Download series and movies from your Xtream Codes service
+icon: https://raw.githubusercontent.com/Sili-Dev/sile-store/main/assets/xtream-downloader.svg
+description: >-
+  Browse the series and movies on your Xtream Codes IPTV service, pick
+  episodes or whole seasons, choose a folder, and download them to your
+  Umbrel. Downloads run one at a time, resume after interruptions and are
+  saved to the Downloads folder in the Files app.
+
+
+  Open Settings in the app to enter your server URL, username and password.
+  Only download content you have the rights to.
+releaseNotes: ""
+developer: Sili-Dev
+website: https://github.com/Sili-Dev/sile-store
+dependencies: []
+repo: https://github.com/Sili-Dev/sile-store/tree/main/src/xtream-downloader
+support: https://github.com/Sili-Dev/sile-store/issues
+port: 8765
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Sile Store
+submission: ""

@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xtream Downloader</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --line: #2a2f3a;
+    --text: #e6e8ec; --muted: #8b93a3; --accent: #5b8cff; --accent2: #3d6fe6;
+    --ok: #3ecf8e; --warn: #f5a524; --bad: #f2555a; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 24px; padding: 14px 24px;
+           border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  nav { display: flex; gap: 4px; }
+  nav button { background: none; border: 0; color: var(--muted); padding: 8px 14px; border-radius: 8px;
+               cursor: pointer; font: inherit; }
+  nav button.active { background: var(--panel2); color: var(--text); }
+  nav .badge { background: var(--accent); color: #fff; border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 4px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .hidden { display: none !important; }
+  input, select { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+                  border-radius: 8px; padding: 9px 12px; font: inherit; outline: none; }
+  input:focus { border-color: var(--accent); }
+  button.btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+               border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; white-space: nowrap; }
+  button.btn:hover { border-color: #3a4150; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent2); }
+  button.small { padding: 4px 10px; font-size: 12px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 200px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 18px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+          cursor: pointer; transition: border-color .15s; display: flex; flex-direction: column; }
+  .tile:hover { border-color: var(--accent); }
+  .tile .img { aspect-ratio: 2/3; background: var(--panel2) center/cover no-repeat; display: flex;
+               align-items: center; justify-content: center; color: var(--muted); font-size: 28px; }
+  .tile .name { padding: 8px 10px; font-size: 13px; }
+  .tile .sub { padding: 0 10px 8px; font-size: 12px; color: var(--muted); }
+  .tile.selected { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+  .detail-head { display: flex; gap: 18px; align-items: flex-start; }
+  .detail-head img { width: 110px; border-radius: 8px; }
+  .detail-head h2 { margin: 0 0 6px; font-size: 20px; }
+  .plot { color: var(--muted); max-width: 700px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .season { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 12px; overflow: hidden; }
+  .season-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel2); cursor: pointer; user-select: none; }
+  .season-head .count { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .ep { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+  .ep:hover { background: #1a1e26; }
+  .ep .num { color: var(--muted); width: 54px; font-variant-numeric: tabular-nums; }
+  .ep .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); padding: 0; }
+  .bar { position: sticky; bottom: 0; margin-top: 18px; background: var(--panel); border: 1px solid var(--line);
+         border-radius: var(--radius); padding: 12px 14px; box-shadow: 0 -8px 24px rgba(0,0,0,.35); }
+  .dest { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: var(--panel2);
+          border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
+  .job { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; padding: 12px 16px; border-top: 1px solid var(--line); }
+  .job:first-child { border-top: 0; }
+  .job .title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job .meta { font-size: 12px; color: var(--muted); grid-column: 1 / -1; display: flex; gap: 14px; flex-wrap: wrap; }
+  .job .actions { display: flex; gap: 6px; align-items: center; }
+  .progress { grid-column: 1 / -1; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .progress div { height: 100%; background: var(--accent); transition: width .5s; }
+  .st { font-size: 11px; padding: 1px 8px; border-radius: 9px; text-transform: uppercase; letter-spacing: .4px; font-weight: 600; }
+  .st.queued { background: #2a2f3a; color: var(--muted); }
+  .st.downloading { background: rgba(91,140,255,.15); color: var(--accent); }
+  .st.done { background: rgba(62,207,142,.15); color: var(--ok); }
+  .st.failed { background: rgba(242,85,90,.15); color: var(--bad); }
+  .st.cancelled { background: rgba(245,165,36,.12); color: var(--warn); }
+  .err { color: var(--bad); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  .modal { width: min(560px, 92vw); max-height: 80vh; display: flex; flex-direction: column; background: var(--panel);
+           border: 1px solid var(--line); border-radius: 14px; }
+  .modal h3 { margin: 0; padding: 16px 18px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .crumbs { padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; }
+  .crumbs a { color: var(--accent); cursor: pointer; }
+  .dirs { overflow: auto; flex: 1; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); min-height: 200px; }
+  .dirs div { padding: 9px 18px; cursor: pointer; border-bottom: 1px solid #20242d; }
+  .dirs div:hover { background: var(--panel2); }
+  .modal footer { padding: 12px 18px; display: flex; gap: 8px; align-items: center; }
+  .form { display: grid; grid-template-columns: 180px 1fr; gap: 12px 16px; align-items: center; max-width: 640px; }
+  .form label { color: var(--muted); }
+  .toast { position: fixed; bottom: 20px; right: 20px; background: var(--panel2); border: 1px solid var(--line);
+           padding: 10px 16px; border-radius: 10px; z-index: 30; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .empty { text-align: center; color: var(--muted); padding: 50px 0; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 640px) { header { flex-wrap: wrap; gap: 8px; } .form { grid-template-columns: 1fr; } main { padding: 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Xtream Downloader</h1>
+  <nav>
+    <button data-tab="series" class="active">Series</button>
+    <button data-tab="movies">Movies</button>
+    <button data-tab="queue">Downloads <span id="qbadge" class="badge hidden"></span></button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+  <!-- SERIES -->
+  <section id="tab-series">
+    <div id="series-search">
+      <div class="row">
+        <input id="series-q" class="grow" placeholder="Search series…" autocomplete="off">
+      </div>
+      <div id="series-results" class="grid"></div>
+    </div>
+    <div id="series-detail" class="hidden">
+      <div class="row" style="margin-bottom:16px"><button class="btn" id="series-back">← Back to results</button></div>
+      <div class="detail-head">
+        <img id="sd-cover" alt="" onerror="this.style.display='none'">
+        <div>
+          <h2 id="sd-name"></h2>
+          <div id="sd-plot" class="plot"></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn small" id="sd-all">Select all</button>
+            <button class="btn small" id="sd-none">Select none</button>
+          </div>
+        </div>
+      </div>
+      <div id="sd-seasons"></div>
+      <div class="bar row">
+        <span id="sd-count" class="muted">0 selected</span>
+        <span class="grow"></span>
+        <span class="muted">Save to</span>
+        <span class="dest" id="dest-series"></span>
+        <button class="btn" data-pick="series">Change…</button>
+        <label class="row muted" style="gap:6px" title="Creates Series Name/Season 01/… inside the chosen folder">
+          <input type="checkbox" id="series-folders" checked> Series/season folders
+        </label>
+        <button class="btn primary" id="sd-download" disabled>Download</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MOVIES -->
+  <section id="tab-movies" class="hidden">
+    <div class="row">
+      <input id="movie-q" class="grow" placeholder="Search movies…" autocomplete="off">
+    </div>
+    <div id="movie-results" class="grid"></div>
+    <div class="bar row">
+      <span id="mv-count" class="muted">Click movies to select them</span>
+      <span class="grow"></span>
+      <span class="muted">Save to</span>
+      <span class="dest" id="dest-movies"></span>
+      <button class="btn" data-pick="movies">Change…</button>
+      <button class="btn primary" id="mv-download" disabled>Download</button>
+    </div>
+  </section>
+
+  <!-- QUEUE -->
+  <section id="tab-queue" class="hidden">
+    <div class="row" style="margin-bottom:14px">
+      <span id="q-summary" class="muted grow"></span>
+      <button class="btn" id="q-retry">Retry failed</button>
+      <button class="btn" id="q-clear">Clear finished</button>
+    </div>
+    <div class="card" style="padding:0" id="q-list"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <div class="form">
+        <label for="s-server">Server URL</label>
+        <input id="s-server" placeholder="http://example.com:8080">
+        <label for="s-user">Username</label>
+        <input id="s-user" autocomplete="off">
+        <label for="s-pass">Password</label>
+        <input id="s-pass" type="password" autocomplete="new-password">
+        <label>Default download folder</label>
+        <div class="row"><span class="dest grow" id="dest-default"></span><button class="btn" data-pick="default">Change…</button></div>
+        <label for="s-delay">Pause between downloads</label>
+        <div class="row"><input id="s-delay" type="number" min="0" step="1" style="width:90px"> <span class="muted">seconds</span></div>
+        <span></span>
+        <div class="row">
+          <button class="btn primary" id="s-save">Save</button>
+          <button class="btn" id="s-test">Test connection</button>
+          <span id="s-result"></span>
+        </div>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:16px;max-width:640px">
+      Downloads run one at a time, which keeps you within your account's connection limit.
+      Interrupted downloads resume where they left off. Only download content you have the rights to.
+    </p>
+  </section>
+</main>
+
+<!-- folder picker -->
+<div id="picker" class="modal-bg hidden">
+  <div class="modal">
+    <h3>Choose download folder</h3>
+    <div class="crumbs" id="pk-crumbs"></div>
+    <div class="dirs" id="pk-dirs"></div>
+    <footer>
+      <button class="btn" id="pk-new">New folder</button>
+      <span class="grow"></span>
+      <button class="btn" id="pk-cancel">Cancel</button>
+      <button class="btn primary" id="pk-ok">Use this folder</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const state = { cfg: {}, dest: { series: "", movies: "" }, series: null, selected: new Set(), movies: new Map() };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts,
+                                body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  return data;
+}
+function toast(msg, ms = 2800) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms);
+}
+const showPath = p => "Downloads" + (p ? " / " + p.split("/").join(" / ") : "");
+function human(n) { if (!n) return "0 B"; const u = ["B","KB","MB","GB","TB"]; let i = 0;
+  while (n >= 1024 && i < 4) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + " " + u[i]; }
+
+// ---------- tabs
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(tab) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + tab));
+  if (tab === "movies" && !$("#movie-results").children.length) searchMovies();
+  if (tab === "queue") refreshQueue();
+}
+
+// ---------- settings
+async function loadConfig() {
+  state.cfg = await api("/api/config");
+  $("#s-server").value = state.cfg.server; $("#s-user").value = state.cfg.username;
+  $("#s-pass").placeholder = state.cfg.has_password ? "•••••••• (saved, leave blank to keep)" : "";
+  $("#s-delay").value = state.cfg.delay;
+  $("#series-folders").checked = state.cfg.series_folders !== false;
+  state.dest.series = state.dest.movies = state.cfg.default_dir || "";
+  renderDests();
+  return state.cfg;
+}
+function renderDests() {
+  $("#dest-series").textContent = showPath(state.dest.series);
+  $("#dest-movies").textContent = showPath(state.dest.movies);
+  $("#dest-default").textContent = showPath(state.cfg.default_dir);
+}
+$("#s-save").onclick = async () => {
+  try {
+    await api("/api/config", { method: "POST", body: { server: $("#s-server").value, username: $("#s-user").value,
+      password: $("#s-pass").value, delay: $("#s-delay").value } });
+    $("#s-pass").value = ""; await loadConfig(); toast("Settings saved");
+    $("#series-results").innerHTML = ""; $("#movie-results").innerHTML = ""; searchSeries();
+  } catch (e) { toast(e.message, 5000); }
+};
+$("#s-test").onclick = async () => {
+  $("#s-result").innerHTML = '<span class="spinner"></span>';
+  try {
+    const r = await api("/api/test", { method: "POST" });
+    const exp = r.expires ? ", expires " + new Date(r.expires * 1000).toLocaleDateString() : "";
+    $("#s-result").innerHTML = `<span style="color:var(--ok)">Connected: ${esc(r.status)}, ${esc(r.max_connections)} connection(s)${exp}</span>`;
+  } catch (e) { $("#s-result").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+};
+
+// ---------- series
+let seriesTimer;
+$("#series-q").oninput = () => { clearTimeout(seriesTimer); seriesTimer = setTimeout(searchSeries, 300); };
+async function searchSeries() {
+  const box = $("#series-results");
+  if (!state.cfg.server) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Add your server details in <a href="#" onclick="showTab(\'settings\');return false" style="color:var(--accent)">Settings</a> to get started.</div>'; return; }
+  box.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading series…</div>';
+  try {
+    const list = await api("/api/series?q=" + encodeURIComponent($("#series-q").value));
+    box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No series found.</div>';
+    for (const s of list) {
+      const el = document.createElement("div"); el.className = "tile";
+      el.innerHTML = `<div class="img" ${s.cover ? `style="background-image:url('${esc(s.cover)}')"` : ""}>${s.cover ? "" : "▶"}</div>
+                      <div class="name">${esc(s.name)}</div>${s.year ? `<div class="sub">${esc(s.year)}</div>` : ""}`;
+      el.onclick = () => openSeries(s.id, s.name);
+      box.appendChild(el);
+    }
+  } catch (e) { box.innerHTML = `<div class="empty err" style="grid-column:1/-1">${esc(e.message)}</div>`; }
+}
+async function openSeries(id, fallbackName) {
+  $("#series-search").classList.add("hidden"); $("#series-detail").classList.remove("hidden");
+  $("#sd-name").textContent = "Loading…"; $("#sd-plot").textContent = ""; $("#sd-seasons").innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  $("#sd-cover").style.display = "none";
+  state.selected.clear(); updateCount();
+  try {
+    const s = await api("/api/series/" + encodeURIComponent(id));
+    s.name = s.name || fallbackName || "Series";
+    state.series = s;
+    $("#sd-name").textContent = s.name; $("#sd-plot").textContent = s.plot || "";
+    if (s.cover) { $("#sd-cover").src = s.cover; $("#sd-cover").style.display = ""; }
+    const box = $("#sd-seasons"); box.innerHTML = s.seasons.length ? "" : '<div class="empty">No episodes listed for this series.</div>';
+    s.seasons.forEach((season, si) => {
+      const wrap = document.createElement("div"); wrap.className = "season";
+      wrap.innerHTML = `<div class="season-head"><input type="checkbox" class="season-cb"><strong>Season ${season.season}</strong>
+                        <span class="count">${season.episodes.length} episode(s) ▾</span></div><div class="eps"></div>`;
+      const eps = wrap.querySelector(".eps");
+      season.episodes.forEach(ep => {
+        const key = `${si}:${ep.id}`; ep._key = key; ep._season = season.season;
+        const row = document.createElement("label"); row.className = "ep";
+        row.innerHTML = `<input type="checkbox" data-key="${key}"><span class="num">E${String(ep.num).padStart(2, "0")}</span>
+                         <span class="t">${esc(ep.title)}</span><span class="muted">${esc(ep.duration || "")}</span>`;
+        row.querySelector("input").onchange = e => { e.target.checked ? state.selected.add(key) : state.selected.delete(key); syncSeason(wrap); updateCount(); };
+        eps.appendChild(row);
+      });
+      const head = wrap.querySelector(".season-head"), scb = wrap.querySelector(".season-cb");
+      head.onclick = e => { if (e.target !== scb) eps.classList.toggle("hidden"); };
+      scb.onchange = () => { eps.querySelectorAll("input").forEach(cb => { cb.checked = scb.checked;
+        scb.checked ? state.selected.add(cb.dataset.key) : state.selected.delete(cb.dataset.key); }); updateCount(); };
+      if (s.seasons.length > 3 && si > 0) eps.classList.add("hidden");
+      box.appendChild(wrap);
+    });
+  } catch (e) { $("#sd-name").textContent = "Could not load series"; $("#sd-seasons").innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
+}
+function syncSeason(wrap) {
+  const cbs = [...wrap.querySelectorAll(".eps input")], n = cbs.filter(c => c.checked).length, scb = wrap.querySelector(".season-cb");
+  scb.checked = n === cbs.length; scb.indeterminate = n > 0 && n < cbs.length;
+}
+function updateCount() {
+  const n = state.selected.size;
+  $("#sd-count").textContent = n + " episode" + (n === 1 ? "" : "s") + " selected";
+  $("#sd-download").disabled = !n;
+}
+function setAll(on) {
+  document.querySelectorAll("#sd-seasons input").forEach(cb => { cb.checked = on; cb.indeterminate = false;
+    if (cb.dataset.key) on ? state.selected.add(cb.dataset.key) : state.selected.delete(cb.dataset.key); });
+  updateCount();
+}
+$("#sd-all").onclick = () => setAll(true);
+$("#sd-none").onclick = () => setAll(false);
+$("#series-back").onclick = () => { $("#series-detail").classList.add("hidden"); $("#series-search").classList.remove("hidden"); };
+$("#sd-download").onclick = async () => {
+  const items = [];
+  for (const season of state.series.seasons) for (const ep of season.episodes)
+    if (state.selected.has(ep._key)) items.push({ kind: "episode", id: ep.id, ext: ep.ext, title: ep.title,
+      num: ep.num, season: ep._season, series: state.series.name });
+  try {
+    const r = await api("/api/queue", { method: "POST", body: { items, dest: state.dest.series, series_folders: $("#series-folders").checked } });
+    toast(`Added ${r.added} episode(s) to downloads`); setAll(false); refreshQueue();
+  } catch (e) { toast(e.message, 5000); }
+};
+
+// ---------- movies
+let movieTimer;
+$("#movie-q").oninput = () => { clearTimeout(movieTimer); movieTimer = setTimeout(searchMovies, 300); };
+async function searchMovies() {
+  const box = $("#movie-results");
+  if (!state.cfg.server) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Add your server details in Settings first.</div>'; return; }
+  box.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading movies…</div>';
+  try {
+    const list = await api("/api/movies?q=" + encodeURIComponent($("#movie-q").value));
+    box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No movies found.</div>';
+    for (const m of list) {
+      const el = document.createElement("div"); el.className = "tile" + (state.movies.has(String(m.id)) ? " selected" : "");
+      el.innerHTML = `<div class="img" ${m.cover ? `style="background-image:url('${esc(m.cover)}')"` : ""}>${m.cover ? "" : "▶"}</div>
+                      <div class="name">${esc(m.name)}</div><div class="sub">${esc(m.ext)}</div>`;
+      el.onclick = () => { const k = String(m.id);
+        state.movies.has(k) ? state.movies.delete(k) : state.movies.set(k, m);
+        el.classList.toggle("selected", state.movies.has(k)); updateMovieCount(); };
+      box.appendChild(el);
+    }
+  } catch (e) { box.innerHTML = `<div class="empty err" style="grid-column:1/-1">${esc(e.message)}</div>`; }
+}
+function updateMovieCount() {
+  const n = state.movies.size;
+  $("#mv-count").textContent = n ? `${n} movie${n === 1 ? "" : "s"} selected` : "Click movies to select them";
+  $("#mv-download").disabled = !n;
+}
+$("#mv-download").onclick = async () => {
+  const items = [...state.movies.values()].map(m => ({ kind: "movie", id: m.id, ext: m.ext, title: m.name }));
+  try {
+    const r = await api("/api/queue", { method: "POST", body: { items, dest: state.dest.movies } });
+    toast(`Added ${r.added} movie(s) to downloads`); state.movies.clear(); updateMovieCount();
+    document.querySelectorAll("#movie-results .tile.selected").forEach(t => t.classList.remove("selected")); refreshQueue();
+  } catch (e) { toast(e.message, 5000); }
+};
+
+// ---------- folder picker
+let pickTarget, pickPath = "";
+document.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+  pickTarget = b.dataset.pick;
+  openPicker(pickTarget === "default" ? state.cfg.default_dir : state.dest[pickTarget]);
+});
+async function openPicker(path) {
+  $("#picker").classList.remove("hidden");
+  try {
+    const r = await api("/api/dirs?path=" + encodeURIComponent(path || ""));
+    pickPath = r.path;
+    const parts = r.path ? r.path.split("/") : [];
+    $("#pk-crumbs").innerHTML = `<a data-p="">Downloads</a>` + parts.map((p, i) =>
+      ` <span class="muted">/</span> <a data-p="${esc(parts.slice(0, i + 1).join("/"))}">${esc(p)}</a>`).join("");
+    $("#pk-crumbs").querySelectorAll("a").forEach(a => a.onclick = () => openPicker(a.dataset.p));
+    $("#pk-dirs").innerHTML = r.dirs.length ? "" : '<div class="muted" style="cursor:default">No subfolders</div>';
+    r.dirs.forEach(d => { const el = document.createElement("div"); el.textContent = "📁  " + d;
+      el.onclick = () => openPicker((r.path ? r.path + "/" : "") + d); $("#pk-dirs").appendChild(el); });
+  } catch (e) { if (path) openPicker(""); else toast(e.message, 5000); }
+}
+$("#pk-cancel").onclick = () => $("#picker").classList.add("hidden");
+$("#picker").onclick = e => { if (e.target.id === "picker") $("#picker").classList.add("hidden"); };
+$("#pk-new").onclick = async () => {
+  const name = prompt("New folder name");
+  if (!name) return;
+  try { const r = await api("/api/mkdir", { method: "POST", body: { path: pickPath, name } }); openPicker(r.path); }
+  catch (e) { toast(e.message, 5000); }
+};
+$("#pk-ok").onclick = async () => {
+  $("#picker").classList.add("hidden");
+  if (pickTarget === "default") {
+    await api("/api/config", { method: "POST", body: { default_dir: pickPath } });
+    state.cfg.default_dir = pickPath; toast("Default folder saved");
+  } else state.dest[pickTarget] = pickPath;
+  renderDests();
+};
+
+// ---------- queue
+async function refreshQueue() {
+  let q; try { q = await api("/api/queue"); } catch { return; }
+  const jobs = q.jobs, active = jobs.filter(j => j.status === "queued" || j.status === "downloading").length;
+  $("#qbadge").textContent = active; $("#qbadge").classList.toggle("hidden", !active);
+  if ($("#tab-queue").classList.contains("hidden")) return;
+  const c = s => jobs.filter(j => j.status === s).length;
+  $("#q-summary").textContent = jobs.length ? `${c("downloading")} downloading · ${c("queued")} queued · ${c("done")} done · ${c("failed")} failed` : "";
+  const list = $("#q-list");
+  if (!jobs.length) { list.innerHTML = '<div class="empty">Nothing here yet. Pick a series or movie to download.</div>'; return; }
+  list.innerHTML = jobs.map(j => {
+    const pct = j.total ? Math.min(100, j.done / j.total * 100) : 0;
+    const acts = [];
+    if (j.status === "queued") acts.push(["up", "↑"], ["down", "↓"], ["cancel", "Cancel"]);
+    if (j.status === "downloading") acts.push(["cancel", "Cancel"]);
+    if (j.status === "failed" || j.status === "cancelled") acts.push(["retry", "Retry"]);
+    acts.push(["remove", "Remove"]);
+    return `<div class="job">
+      <div class="title">${esc(j.label)}</div>
+      <div class="actions"><span class="st ${j.status}">${j.status}</span>
+        ${acts.map(([a, t]) => `<button class="btn small" data-job="${j.id}" data-act="${a}">${t}</button>`).join("")}</div>
+      ${j.status === "downloading" || (j.status !== "done" && j.done) ? `<div class="progress"><div style="width:${pct}%"></div></div>` : ""}
+      <div class="meta"><span>${esc(showPath(j.folder))} / ${esc(j.file)}</span>
+        ${j.total ? `<span>${human(j.done)} / ${human(j.total)} (${pct.toFixed(1)}%)</span>` : ""}
+        ${j.status === "downloading" && j.speed ? `<span>${human(j.speed)}/s</span>` : ""}
+        ${j.error ? `<span class="${j.status === "done" ? "" : "err"}">${esc(j.error)}</span>` : ""}</div>
+    </div>`;
+  }).join("");
+  list.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
+    if (b.dataset.act === "remove" && !confirm("Remove this from the list? Unfinished partial data is deleted; finished files are kept.")) return;
+    await api(`/api/queue/${b.dataset.job}/${b.dataset.act}`, { method: "POST" }).catch(e => toast(e.message));
+    refreshQueue();
+  });
+}
+$("#q-clear").onclick = async () => { await api("/api/queue/clear", { method: "POST" }); refreshQueue(); };
+$("#q-retry").onclick = async () => { await api("/api/queue/retry-failed", { method: "POST" }); refreshQueue(); };
+setInterval(refreshQueue, 2000);
+
+// ---------- start
+loadConfig().then(cfg => { if (!cfg.server) showTab("settings"); else searchSeries(); refreshQueue(); });
+</script>
+</body>
+</html>
