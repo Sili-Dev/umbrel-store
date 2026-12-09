@@ -1,0 +1,16 @@
+version: "3.7"
+
+services:
+  # Umbrel's app_proxy sits in front of your app and handles auth.
+  # APP_HOST is always <app-id>_<service-name>_1.
+  app_proxy:
+    environment:
+      APP_HOST: sile-store-whoami_web_1
+      APP_PORT: 80
+
+  web:
+    # Tip: pin the image by digest for reproducible installs, e.g.
+    # traefik/whoami:v1.10.3@sha256:<digest>
+    image: traefik/whoami:v1.10.3
+    restart: on-failure
+    stop_grace_period: 1m

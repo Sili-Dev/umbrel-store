@@ -1,0 +1,16 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: {{APP_ID}}_web_1
+      APP_PORT: 80   # port the container listens on internally
+
+  web:
+    image: owner/image:tag   # pin with @sha256:<digest> before publishing
+    restart: on-failure
+    stop_grace_period: 1m
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      TZ: ${TZ:-UTC}
