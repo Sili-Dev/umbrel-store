@@ -24,7 +24,7 @@ Umbrel login, gives it an icon on the home screen, and saves files to the
 **Downloads** folder in the Files app.
 
 1. In umbrelOS, open **App Store** → **⋯** → **Community App Stores**, add
-   `https://github.com/Sili-Dev/sile-store` and install **Xtream Downloader**.
+   `https://github.com/Sili-Dev/umbrel-store` and install **Xtream Downloader**.
 2. Open the app, go to **Settings**, and enter your server URL, username and password.
 
 The image is built by `.github/workflows/xtream-downloader.yml` at the root of

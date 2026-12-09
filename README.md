@@ -53,9 +53,9 @@ Then fill in the manifest and compose file, and run:
 
 ## Publish (one-time)
 
-1. Create a **public** GitHub repository `Sili-Dev/sile-store` and push:
+1. Create a **public** GitHub repository `Sili-Dev/umbrel-store` and push:
    ```powershell
-   git remote add origin git@github.com:Sili-Dev/sile-store.git
+   git remote add origin git@github.com:Sili-Dev/umbrel-store.git
    ```
    ```powershell
    git push -u origin main
@@ -64,7 +64,7 @@ Then fill in the manifest and compose file, and run:
 3. On GitHub: profile → **Packages** → `xtream-downloader` → **Package settings** →
    set visibility to **Public**. Umbrel cannot pull private images.
 4. In umbrelOS: **App Store → ⋯ → Community App Stores**, add
-   `https://github.com/Sili-Dev/sile-store`, then install Xtream Downloader.
+   `https://github.com/Sili-Dev/umbrel-store`, then install Xtream Downloader.
 
 Umbrel pulls store updates periodically; bump `version` in an app's
 `umbrel-app.yml` to offer an update to installed apps.
