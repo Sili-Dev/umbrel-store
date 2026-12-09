@@ -3,3 +3,8 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Local test runs of apps in src/ save settings (incl. passwords) here
+src/*/data/
+config.json
+queue.json
