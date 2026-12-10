@@ -26,7 +26,6 @@ function makeJob(parts: Part[], over: Partial<SourceFile> = {}): Job {
           {
             id: 'f',
             originalName: 'parts.pdf',
-            storedPath: '/x/parts.pdf',
             pageCount,
             class: 'combined',
             parts,

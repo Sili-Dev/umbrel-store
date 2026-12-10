@@ -39,7 +39,7 @@ const concertZip = () =>
         { name: 'Concert/Alladale/Alladale - Einzelstimmen.pdf', data: Buffer.from(scan2) },
         { name: 'Concert/Alladale/Alladale - Partitur.pdf', data: Buffer.from(scan1) },
         { name: 'Concert/Starlight/Starlight - Partitur.pdf', data: Buffer.from(scan1) },
-      ]),
+      ]) as BlobPart,
     ],
     'Concert.zip',
   );

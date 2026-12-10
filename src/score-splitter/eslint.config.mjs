@@ -18,6 +18,9 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Copied third-party files and the static build.
+    "public/vendor/**",
+    "public/tessdata/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

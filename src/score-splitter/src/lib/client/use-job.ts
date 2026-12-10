@@ -1,27 +1,25 @@
 'use client';
 
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
-import type { EditOp } from '@/lib/jobs/edit';
-import type { JobView } from '@/lib/jobs/view';
+import { EditError, type EditOp } from '@/lib/jobs/edit';
+import type { JobService } from '@/lib/jobs/service';
 import { JobSync, type Snapshot, type Transport } from './job-sync';
 
-const POLL_MS = 1500;
-
-function http(id: string): Transport {
-  const url = `/api/jobs/${id}`;
+/** Loads and saves a job through this browser's job service; the statuses mirror the old HTTP API. */
+export function localTransport(service: JobService, id: string): Transport {
   return {
     async load() {
-      const res = await fetch(url, { cache: 'no-store' });
-      return { status: res.status, job: res.ok ? ((await res.json()) as JobView) : undefined };
+      const job = await service.load(id);
+      return job ? { status: 200, job } : { status: 404 };
     },
     async save(op) {
-      const res = await fetch(url, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(op),
-      });
-      const body = (await res.json().catch(() => null)) as (JobView & { error?: string }) | null;
-      return res.ok && body ? { status: 200, job: body } : { status: res.status, error: body?.error };
+      try {
+        return { status: 200, job: await service.edit(id, op) };
+      } catch (cause) {
+        if (cause instanceof EditError) return { status: 400, error: cause.message };
+        if (!(await service.load(id))) return { status: 404 };
+        throw cause;
+      }
     },
   };
 }
@@ -31,21 +29,15 @@ export type UseJob = Snapshot & {
   edit(op: EditOp): Promise<string | null>;
 };
 
-/** Loads a job, keeps it fresh while the server is still reading pages, and saves edits. */
-export function useJob(id: string): UseJob {
-  const sync = useMemo(() => new JobSync(http(id)), [id]);
+/** Loads a job, follows it while its pages are read (in this tab or another), and saves edits. */
+export function useJob(service: JobService, id: string): UseJob {
+  const sync = useMemo(() => new JobSync(localTransport(service, id)), [service, id]);
   const { job, state } = useSyncExternalStore(sync.subscribe, sync.getSnapshot, sync.getSnapshot);
 
   useEffect(() => {
     void sync.load();
-  }, [sync]);
-
-  const processing = job?.status === 'processing';
-  useEffect(() => {
-    if (!processing) return;
-    const timer = setInterval(() => void sync.load(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [processing, sync]);
+    return service.subscribe(id, () => void sync.load());
+  }, [service, id, sync]);
 
   const edit = useMemo(() => sync.edit.bind(sync), [sync]);
   return { job, state, edit };

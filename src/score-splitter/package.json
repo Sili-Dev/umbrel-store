@@ -8,12 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "postinstall": "node scripts/fetch-tessdata.mjs",
+    "postinstall": "node scripts/fetch-tessdata.mjs && node scripts/copy-vendor.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
-    "busboy": "^1.6.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "fflate": "^0.8.4",
@@ -34,7 +33,6 @@
     "@napi-rs/canvas": "^1.1.1",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/busboy": "^1.5.5",
     "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",

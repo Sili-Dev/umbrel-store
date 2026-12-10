@@ -44,6 +44,8 @@ next-env.d.ts
 /samples/
 /data/
 /tessdata/
+/public/vendor/
+/public/tessdata/
 /.superpowers/
 /test-results/
 /playwright-report/

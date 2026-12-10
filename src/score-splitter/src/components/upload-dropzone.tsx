@@ -4,48 +4,35 @@ import { FileUp, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '@/lib/i18n/en';
+import type { JobService } from '@/lib/jobs/service';
 
-type State = { kind: 'idle' } | { kind: 'uploading'; percent: number } | { kind: 'unpacking' } | { kind: 'error'; message: string };
+type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'error'; message: string };
 
-function send(files: File[], onProgress: (percent: number) => void): Promise<{ status: number; body: unknown }> {
-  return new Promise((resolve, reject) => {
-    const form = new FormData();
-    for (const file of files) form.append('files', file, file.name);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/jobs');
-    xhr.responseType = 'json';
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => resolve({ status: xhr.status, body: xhr.response });
-    xhr.onerror = () => reject(new Error('network'));
-    xhr.send(form);
-  });
-}
+/** Errors whose message is written for the person dropping the files. */
+const SPOKEN = ['UploadTooLargeError', 'QuotaError', 'BadUploadError', 'NoPdfsError'];
 
 /** The whole window is the drop target; the box in the middle says so and offers a file picker. */
-export function UploadDropzone() {
+export function UploadDropzone({ service }: { service: JobService | null }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [over, setOver] = useState(false);
-  const busy = state.kind === 'uploading' || state.kind === 'unpacking';
+  const busy = state.kind === 'reading' || !service;
 
   const upload = useCallback(
     async (files: File[]) => {
-      if (files.length === 0 || busy) return;
-      setState({ kind: 'uploading', percent: 0 });
+      if (files.length === 0 || busy || !service) return;
+      setState({ kind: 'reading' });
       try {
-        const { status, body } = await send(files, (percent) =>
-          setState(percent >= 100 ? { kind: 'unpacking' } : { kind: 'uploading', percent }),
-        );
-        const data = body as { id?: string; error?: string } | null;
-        if (status === 201 && data?.id) return router.push(`/jobs/${data.id}`);
-        setState({ kind: 'error', message: data?.error ?? t.upload.failed });
-      } catch {
-        setState({ kind: 'error', message: t.upload.failed });
+        const id = await service.create(files);
+        return router.push(`/review?id=${encodeURIComponent(id)}`);
+      } catch (cause) {
+        const spoken = cause instanceof Error && SPOKEN.includes(cause.name);
+        setState({ kind: 'error', message: spoken ? (cause as Error).message : t.upload.failed });
       }
       if (input.current) input.current.value = '';
     },
-    [busy, router],
+    [busy, router, service],
   );
 
   useEffect(() => {
@@ -102,16 +89,11 @@ export function UploadDropzone() {
         >
           {busy ? <Loader2 className="size-6 animate-spin" /> : <FileUp className="size-6" />}
         </span>
-        {state.kind === 'uploading' || state.kind === 'unpacking' ? (
+        {state.kind === 'reading' ? (
           <div className="flex w-full max-w-xs flex-col gap-3" role="status">
-            <p className="font-serif text-2xl">
-              {state.kind === 'uploading' ? t.upload.uploading(state.percent) : t.upload.unpacking}
-            </p>
+            <p className="font-serif text-2xl">{t.upload.reading}</p>
             <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10">
-              <div
-                className={`h-full rounded-full bg-brass transition-[width] duration-300 ${state.kind === 'unpacking' ? 'animate-pulse' : ''}`}
-                style={{ width: `${state.kind === 'uploading' ? state.percent : 100}%` }}
-              />
+              <div className="h-full w-full animate-pulse rounded-full bg-brass" />
             </div>
           </div>
         ) : (

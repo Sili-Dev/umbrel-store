@@ -13,3 +13,6 @@ docs
 e2e
 tests
 *.md
+public/vendor
+public/tessdata
+out

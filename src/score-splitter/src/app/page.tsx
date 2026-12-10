@@ -1,14 +1,14 @@
+'use client';
+
 import { Brand } from '@/components/brand';
+import { RecentJobs } from '@/components/recent-jobs';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { UploadDropzone } from '@/components/upload-dropzone';
-import { getConfig } from '@/lib/config';
+import { useJobService } from '@/lib/client/use-job-service';
 import { t } from '@/lib/i18n/en';
 
-// The deletion notice shows the configured lifetime, which is only known when the server runs.
-export const dynamic = 'force-dynamic';
-
 export default function Home() {
-  const hours = Math.round(getConfig().jobTtlMs / 3600_000);
+  const { service } = useJobService();
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="mx-auto flex w-full max-w-5xl items-center px-4 py-3 sm:px-8">
@@ -25,7 +25,9 @@ export default function Home() {
           <p className="mx-auto max-w-xl text-lg text-pretty text-muted-foreground">{t.upload.lead}</p>
         </div>
 
-        <UploadDropzone />
+        <UploadDropzone service={service} />
+
+        <RecentJobs service={service} />
 
         <ol className="grid gap-6 sm:grid-cols-3">
           {t.upload.steps.map(([title, text], i) => (
@@ -39,7 +41,9 @@ export default function Home() {
       </main>
 
       <footer className="mx-auto w-full max-w-5xl px-4 py-6 text-center text-sm text-muted-foreground sm:px-8">
-        {t.upload.privacy(hours)}
+        <p className="font-medium text-foreground">{t.upload.neverLeaves}</p>
+        <p>{t.upload.privacy}</p>
+        {service && !service.persistent && <p className="text-destructive">{t.upload.notKept}</p>}
       </footer>
     </div>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertTriangle, ArrowDown, Download, EyeOff, Link2, Scissors, Trash2, Undo2 } from 'lucide-react';
-import { Fragment, useCallback, useId, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Brand } from '@/components/brand';
 import { PageLightbox } from '@/components/page-lightbox';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -16,8 +16,8 @@ export type ReviewProps = {
   onEdit(op: EditOp): void;
   onDelete(): void;
   onDownload(): void;
-  /** URL of a page image `width` pixels wide. */
-  thumbSrc(fileId: string, page: number, width: number): string;
+  /** Resolves to the URL of a page image `width` pixels wide, rendered in this browser. */
+  thumb(fileId: string, page: number, width: number): Promise<string>;
 };
 
 const THUMB_W = 124;
@@ -42,6 +42,24 @@ function countParts(job: JobView) {
     }
   }
   return { parts, toCheck };
+}
+
+/** The URL of a page image once it has been rendered; undefined until then. */
+function useThumbSrc(thumb: ReviewProps['thumb'], fileId: string | null, page: number, width: number): string | undefined {
+  const key = fileId ? `${fileId}/${page}/${width}` : '';
+  const [shown, setShown] = useState<{ key: string; url: string }>();
+  useEffect(() => {
+    if (!fileId) return;
+    let live = true;
+    thumb(fileId, page, width).then(
+      (url) => live && setShown({ key, url }),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [thumb, fileId, page, width, key]);
+  return shown?.key === key ? shown.url : undefined;
 }
 
 function expiresIn(iso: string): string {
@@ -108,34 +126,51 @@ function InlineName({
 }
 
 function PageThumb({
-  src,
+  thumb,
+  fileId,
   page,
   discarded,
   onOpen,
 }: {
-  src: string;
+  thumb: ReviewProps['thumb'];
+  fileId: string;
   page: number;
   discarded: boolean;
   onOpen(): void;
 }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || near) return;
+    // Pages are rendered in this browser; only those close to the screen are worth the work.
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), {
+      rootMargin: '600px',
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [near]);
+  const src = useThumbSrc(thumb, near ? fileId : null, page, THUMB_W * 2);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onOpen}
       aria-label={t.page.open(page + 1)}
       style={{ width: THUMB_W, height: THUMB_H }}
       className={`group/thumb relative shrink-0 overflow-hidden rounded-[3px] bg-paper shadow-[0_1px_2px_rgb(0_0_0/0.12),0_4px_12px_-4px_rgb(0_0_0/0.18)] ring-1 ring-black/5 transition-transform duration-150 hover:-translate-y-0.5 ${focusRing} ${discarded ? 'page-struck' : ''}`}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- rendered on demand by our own API */}
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        width={THUMB_W}
-        height={THUMB_H}
-        className={`size-full object-cover object-top ${discarded ? 'opacity-35 grayscale' : ''}`}
-      />
+      {src && (
+        // eslint-disable-next-line @next/next/no-img-element -- rendered in this browser, an object URL
+        <img
+          src={src}
+          alt=""
+          decoding="async"
+          width={THUMB_W}
+          height={THUMB_H}
+          className={`size-full object-cover object-top ${discarded ? 'opacity-35 grayscale' : ''}`}
+        />
+      )}
       <span className="absolute right-1 bottom-1 rounded-full bg-black/55 px-1.5 text-[10px] leading-4 font-medium text-white tabular-nums">
         {page + 1}
       </span>
@@ -177,7 +212,7 @@ function PartGroup({
   splittable,
   namesId,
   onEdit,
-  thumbSrc,
+  thumb,
   onOpen,
 }: {
   file: FileView;
@@ -185,7 +220,7 @@ function PartGroup({
   splittable: boolean;
   namesId: string;
   onEdit(op: EditOp): void;
-  thumbSrc: ReviewProps['thumbSrc'];
+  thumb: ReviewProps['thumb'];
   onOpen(page: number): void;
 }) {
   const out = partIsOut(file, part);
@@ -235,7 +270,8 @@ function PartGroup({
                 <span className="w-2 shrink-0" />
               ))}
             <PageThumb
-              src={thumbSrc(file.id, page, THUMB_W * 2)}
+              thumb={thumb}
+              fileId={file.id}
               page={page}
               discarded={file.discarded.includes(page)}
               onOpen={() => onOpen(page)}
@@ -285,14 +321,14 @@ function FileBlock({
   showName,
   namesId,
   onEdit,
-  thumbSrc,
+  thumb,
   onOpen,
 }: {
   file: FileView;
   showName: boolean;
   namesId: string;
   onEdit(op: EditOp): void;
-  thumbSrc: ReviewProps['thumbSrc'];
+  thumb: ReviewProps['thumb'];
   onOpen(page: number): void;
 }) {
   const header = (
@@ -350,7 +386,7 @@ function FileBlock({
       <div className="flex flex-col gap-2">
         {header}
         <div className="flex w-fit items-center gap-4 rounded-xl bg-tray p-2 pr-6">
-          <PageThumb src={thumbSrc(file.id, 0, THUMB_W * 2)} page={0} discarded={false} onOpen={() => onOpen(0)} />
+          <PageThumb thumb={thumb} fileId={file.id} page={0} discarded={false} onOpen={() => onOpen(0)} />
           <p className="text-sm text-muted-foreground">{t.file.scoreNote(file.pageCount)}</p>
         </div>
       </div>
@@ -376,7 +412,7 @@ function FileBlock({
               splittable={file.class === 'combined'}
               namesId={namesId}
               onEdit={onEdit}
-              thumbSrc={thumbSrc}
+              thumb={thumb}
               onOpen={onOpen}
             />
           </Fragment>
@@ -390,13 +426,13 @@ function PieceSection({
   piece,
   namesId,
   onEdit,
-  thumbSrc,
+  thumb,
   onOpen,
 }: {
   piece: PieceView;
   namesId: string;
   onEdit(op: EditOp): void;
-  thumbSrc: ReviewProps['thumbSrc'];
+  thumb: ReviewProps['thumb'];
   onOpen(fileId: string, page: number): void;
 }) {
   const pages = piece.files.reduce((n, f) => n + f.pageCount, 0);
@@ -435,7 +471,7 @@ function PieceSection({
           showName={piece.files.length > 1}
           namesId={namesId}
           onEdit={onEdit}
-          thumbSrc={thumbSrc}
+          thumb={thumb}
           onOpen={(page) => onOpen(file.id, page)}
         />
       ))}
@@ -444,7 +480,7 @@ function PieceSection({
 }
 
 /** The whole review page: every piece, its parts as rows of page thumbnails, and the way out. */
-export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumbSrc }: ReviewProps) {
+export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumb }: ReviewProps) {
   const namesId = useId();
   const [open, setOpen] = useState<{ fileId: string; page: number } | null>(null);
   const { parts, toCheck } = useMemo(() => countParts(job), [job]);
@@ -453,6 +489,7 @@ export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumbSrc }: Re
 
   const openFile = open ? job.pieces.flatMap((p) => p.files).find((f) => f.id === open.fileId) : undefined;
   const openPart = openFile?.parts.find((p) => p.pages.includes(open!.page));
+  const openSrc = useThumbSrc(thumb, openFile?.id ?? null, open?.page ?? 0, 1600);
 
   const nextToCheck = useCallback(() => {
     const flagged = [...document.querySelectorAll<HTMLElement>('[data-flagged]')];
@@ -538,7 +575,7 @@ export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumbSrc }: Re
             piece={piece}
             namesId={namesId}
             onEdit={onEdit}
-            thumbSrc={thumbSrc}
+            thumb={thumb}
             onOpen={(fileId, page) => setOpen({ fileId, page })}
           />
         ))}
@@ -552,7 +589,7 @@ export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumbSrc }: Re
 
       {open && openFile && (
         <PageLightbox
-          src={thumbSrc(openFile.id, open.page, 1600)}
+          src={openSrc}
           page={open.page}
           pageCount={openFile.pageCount}
           partName={openPart?.name ?? t.file.kind[openFile.class]}

@@ -5,7 +5,8 @@ import { useEffect, useRef } from 'react';
 import { t } from '@/lib/i18n/en';
 
 type Props = {
-  src: string;
+  /** Undefined while the page is still being rendered. */
+  src: string | undefined;
   page: number;
   pageCount: number;
   partName: string;
@@ -75,14 +76,16 @@ export function PageLightbox({ src, page, pageCount, partName, discarded, onStep
         </button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center px-3 pb-4 sm:px-8">
-        {/* eslint-disable-next-line @next/next/no-img-element -- rendered on demand by our own API */}
-        <img
-          key={src}
-          src={src}
-          alt={t.page.label(page + 1, pageCount)}
-          onClick={(e) => e.stopPropagation()}
-          className={`max-h-full max-w-full rounded-sm bg-paper object-contain shadow-2xl ${discarded ? 'opacity-40' : ''}`}
-        />
+        {src && (
+          // eslint-disable-next-line @next/next/no-img-element -- rendered in this browser, an object URL
+          <img
+            key={src}
+            src={src}
+            alt={t.page.label(page + 1, pageCount)}
+            onClick={(e) => e.stopPropagation()}
+            className={`max-h-full max-w-full rounded-sm bg-paper object-contain shadow-2xl ${discarded ? 'opacity-40' : ''}`}
+          />
+        )}
       </div>
     </div>
   );

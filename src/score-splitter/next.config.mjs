@@ -1,6 +1,8 @@
 /** @type {import("next").NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ["@napi-rs/canvas", "tesseract.js", "pdfjs-dist"],
+  // Plain static files: the server only hands them out and never sees a user's scans.
+  output: "export",
+  images: { unoptimized: true },
   turbopack: {
     rules: {
       "*.css": {
