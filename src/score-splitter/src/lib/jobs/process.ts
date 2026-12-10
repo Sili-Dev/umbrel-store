@@ -1,32 +1,29 @@
 import { nanoid } from 'nanoid';
 import { classifyByName, classifyFile, partNameFromFileName, partNameFromText } from '@/lib/classify';
-import { getConfig } from '@/lib/config';
-import { detectFile as realDetectFile } from '@/lib/detect';
 import { groupPages, reflag } from '@/lib/detect/group';
+import { MAX_UNPACKED_BYTES } from '@/lib/limits';
 import { openPdf } from '@/lib/pdf/render';
 import { loadForSplitting } from '@/lib/pdf/split';
 import type { Job, PageDetection, Part, Piece, SourceFile } from '@/lib/types';
-import { piecesFromLoosePdfs, unpackZip, type UnpackedFile, type UnpackedPiece } from '@/lib/zip/unpack';
-import { jobFilesDir, listJobIds, readJob, updateJob } from './store';
+import { piecesFromLoosePdfs, unpackZip, UploadTooLargeError, type UnpackedPiece } from '@/lib/zip/unpack';
+import { JobNotFoundError, newJob, type JobStore } from './browser-store';
 
-/** The slow, OCR-backed step, injectable so tests can run the pipeline in milliseconds. */
+/** What processing needs: where jobs live, and the slow OCR-backed step, injectable so tests run in milliseconds. */
 export type ProcessDeps = {
+  store: JobStore;
   detectFile(
-    path: string,
+    data: Uint8Array,
     onPage?: (done: number, total: number) => void,
     concurrency?: number,
   ): Promise<PageDetection[]>;
   /** Throws if the PDF cannot be opened by the library that splits it. Defaults to really trying. */
-  checkSplittable?(path: string): Promise<unknown>;
+  checkSplittable?(data: Uint8Array): Promise<unknown>;
+  /** Number of OCR workers for one file. */
+  concurrency: number;
 };
-
-const defaultDeps: ProcessDeps = { detectFile: realDetectFile };
 
 /** How many pages of a digital PDF are read to see whether it holds more than one part. */
 const TEXT_PAGES_CHECKED = 40;
-
-/** A zip may expand to this many times the upload limit before it is refused. */
-const ZIP_EXPANSION_LIMIT = 4;
 const PROGRESS_INTERVAL_MS = 400;
 
 export class NoPdfsError extends Error {
@@ -36,44 +33,78 @@ export class NoPdfsError extends Error {
   }
 }
 
-function toPieces(unpacked: UnpackedPiece[]): Piece[] {
-  return unpacked.map((piece) => ({
-    id: nanoid(8),
-    name: piece.name,
-    files: piece.files.map(
-      (file): SourceFile => ({
-        id: nanoid(8),
-        originalName: file.originalName,
-        storedPath: file.storedPath,
-        pageCount: 0,
-        class: 'combined',
-        parts: [],
-        discarded: [],
-        status: 'pending',
-      }),
-    ),
-  }));
+/** The files dropped are not one zip or a set of PDFs. */
+export class BadUploadError extends Error {
+  constructor(message = 'Upload a zip file, or one or more PDFs.') {
+    super(message);
+    this.name = 'BadUploadError';
+  }
 }
 
-/** Unpacks an uploaded zip into the job. Throws if it is too large or holds no PDFs. */
-export async function ingestZip(jobId: string, zipPath: string, uploadName: string): Promise<void> {
-  const limit = getConfig().maxUploadBytes * ZIP_EXPANSION_LIMIT;
-  const unpacked = await unpackZip(zipPath, jobFilesDir(jobId), limit, uploadName);
-  if (unpacked.pieces.length === 0) throw new NoPdfsError();
-  await updateJob(jobId, (job) => ({
-    ...job,
-    name: unpacked.rootName,
-    status: 'processing',
-    pieces: toPieces(unpacked.pieces),
-    ignored: unpacked.ignored,
-  }));
+export type IncomingFile = { name: string; data: Uint8Array };
+
+function kind(data: Uint8Array): 'zip' | 'pdf' | 'other' {
+  if (data[0] === 0x25 && data[1] === 0x50 && data[2] === 0x44 && data[3] === 0x46) return 'pdf'; // %PDF
+  if (data[0] === 0x50 && data[1] === 0x4b) return 'zip'; // PK
+  return 'other';
 }
 
-/** Adds PDFs that were uploaded without a zip, as one piece. */
-export async function ingestLoosePdfs(jobId: string, files: UnpackedFile[]): Promise<void> {
-  const pieces = piecesFromLoosePdfs(files);
+/**
+ * Turns the files dropped on the page into a stored job ready to be read:
+ * one zip, or any number of PDFs. Returns the job id. Nothing is kept if it fails.
+ */
+export async function ingestFiles(
+  files: IncomingFile[],
+  store: JobStore,
+  maxBytes: number = MAX_UNPACKED_BYTES,
+): Promise<string> {
+  const kinds = files.map((f) => kind(f.data));
+  const zips = kinds.filter((k) => k === 'zip').length;
+  if (files.length === 0 || kinds.includes('other') || zips > 1 || (zips === 1 && files.length > 1)) {
+    throw new BadUploadError();
+  }
+
+  let pieces: UnpackedPiece[];
+  let name: string;
+  let ignored: string[] = [];
+  if (zips === 1) {
+    let unpacked;
+    try {
+      unpacked = await unpackZip(files[0].data, files[0].name, maxBytes);
+    } catch (cause) {
+      if (cause instanceof UploadTooLargeError) throw cause;
+      throw new BadUploadError('This zip file could not be opened. It may be damaged.');
+    }
+    ({ pieces, ignored } = unpacked);
+    name = unpacked.rootName;
+  } else {
+    if (files.reduce((n, f) => n + f.data.length, 0) > maxBytes) throw new UploadTooLargeError();
+    pieces = piecesFromLoosePdfs(files.map((f) => ({ originalName: f.name, data: f.data })));
+    name = pieces[0]?.name ?? 'Upload';
+  }
   if (pieces.length === 0) throw new NoPdfsError();
-  await updateJob(jobId, (job) => ({ ...job, name: pieces[0].name, status: 'processing', pieces: toPieces(pieces) }));
+
+  const job: Job = { ...newJob(name), ignored, pieces: [] };
+  const stored: { id: string; data: Uint8Array }[] = [];
+  job.pieces = pieces.map(
+    (piece): Piece => ({
+      id: nanoid(8),
+      name: piece.name,
+      files: piece.files.map((file): SourceFile => {
+        const id = nanoid(8);
+        stored.push({ id, data: file.data });
+        return { id, originalName: file.originalName, pageCount: 0, class: 'combined', parts: [], discarded: [], status: 'pending' };
+      }),
+    }),
+  );
+  try {
+    await store.put(job);
+    for (const file of stored) await store.putFile(job.id, file.id, file.data);
+  } catch (cause) {
+    await store.delete(job.id).catch(() => undefined);
+    throw cause;
+  }
+  return job.id;
 }
 
 function patchFile(job: Job, fileId: string, patch: (file: SourceFile) => SourceFile): Job {
@@ -92,16 +123,18 @@ function wholeFile(name: string, pageCount: number): Part[] {
 }
 
 async function processFile(jobId: string, file: SourceFile, deps: ProcessDeps): Promise<void> {
+  const { store } = deps;
   // A file that has been read before is here because the owner changed its kind; keep their choice.
   const chosenClass = file.pageCount > 0 ? file.class : null;
-  await updateJob(jobId, (job) => patchFile(job, file.id, (f) => ({ ...f, status: 'processing' })));
+  await store.update(jobId, (job) => patchFile(job, file.id, (f) => ({ ...f, status: 'processing' })));
+  const data = await store.getFile(file.id);
 
   let pageCount: number;
   let firstPageText: string;
   // Part names found in the text of the pages, for PDFs that are not scans.
   const namesInText = new Set<string>();
   try {
-    const pdf = await openPdf(file.storedPath);
+    const pdf = await openPdf(data);
     try {
       pageCount = pdf.pageCount;
       firstPageText = pageCount > 0 ? await pdf.pageText(0) : '';
@@ -126,7 +159,7 @@ async function processFile(jobId: string, file: SourceFile, deps: ProcessDeps): 
   // editing opens in the first and not in the second; better to say so now than
   // to fail when the owner presses download.
   try {
-    await (deps.checkSplittable ?? loadForSplitting)(file.storedPath);
+    await (deps.checkSplittable ?? loadForSplitting)(data);
   } catch {
     throw new Error('This PDF could not be read for splitting. It may be protected against editing.');
   }
@@ -145,23 +178,23 @@ async function processFile(jobId: string, file: SourceFile, deps: ProcessDeps): 
   } else if (cls === 'combined') {
     let last = 0;
     const detections = await deps.detectFile(
-      file.storedPath,
+      data,
       (done, total) => {
         const now = Date.now();
         if (now - last < PROGRESS_INTERVAL_MS && done < total) return;
         last = now;
-        void updateJob(jobId, (job) =>
+        void store.update(jobId, (job) =>
           patchFile(job, file.id, (f) => (f.status === 'processing' ? { ...f, progress: { done, total } } : f)),
         ).catch(() => undefined);
       },
-      getConfig().ocrConcurrency,
+      deps.concurrency,
     );
     parts = groupPages(detections);
     const turns = detections.map((d) => d.rotation ?? 0);
     rotations = turns.some(Boolean) ? turns : undefined;
   }
 
-  await updateJob(jobId, (job) =>
+  await store.update(jobId, (job) =>
     patchFile(job, file.id, (f) => {
       const { progress: _progress, error: _error, ...rest } = f;
       const done: SourceFile = { ...rest, class: cls, pageCount, parts, status: 'done' };
@@ -176,27 +209,25 @@ function unfinished(job: Job): SourceFile[] {
   return job.pieces.flatMap((p) => p.files).filter((f) => f.status === 'pending' || f.status === 'processing');
 }
 
-const running: Set<string> = ((globalThis as Record<string, unknown>).__scoreSplitterRunning ??= new Set()) as Set<string>;
-
 /**
  * Reads every file of a job that has not been read yet, one after another.
  * A file that fails is marked and skipped; the job always ends up ready.
  */
-export async function processJob(jobId: string, deps: ProcessDeps = defaultDeps): Promise<void> {
-  if (running.has(jobId)) return;
-  running.add(jobId);
+export async function processJob(jobId: string, deps: ProcessDeps): Promise<void> {
+  const { store } = deps;
   try {
     for (;;) {
-      const job = await readJob(jobId);
+      const job = await store.get(jobId);
       if (!job) return;
       const [next] = unfinished(job);
       if (!next) break;
       try {
         await processFile(jobId, next, deps);
       } catch (cause) {
+        if (cause instanceof JobNotFoundError) throw cause;
         const message = cause instanceof Error ? cause.message : String(cause);
         const error = /could not be read/i.test(message) ? message : `This file could not be processed (${message}).`;
-        await updateJob(jobId, (j) =>
+        await store.update(jobId, (j) =>
           patchFile(j, next.id, (f) => {
             const { progress: _progress, ...rest } = f;
             return { ...rest, status: 'error', error };
@@ -204,26 +235,14 @@ export async function processJob(jobId: string, deps: ProcessDeps = defaultDeps)
         );
       }
     }
-    await updateJob(jobId, (job) => (unfinished(job).length === 0 ? { ...job, status: 'ready' } : job));
+    await store.update(jobId, (job) => (unfinished(job).length === 0 ? { ...job, status: 'ready' } : job));
   } catch (cause) {
     // The job was deleted while it was being read; nothing left to do.
-    if ((cause as Error)?.name !== 'JobNotFoundError') throw cause;
-  } finally {
-    running.delete(jobId);
+    if (!(cause instanceof JobNotFoundError)) throw cause;
   }
 }
 
-/** Starts reading a job in the background and returns at once. */
-export function startJob(jobId: string): void {
-  void processJob(jobId).catch((cause) => console.error(`job ${jobId} failed`, cause));
-}
-
-/** After a restart: picks up every job that was still being read. */
-export async function resumeUnfinishedJobs(deps: ProcessDeps = defaultDeps): Promise<void> {
-  for (const id of await listJobIds()) {
-    const job = await readJob(id);
-    if (job && (job.status === 'processing' || unfinished(job).length > 0) && job.pieces.length > 0) {
-      await processJob(id, deps);
-    }
-  }
+/** True if the job still has files to read. */
+export function hasUnfinished(job: Job): boolean {
+  return unfinished(job).length > 0;
 }

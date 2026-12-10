@@ -63,9 +63,18 @@ function concat(chunks: Uint8Array[], length: number): Uint8Array {
 }
 
 /** Reads every entry of a zip, inflating only the PDFs, and counts the bytes that actually come out. */
+/** True if the zip ends with its directory record, as every complete zip does (a comment may follow it). */
+function complete(zip: Uint8Array): boolean {
+  const earliest = Math.max(0, zip.length - 22 - 0xffff);
+  for (let at = zip.length - 22; at >= earliest; at--) {
+    if (zip[at] === 0x50 && zip[at + 1] === 0x4b && zip[at + 2] === 0x05 && zip[at + 3] === 0x06) return true;
+  }
+  return false;
+}
+
 function readZip(zip: Uint8Array, maxBytes: number): { pdfs: { path: string; data: Uint8Array }[]; ignored: string[] } {
   const signature = zip.length >= 4 && zip[0] === 0x50 && zip[1] === 0x4b;
-  if (!signature) throw new Error('This file is not a zip.');
+  if (!signature || !complete(zip)) throw new Error('This file is not a complete zip.');
 
   const pdfs: { path: string; data: Uint8Array }[] = [];
   const ignored: string[] = [];

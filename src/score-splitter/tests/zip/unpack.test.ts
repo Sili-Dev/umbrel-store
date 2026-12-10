@@ -124,6 +124,10 @@ it('rejects a file that is not a zip', async () => {
   await expect(unpackZip(new TextEncoder().encode('definitely not a zip'), 'k.zip', MB)).rejects.toThrow();
 });
 
+it('rejects a zip that is cut off before its first entry ends', async () => {
+  await expect(unpackZip(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]), 'k.zip', MB)).rejects.toThrow();
+});
+
 it('returns no pieces for a zip without PDFs', async () => {
   const r = await unpackZip(zip([{ name: 'notes.txt', data: 'x' }]), 'k.zip', MB);
   expect(r.pieces).toEqual([]);
