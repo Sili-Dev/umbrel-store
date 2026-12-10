@@ -8,10 +8,10 @@ show up alongside the official ones.
 
 ```
 umbrel-app-store.yml          # store id + display name
-sile-store-xtream-downloader/ # one folder per app, named <store-id>-<app>
+sile-store-<app>/             # one folder per app, named <store-id>-<app>
   umbrel-app.yml              #   app manifest (name, icon, port, description…)
   docker-compose.yml          #   containers to run
-src/xtream-downloader/        # source + Dockerfile for apps built here
+src/<app>/                    # source + Dockerfile for apps built here
 .github/workflows/            # GitHub Actions that build those images to ghcr.io
 assets/                       # app icons (served via raw.githubusercontent.com)
 templates/app/*.tmpl          # template used by scripts/new-app.ps1
@@ -50,6 +50,7 @@ Then fill in the manifest and compose file, and run:
 | App | Port | Image |
 |-----|------|-------|
 | Xtream Downloader | 8765 | `ghcr.io/sili-dev/xtream-downloader` (built from `src/xtream-downloader`) |
+| Score Splitter | 3210 | `ghcr.io/sili-dev/score-splitter` (built from `src/score-splitter`) |
 
 ## Publish (one-time)
 
@@ -60,11 +61,11 @@ Then fill in the manifest and compose file, and run:
    ```powershell
    git push -u origin main
    ```
-2. The **Actions** tab builds `ghcr.io/sili-dev/xtream-downloader` for x86 and ARM.
-3. On GitHub: profile → **Packages** → `xtream-downloader` → **Package settings** →
+2. The **Actions** tab builds each app's image (`ghcr.io/sili-dev/<app>`) for x86 and ARM.
+3. On GitHub: profile → **Packages** → each package → **Package settings** →
    set visibility to **Public**. Umbrel cannot pull private images.
 4. In umbrelOS: **App Store → ⋯ → Community App Stores**, add
-   `https://github.com/Sili-Dev/umbrel-store`, then install Xtream Downloader.
+   `https://github.com/Sili-Dev/umbrel-store`, then install the apps.
 
 Umbrel pulls store updates periodically; bump `version` in an app's
 `umbrel-app.yml` to offer an update to installed apps.

@@ -26,7 +26,7 @@ docker compose up -d
 
 Then open <http://localhost:3210>.
 
-The compose file uses the image `ghcr.io/OWNER/score-splitter`. To build it
+The compose file uses the image `ghcr.io/sili-dev/score-splitter`. To build it
 yourself instead:
 
 ```bash
@@ -37,16 +37,16 @@ docker build -t score-splitter .
 docker run -d --name score-splitter -p 3210:3000 -v score-splitter-data:/data score-splitter
 ```
 
-## Deploy on Umbrel with Arcane
+## Install on Umbrel
 
-1. Install **Arcane** from the Umbrel app store and open it.
-2. Create a new project (stack) and paste in the contents of
-   [`docker-compose.yml`](docker-compose.yml).
-3. Deploy it.
-4. Open `http://umbrel.local:3210`.
+Score Splitter is part of the Sile Store community app store
+([`sile-store-score-splitter`](../../sile-store-score-splitter)). Add
+`https://github.com/Sili-Dev/umbrel-store` under **App Store → ⋯ → Community
+App Stores** in umbrelOS and install it from there; it sits behind your
+Umbrel login.
 
-There is no login. Keep it on your home network, or put it behind something
-that adds one before exposing it further.
+Run on its own with `docker compose`, there is no login. Keep it on your home
+network, or put it behind something that adds one before exposing it further.
 
 ## Configuration
 
@@ -136,9 +136,12 @@ them in `samples/` (git-ignored) and use `npm run probe`.
 
 ## Releasing
 
-Pushing a tag such as `v1.0.0` builds the image for `amd64` and `arm64` and
-publishes it to the GitHub Container Registry
-([`.github/workflows/release.yml`](.github/workflows/release.yml)).
+Every push to `main` that touches `src/score-splitter` builds the image for
+`amd64` and `arm64` and publishes it as `ghcr.io/sili-dev/score-splitter:latest`
+([`score-splitter.yml`](../../.github/workflows/score-splitter.yml)). A tag such
+as `score-splitter-v1.0.0` also publishes `:1.0.0`. Bump `version` in
+[`umbrel-app.yml`](../../sile-store-score-splitter/umbrel-app.yml) to offer the
+update to installed apps.
 
 ## Licence
 

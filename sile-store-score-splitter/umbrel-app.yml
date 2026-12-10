@@ -1,0 +1,31 @@
+manifestVersion: 1
+id: sile-store-score-splitter
+category: files
+name: Score Splitter
+version: "0.1.0"
+tagline: Split band sheet-music scans into one PDF per part
+icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/score-splitter.svg
+description: >-
+  Sheet music for brass bands usually arrives as one long scan per piece,
+  holding every part in sequence. Score Splitter reads the header of each
+  page, works out where each part begins, lets you correct what it got wrong,
+  and gives you back a tidy zip: one folder per piece, one PDF per part, with
+  the same part name in every piece.
+
+
+  Upload a zip with one folder per piece, or the PDFs of a single piece.
+  Everything runs on your Umbrel: nothing is sent anywhere, scans are never
+  re-encoded, and uploads are deleted after a day.
+releaseNotes: ""
+developer: Sili-Dev
+website: https://github.com/Sili-Dev/umbrel-store
+dependencies: []
+repo: https://github.com/Sili-Dev/umbrel-store/tree/main/src/score-splitter
+support: https://github.com/Sili-Dev/umbrel-store/issues
+port: 3210
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Sile Store
+submission: ""

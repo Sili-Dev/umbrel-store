@@ -1,9 +1,15 @@
-name: CI
+name: Test score-splitter
 
 on:
   push:
     branches: [main]
+    paths: ["src/score-splitter/**", ".github/workflows/score-splitter-ci.yml"]
   pull_request:
+    paths: ["src/score-splitter/**", ".github/workflows/score-splitter-ci.yml"]
+
+defaults:
+  run:
+    working-directory: src/score-splitter
 
 jobs:
   test:
@@ -14,6 +20,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: src/score-splitter/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
@@ -24,4 +31,4 @@ jobs:
         if: failure()
         with:
           name: playwright-traces
-          path: test-results
+          path: src/score-splitter/test-results

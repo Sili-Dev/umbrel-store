@@ -1,17 +1,20 @@
-name: Release
+# Builds src/score-splitter for x86 (Umbrel Home, PCs) and ARM (Raspberry Pi)
+# and publishes it as ghcr.io/<owner>/score-splitter.
+name: Build score-splitter
 
-# Pushing a tag like v1.0.0 builds the image for amd64 and arm64
-# and publishes it to the GitHub Container Registry.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["src/score-splitter/**", ".github/workflows/score-splitter.yml"]
+    tags: ["score-splitter-v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
 jobs:
-  image:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,17 +28,16 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/${{ github.repository_owner }}/score-splitter
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=match,pattern=score-splitter-v(.*),group=1
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: src/score-splitter
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=score-splitter
+          cache-to: type=gha,mode=max,scope=score-splitter
