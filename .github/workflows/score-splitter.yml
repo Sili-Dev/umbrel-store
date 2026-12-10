@@ -32,7 +32,7 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=match,pattern=score-splitter-v(.*),group=1
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: src/score-splitter
           platforms: linux/amd64,linux/arm64
