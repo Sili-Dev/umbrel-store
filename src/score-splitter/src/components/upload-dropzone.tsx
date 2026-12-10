@@ -4,7 +4,7 @@ import { FileUp, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '@/lib/i18n/en';
-import type { JobService } from '@/lib/jobs/service';
+import { getJobService } from '@/lib/jobs/service';
 
 type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'error'; message: string };
 
@@ -12,19 +12,20 @@ type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'error'; message: 
 const SPOKEN = ['UploadTooLargeError', 'QuotaError', 'BadUploadError', 'NoPdfsError'];
 
 /** The whole window is the drop target; the box in the middle says so and offers a file picker. */
-export function UploadDropzone({ service }: { service: JobService | null }) {
+export function UploadDropzone() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const [over, setOver] = useState(false);
-  const busy = state.kind === 'reading' || !service;
+  const busy = state.kind === 'reading';
 
   const upload = useCallback(
     async (files: File[]) => {
-      if (files.length === 0 || busy || !service) return;
+      if (files.length === 0 || busy) return;
       setState({ kind: 'reading' });
       try {
-        const id = await service.create(files);
+        // Files dropped while this browser's storage is still opening wait for it.
+        const id = await (await getJobService()).create(files);
         return router.push(`/review?id=${encodeURIComponent(id)}`);
       } catch (cause) {
         const spoken = cause instanceof Error && SPOKEN.includes(cause.name);
@@ -32,7 +33,7 @@ export function UploadDropzone({ service }: { service: JobService | null }) {
       }
       if (input.current) input.current.value = '';
     },
-    [busy, router, service],
+    [busy, router],
   );
 
   useEffect(() => {

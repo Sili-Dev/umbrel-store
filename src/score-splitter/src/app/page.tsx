@@ -25,7 +25,7 @@ export default function Home() {
           <p className="mx-auto max-w-xl text-lg text-pretty text-muted-foreground">{t.upload.lead}</p>
         </div>
 
-        <UploadDropzone service={service} />
+        <UploadDropzone />
 
         <RecentJobs service={service} />
 
