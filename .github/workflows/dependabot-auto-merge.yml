@@ -1,5 +1,9 @@
-# Turns on auto-merge for every Dependabot PR. GitHub then squash-merges it as
-# soon as the required "CI passed" check is green, and leaves it open if not.
+# Merges a Dependabot PR once the required "CI passed" check is green, then
+# starts the image builds the PR touched.
+#
+# Why not GitHub's auto-merge: a merge made with this workflow's GITHUB_TOKEN
+# starts no push workflows, so the images were never rebuilt. A dispatch is
+# the one event that token may still start.
 name: Dependabot auto-merge
 
 on: pull_request
@@ -7,16 +11,41 @@ on: pull_request
 permissions:
   contents: write
   pull-requests: write
+  actions: write
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
-  auto-merge:
+  merge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
     steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@v2
-      - name: Merge when checks pass (${{ steps.meta.outputs.update-type }})
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Wait for "CI passed"
+        run: |
+          # The check may not exist for a few seconds after the PR event.
+          for i in $(seq 1 30); do
+            gh pr checks "$PR" --required > /dev/null 2>&1 && break
+            [ $? -eq 8 ] && break   # 8 = checks pending
+            sleep 10
+          done
+          gh pr checks "$PR" --required --watch --fail-fast --interval 30
+
+      - name: Merge
+        run: gh pr merge "$PR" --squash
+
+      - name: Start the image builds it touched
+        run: |
+          files=$(gh pr view "$PR" --json files --jq '.files[].path')
+          for app in score-splitter xtream-downloader; do
+            if echo "$files" | grep -qE "^(src/$app/|\.github/workflows/$app\.yml$)"; then
+              echo "Building $app"
+              gh workflow run "$app.yml" --ref main
+            fi
+          done
