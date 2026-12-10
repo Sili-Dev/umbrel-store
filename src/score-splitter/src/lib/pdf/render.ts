@@ -1,13 +1,12 @@
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { dirname, join, sep } from 'node:path';
-import { createCanvas, type Canvas } from '@napi-rs/canvas';
+import { getPlatform, type CanvasLike } from '@/lib/platform';
 import type { Rotation } from '@/lib/detect/orientation';
 
 /** Share of the page height, from the top, that is searched for a part name. */
 export const HEADER_FRACTION = 0.25;
 /** Resolution of the header strip handed to OCR. */
 export const HEADER_DPI = 150;
+/** JPEG quality of page thumbnails. */
+const THUMB_QUALITY = 0.82;
 
 /** A whole page at OCR resolution, from which the header can be cut in any orientation. */
 export type PageImage = {
@@ -16,7 +15,7 @@ export type PageImage = {
   /** RGBA pixels of the page as it lies in the PDF. */
   pixels(): Uint8ClampedArray;
   /** PNG of the top of the page after turning it `rotation` degrees clockwise. */
-  header(rotation: Rotation): Buffer;
+  header(rotation: Rotation): Promise<Uint8Array>;
 };
 
 export type OpenPdf = {
@@ -24,38 +23,19 @@ export type OpenPdf = {
   /** The page at the resolution OCR reads headers at. */
   renderForOcr(page: number): Promise<PageImage>;
   /** JPEG of the whole page turned `rotation` degrees clockwise, `width` pixels wide. */
-  renderThumb(page: number, width: number, rotation?: Rotation): Promise<Buffer>;
+  renderThumb(page: number, width: number, rotation?: Rotation): Promise<Uint8Array>;
   /** Text embedded in the page; empty for scans. */
   pageText(page: number): Promise<string>;
   close(): Promise<void>;
 };
 
-type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
-let pdfjsPromise: Promise<PdfJs> | undefined;
-function loadPdfJs(): Promise<PdfJs> {
-  pdfjsPromise ??= import('pdfjs-dist/legacy/build/pdf.mjs');
-  return pdfjsPromise;
-}
-
-/**
- * Folder of a pdf.js asset set, as pdf.js wants it in Node: a plain path
- * ending in a slash. It reads these with fs, which does not take file: URLs.
- */
-function assetUrl(folder: string): string {
-  const require = createRequire(join(process.cwd(), 'package.json'));
-  const root = dirname(require.resolve('pdfjs-dist/package.json'));
-  return join(root, folder).split(sep).join('/') + '/';
-}
-
-export async function openPdf(path: string, options: { warnings?: boolean } = {}): Promise<OpenPdf> {
-  const pdfjs = await loadPdfJs();
-  const data = new Uint8Array(await readFile(path));
+export async function openPdf(data: Uint8Array, options: { warnings?: boolean } = {}): Promise<OpenPdf> {
+  const platform = getPlatform();
+  const pdfjs = await platform.pdfjs();
   const doc = await pdfjs.getDocument({
-    data,
-    standardFontDataUrl: assetUrl('standard_fonts'),
-    cMapUrl: assetUrl('cmaps'),
-    wasmUrl: assetUrl('wasm'),
-    iccUrl: assetUrl('iccs'),
+    // pdf.js may take over the buffer it is given; the caller keeps theirs.
+    data: data.slice(),
+    ...platform.pdfAssets,
     verbosity: options.warnings ? 1 : 0,
   }).promise;
 
@@ -66,7 +46,7 @@ export async function openPdf(path: string, options: { warnings?: boolean } = {}
       const viewport = page.getViewport({ scale, rotation: (page.rotate + rotation) % 360 });
       const width = Math.max(1, Math.round(viewport.width));
       const height = Math.max(1, Math.round(viewport.height * fraction));
-      const canvas = createCanvas(width, height);
+      const canvas = platform.createCanvas(width, height);
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
@@ -90,7 +70,7 @@ export async function openPdf(path: string, options: { warnings?: boolean } = {}
       const page = await doc.getPage(pageIndex + 1);
       const base = page.getViewport({ scale: 1, rotation: (page.rotate + rotation) % 360 });
       const canvas = await render(pageIndex, width / base.width, 1, rotation);
-      return canvas.toBuffer('image/jpeg', 82);
+      return platform.encode(canvas, 'image/jpeg', THUMB_QUALITY);
     },
     async pageText(pageIndex) {
       const page = await doc.getPage(pageIndex + 1);
@@ -107,8 +87,9 @@ export async function openPdf(path: string, options: { warnings?: boolean } = {}
   };
 }
 
-function pageImage(page: Canvas): PageImage {
+function pageImage(page: CanvasLike): PageImage {
   const { width, height } = page;
+  const platform = getPlatform();
   return {
     width,
     height,
@@ -117,7 +98,7 @@ function pageImage(page: Canvas): PageImage {
       const quarter = rotation === 90 || rotation === 270;
       const turnedWidth = quarter ? height : width;
       const turnedHeight = quarter ? width : height;
-      const strip = createCanvas(turnedWidth, Math.max(1, Math.round(turnedHeight * HEADER_FRACTION)));
+      const strip = platform.createCanvas(turnedWidth, Math.max(1, Math.round(turnedHeight * HEADER_FRACTION)));
       const ctx = strip.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, strip.width, strip.height);
@@ -125,7 +106,7 @@ function pageImage(page: Canvas): PageImage {
       ctx.translate(turnedWidth / 2, turnedHeight / 2);
       ctx.rotate((rotation * Math.PI) / 180);
       ctx.drawImage(page, -width / 2, -height / 2);
-      return strip.toBuffer('image/png');
+      return platform.encode(strip, 'image/png');
     },
   };
 }

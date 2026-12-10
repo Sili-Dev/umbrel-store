@@ -1,9 +1,9 @@
-import { join } from 'node:path';
 import { createWorker, PSM } from 'tesseract.js';
+import { getPlatform } from '@/lib/platform';
 import type { OcrLine } from '@/lib/types';
 
 export type Ocr = {
-  lines(png: Buffer): Promise<OcrLine[]>;
+  lines(png: Uint8Array): Promise<OcrLine[]>;
   close(): Promise<void>;
 };
 
@@ -39,15 +39,16 @@ export function splitLine(words: Word[], width: number, height: number): OcrLine
   }));
 }
 
-function pngSize(png: Buffer): { width: number; height: number } {
-  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+function pngSize(png: Uint8Array): { width: number; height: number } {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
-/** One Tesseract worker. Language data is read from ./tessdata; nothing is downloaded. */
+/** One Tesseract worker. Its scripts and language data come from where the platform says; never a CDN. */
 export async function createOcr(): Promise<Ocr> {
-  const langPath = process.env.TESSDATA_DIR || join(process.cwd(), 'tessdata');
+  const platform = getPlatform();
   const worker = await createWorker(['eng', 'deu'], 1, {
-    langPath,
+    ...platform.ocrOptions,
     gzip: false,
     cacheMethod: 'none',
   });
@@ -56,7 +57,7 @@ export async function createOcr(): Promise<Ocr> {
   return {
     async lines(png) {
       const { width, height } = pngSize(png);
-      const { data } = await worker.recognize(png, {}, { blocks: true, text: false });
+      const { data } = await worker.recognize(platform.ocrInput(png) as Parameters<typeof worker.recognize>[0], {}, { blocks: true, text: false });
       const out: OcrLine[] = [];
       for (const block of data.blocks ?? []) {
         for (const paragraph of block.paragraphs) {

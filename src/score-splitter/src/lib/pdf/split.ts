@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { degrees, PDFDocument } from 'pdf-lib';
 import type { Rotation } from '@/lib/types';
 
@@ -7,13 +6,13 @@ import type { Rotation } from '@/lib/types';
  * Pages are copied object for object: images keep their original bytes, so
  * a split scan is exactly as sharp as the upload.
  */
-export async function extractPages(srcPath: string, pages: number[]): Promise<Uint8Array> {
-  return copyPagesFrom(await loadForSplitting(srcPath), pages);
+export async function extractPages(data: Uint8Array, pages: number[]): Promise<Uint8Array> {
+  return copyPagesFrom(await loadForSplitting(data), pages);
 }
 
 /** Opens a PDF with the library that does the splitting. Throws if it cannot, e.g. for a protected file. */
-export async function loadForSplitting(srcPath: string): Promise<PDFDocument> {
-  return PDFDocument.load(await readFile(srcPath), { ignoreEncryption: false });
+export async function loadForSplitting(data: Uint8Array): Promise<PDFDocument> {
+  return PDFDocument.load(data, { ignoreEncryption: false });
 }
 
 /**

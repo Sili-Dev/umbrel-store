@@ -16,11 +16,11 @@ const letters = (text: string) => text.match(/\p{L}/gu)?.length ?? 0;
  * `concurrency` is the number of OCR workers.
  */
 export async function detectFile(
-  path: string,
+  data: Uint8Array,
   onPage?: (done: number, total: number) => void,
   concurrency = 1,
 ): Promise<PageDetection[]> {
-  const pdf = await openPdf(path);
+  const pdf = await openPdf(data);
   const workers = Math.max(1, Math.min(concurrency, pdf.pageCount));
   const ocrs = await Promise.all(Array.from({ length: workers }, () => createOcr()));
   try {
@@ -39,7 +39,7 @@ export async function detectFile(
           let found: PageDetection | undefined;
           const readings: { rotation: Rotation; detection: PageDetection; letters: number }[] = [];
           for (const rotation of rotationsToTry(axis, previous)) {
-            const detection = detectPart(await ocr.lines(image.header(rotation)));
+            const detection = detectPart(await ocr.lines(await image.header(rotation)));
             if (detection.partName) {
               found = detection;
               previous = rotation;
