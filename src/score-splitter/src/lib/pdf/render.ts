@@ -36,6 +36,7 @@ export async function openPdf(data: Uint8Array, options: { warnings?: boolean } 
     // pdf.js may take over the buffer it is given; the caller keeps theirs.
     data: data.slice(),
     ...platform.pdfAssets,
+    ...platform.pdfOptions,
     verbosity: options.warnings ? 1 : 0,
   }).promise;
 

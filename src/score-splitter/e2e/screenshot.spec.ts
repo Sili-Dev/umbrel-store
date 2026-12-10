@@ -58,6 +58,6 @@ test('capture the review screen', async ({ page }) => {
   await expect(page.getByTestId('file-reading')).toHaveCount(0, { timeout: 180_000 });
   await expect(page.getByTestId('part-group').first()).toBeVisible();
   await page.waitForLoadState('networkidle');
-  await page.waitForFunction(() => [...document.images].every((img) => img.complete || img.loading === 'lazy'));
+  await page.waitForFunction(() => [...document.images].every((img) => img.complete));
   await page.screenshot({ path: 'docs/screenshot.png' });
 });

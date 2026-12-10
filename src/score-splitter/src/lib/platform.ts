@@ -24,6 +24,8 @@ export type CanvasLike = {
 export type Platform = {
   pdfjs(): Promise<PdfJsModule>;
   pdfAssets: { standardFontDataUrl: string; cMapUrl: string; wasmUrl: string; iccUrl: string };
+  /** Further options handed to pdf.js `getDocument`. */
+  pdfOptions?: Record<string, unknown>;
   createCanvas(width: number, height: number): CanvasLike;
   encode(canvas: CanvasLike, type: 'image/png' | 'image/jpeg', quality?: number): Promise<Uint8Array>;
   /** Options handed to tesseract.js `createWorker`. */

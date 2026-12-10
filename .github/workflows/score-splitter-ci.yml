@@ -32,3 +32,32 @@ jobs:
         with:
           name: playwright-traces
           path: src/score-splitter/test-results
+
+  # The image as it ships: read-only, nothing but GET and HEAD, headers in place.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t score-splitter:smoke .
+      - run: docker run -d --name ss --read-only --tmpfs /tmp -p 3000:3000 score-splitter:smoke
+      - name: Wait until it answers
+        run: |
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/ > /dev/null && exit 0; sleep 1; done
+          docker logs ss; exit 1
+      - name: Pages, files and headers
+        run: |
+          curl -fsI http://localhost:3000/ | tee headers.txt
+          grep -i "^content-security-policy: .*connect-src 'self'" headers.txt
+          grep -i "^x-content-type-options: nosniff" headers.txt
+          curl -fsI http://localhost:3000/review | grep -i "^content-type: text/html"
+          curl -fsI http://localhost:3000/vendor/pdfjs/pdf.worker.min.mjs | grep -i "^content-type: text/javascript"
+          curl -fsI http://localhost:3000/tessdata/eng.traineddata > /dev/null
+          # nginx drops inherited headers in a location that adds its own: check one of those too.
+          chunk=$(curl -fs http://localhost:3000/ | grep -o '/_next/static/chunks/[^"]*\.js' | head -1)
+          curl -fsI "http://localhost:3000$chunk" | grep -i "^content-security-policy"
+      - name: Refuses anything but GET and HEAD
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data x http://localhost:3000/)" = 405
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PUT --data x http://localhost:3000/x)" = 405
+      - name: Runs as a non-root user
+        run: test "$(docker exec ss id -u)" != 0

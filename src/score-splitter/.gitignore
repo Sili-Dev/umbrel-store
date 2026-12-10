@@ -46,6 +46,8 @@ next-env.d.ts
 /tessdata/
 /public/vendor/
 /public/tessdata/
+/nginx/headers.conf
+/nginx/headers.json
 /.superpowers/
 /test-results/
 /playwright-report/

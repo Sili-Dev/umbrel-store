@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3217;
@@ -14,11 +11,10 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1360, height: 900 } } }],
   webServer: {
-    // The production build, with its own throwaway data folder.
-    command: `npm run build && npm run start -- --port ${PORT}`,
-    url: `http://localhost:${PORT}/api/health`,
+    // The static build, served with the same headers and methods as nginx in the image.
+    command: `npm run build && node scripts/serve-static.mjs out ${PORT}`,
+    url: `http://localhost:${PORT}/`,
     timeout: 300_000,
     reuseExistingServer: false,
-    env: { DATA_DIR: mkdtempSync(join(tmpdir(), 'ss-e2e-data-')) },
   },
 });
