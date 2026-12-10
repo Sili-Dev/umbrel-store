@@ -1,7 +1,7 @@
 import { buildExportZip, exportProblems } from '@/lib/export';
 import { MAX_UNPACKED_BYTES } from '@/lib/limits';
 import { UploadTooLargeError } from '@/lib/zip/unpack';
-import { openJobStore, type JobStore, type JobSummary } from './browser-store';
+import { memoryJobStore, openJobStore, QuotaError, type JobStore, type JobSummary } from './browser-store';
 import { applyEdit, type EditOp } from './edit';
 import { hasUnfinished, ingestFiles, processJob, type ProcessDeps } from './process';
 import { renderThumbUrl, revokeThumbs } from './thumbs';
@@ -26,6 +26,8 @@ export type ServiceDeps = ProcessDeps & { lock?: LockFn; channel?: Channel };
 /** Everything the screens do with jobs. All of it happens in this browser. */
 export type JobService = {
   readonly persistent: boolean;
+  /** Whether the job survives a reload. False when this browser had no room for its files. */
+  isKept(id: string): boolean;
   /** Reads the dropped files, stores them as a job and starts reading pages. Resolves to the job id. */
   create(files: File[]): Promise<string>;
   recent(): Promise<JobSummary[]>;
@@ -72,16 +74,50 @@ export function createJobService(deps: ServiceDeps): JobService {
     };
   }
 
+  // When the browser has no room for a job's files, that job lives in this tab's
+  // memory instead: it works until the tab is closed or reloaded.
+  const fallback = memoryJobStore();
+  const inMemory = new Set<string>();
+  const fileJobs = new Map<string, string>();
+  const on = (id: string) => (inMemory.has(id) ? fallback : deps.store);
+
   // Every write to a job tells whoever is showing it.
   const store: JobStore = {
-    ...deps.store,
     persistent: deps.store.persistent,
+    async list() {
+      const [kept, here] = await Promise.all([deps.store.list(), fallback.list()]);
+      return [...here, ...kept].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    },
+    get: (id) => on(id).get(id),
+    put: (job) => on(job.id).put(job),
     async update(id, fn) {
-      const job = await deps.store.update(id, fn);
+      const job = await on(id).update(id, fn);
       notify(id);
       return job;
     },
+    putFile(jobId, fileId, data) {
+      if (inMemory.has(jobId)) fileJobs.set(fileId, jobId);
+      return on(jobId).putFile(jobId, fileId, data);
+    },
+    getFile(fileId) {
+      const jobId = fileJobs.get(fileId);
+      return jobId ? fallback.getFile(fileId) : deps.store.getFile(fileId);
+    },
+    async delete(id) {
+      await on(id).delete(id);
+      inMemory.delete(id);
+      for (const [fileId, jobId] of fileJobs) if (jobId === id) fileJobs.delete(fileId);
+    },
+    sweep: (now) => deps.store.sweep(now),
   };
+  /** Like `store`, but for a job that is kept in memory from the start. */
+  const memoryFor = (onCreate: (id: string) => void): JobStore => ({
+    ...store,
+    async put(job) {
+      onCreate(job.id);
+      return fallback.put(job);
+    },
+  });
   const processDeps: ProcessDeps = { ...deps, store };
 
   function start(id: string): void {
@@ -106,13 +142,21 @@ export function createJobService(deps: ServiceDeps): JobService {
 
   return {
     persistent: store.persistent,
+    isKept: (id) => store.persistent && !inMemory.has(id),
 
     async create(files) {
       if (files.reduce((n, f) => n + f.size, 0) > MAX_UNPACKED_BYTES) throw new UploadTooLargeError();
       const incoming = await Promise.all(
         files.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) })),
       );
-      const id = await ingestFiles(incoming, store);
+      let id: string;
+      try {
+        id = await ingestFiles(incoming, store);
+      } catch (cause) {
+        if (!(cause instanceof QuotaError)) throw cause;
+        // No room in this browser: keep this job in memory, for this tab only.
+        id = await ingestFiles(incoming, memoryFor((jobId) => inMemory.add(jobId)));
+      }
       start(id);
       return id;
     },

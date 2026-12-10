@@ -1,5 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
-import { memoryJobStore, type JobStore } from '@/lib/jobs/browser-store';
+import { memoryJobStore, QuotaError, type JobStore } from '@/lib/jobs/browser-store';
 import { EditError } from '@/lib/jobs/edit';
 import { createJobService, ExportBlockedError, type ServiceDeps } from '@/lib/jobs/service';
 import { MAX_UNPACKED_BYTES } from '@/lib/limits';
@@ -144,4 +144,22 @@ it('deletes a job and its files', async () => {
   await service.delete(id);
   expect(await service.load(id)).toBeNull();
   expect(await service.recent()).toEqual([]);
+}, 60_000);
+
+it('keeps working in this tab when the browser has no room to store the files', async () => {
+  const inner = memoryJobStore();
+  const full: JobStore = { ...inner, persistent: true, putFile: () => Promise.reject(new QuotaError()) };
+  const d = deps(full);
+  const service = createJobService(d);
+  expect(service.isKept('anything')).toBe(true);
+  const id = await service.create([concertZip()]);
+  await service.idle(id);
+  const job = await service.load(id);
+  expect(job?.status).toBe('ready');
+  expect(service.isKept(id)).toBe(false);
+  expect((await service.recent()).map((j) => j.id)).toEqual([id]);
+  const piece = job!.pieces[0];
+  await service.edit(id, { op: 'renamePiece', pieceId: piece.id, name: 'Alladale (new)' });
+  const zip = unzipSync(new Uint8Array(await (await service.exportZip(id)).arrayBuffer()));
+  expect(Object.keys(zip)).toContain('Concert/Alladale (new)/Alladale (new) - Solo Cornet.pdf');
 }, 60_000);

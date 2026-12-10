@@ -87,7 +87,16 @@ function Review({ service, id }: { service: JobService; id: string }) {
   if (state === 'gone') return <Notice text={t.review.gone} />;
   if (state === 'failed') return <Notice text={t.review.loadFailed} />;
   if (!job) return <Spinner />;
-  return <ReviewScreen job={job} onEdit={onEdit} onDelete={() => void onDelete()} onDownload={() => void onDownload()} thumb={thumb} />;
+  return (
+    <>
+      {!service.isKept(id) && (
+        <p role="status" className="bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
+          {t.upload.notKept}
+        </p>
+      )}
+      <ReviewScreen job={job} onEdit={onEdit} onDelete={() => void onDelete()} onDownload={() => void onDownload()} thumb={thumb} />
+    </>
+  );
 }
 
 function ReviewPage() {
