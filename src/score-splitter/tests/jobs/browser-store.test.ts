@@ -116,3 +116,18 @@ it('turns a full disk into a QuotaError', async () => {
   expect(failure).toBeInstanceOf(QuotaError);
   expect((failure as Error).message).toBe('This browser has no room left to keep the files.');
 });
+
+it('keeps both changes when two tabs update the same job at once', async () => {
+  // Two tabs: two stores on one database, each with its own queue.
+  const tabA = await openJobStore();
+  const tabB = await openJobStore();
+  const job = newJob('Concert');
+  await tabA.put(job);
+  await Promise.all([
+    tabA.update(job.id, (j) => ({ ...j, ignored: [...j.ignored, 'a.txt'] })),
+    tabB.update(job.id, (j) => ({ ...j, name: 'Renamed' })),
+  ]);
+  const saved = await tabA.get(job.id);
+  expect(saved?.name).toBe('Renamed');
+  expect(saved?.ignored).toEqual(['a.txt']);
+});

@@ -44,6 +44,8 @@ export function newJob(name: string): Job {
 type Backend = {
   getJob(id: string): Promise<Job | null>;
   putJob(job: Job): Promise<void>;
+  /** Reads, changes and writes a job as one step, so other tabs' writes cannot slip in between. */
+  updateJob(id: string, fn: (job: Job) => Job): Promise<Job | null>;
   allJobs(): Promise<Job[]>;
   deleteJob(id: string): Promise<void>;
   putFile(jobId: string, fileId: string, data: Uint8Array): Promise<void>;
@@ -67,10 +69,8 @@ function storeOn(backend: Backend, persistent: boolean): JobStore {
     put: (job) => backend.putJob(job),
     update(id, fn) {
       const run = async () => {
-        const job = await backend.getJob(id);
-        if (!job) throw new JobNotFoundError();
-        const next = fn(job);
-        await backend.putJob(next);
+        const next = await backend.updateJob(id, fn);
+        if (!next) throw new JobNotFoundError();
         return next;
       };
       const result = (queues.get(id) ?? Promise.resolve()).then(run, run);
@@ -104,6 +104,13 @@ export function memoryJobStore(): JobStore {
     {
       getJob: async (id) => structuredClone(jobs.get(id) ?? null),
       putJob: async (job) => void jobs.set(job.id, structuredClone(job)),
+      async updateJob(id, fn) {
+        const job = jobs.get(id);
+        if (!job) return null;
+        const next = fn(structuredClone(job));
+        jobs.set(id, structuredClone(next));
+        return next;
+      },
       allJobs: async () => [...jobs.values()].map((job) => structuredClone(job)),
       async deleteJob(id) {
         jobs.delete(id);
@@ -192,6 +199,31 @@ function indexedDbBackend(db: IDBDatabase): Backend {
     getJob: (id) =>
       transact(db, [JOBS], 'readonly', (tx) => requestDone(tx.objectStore(JOBS).get(id)).then((job) => job ?? null)),
     putJob: (job) => transact(db, [JOBS], 'readwrite', (tx) => void tx.objectStore(JOBS).put(job)),
+    // One readwrite transaction: IndexedDB runs overlapping ones one after another, across tabs too.
+    updateJob: (id, fn) =>
+      transact(
+        db,
+        [JOBS],
+        'readwrite',
+        (tx) =>
+          new Promise<Job | null>((ok, fail) => {
+            const jobs = tx.objectStore(JOBS);
+            const read = jobs.get(id);
+            read.onerror = () => fail(read.error);
+            read.onsuccess = () => {
+              const job = read.result as Job | undefined;
+              if (!job) return ok(null);
+              try {
+                const next = fn(job);
+                // Written in the same event as the read, while the transaction is still open.
+                jobs.put(next);
+                ok(next);
+              } catch (error) {
+                fail(error);
+              }
+            };
+          }),
+      ),
     allJobs: () => transact(db, [JOBS], 'readonly', (tx) => requestDone(tx.objectStore(JOBS).getAll() as IDBRequest<Job[]>)),
     deleteJob: (id) =>
       transact(db, [JOBS, FILES], 'readwrite', async (tx) => {
