@@ -1,0 +1,33 @@
+# Weekly dependency updates. Minor and patch bumps come grouped in one PR per
+# ecosystem; majors come one by one. .github/workflows/dependabot-auto-merge.yml
+# merges each PR once the "CI passed" check is green.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /src/score-splitter
+    schedule: { interval: weekly, day: monday }
+    groups:
+      score-splitter-npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: pip
+    directory: /src/xtream-downloader
+    schedule: { interval: weekly, day: monday }
+    groups:
+      xtream-downloader-pip:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/src/score-splitter, /src/xtream-downloader]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      base-images:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        update-types: [minor, patch]
