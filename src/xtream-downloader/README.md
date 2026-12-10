@@ -6,7 +6,7 @@ seasons, choose a folder, and it downloads them one at a time.
 
 - Search series and movies, with cover art
 - Select single episodes, whole seasons, or everything
-- Folder picker with "New folder", plus a default folder you can save
+- Folder picker with "New folder", plus separate default folders for series and movies
 - Optional `Series Name/Season 01/S01E01 - Title.mp4` layout
 - Queue with progress, speed, cancel, retry and reordering
 - Interrupted downloads resume, and the queue survives restarts

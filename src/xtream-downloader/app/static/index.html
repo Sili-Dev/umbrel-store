@@ -181,8 +181,10 @@
         <input id="s-user" autocomplete="off">
         <label for="s-pass">Password</label>
         <input id="s-pass" type="password" autocomplete="new-password">
-        <label>Default download folder</label>
-        <div class="row"><span class="dest grow" id="dest-default"></span><button class="btn" data-pick="default">Change…</button></div>
+        <label>Series folder</label>
+        <div class="row"><span class="dest grow" id="dest-default-series"></span><button class="btn" data-pick="default-series">Change…</button></div>
+        <label>Movies folder</label>
+        <div class="row"><span class="dest grow" id="dest-default-movies"></span><button class="btn" data-pick="default-movies">Change…</button></div>
         <label for="s-delay">Pause between downloads</label>
         <div class="row"><input id="s-delay" type="number" min="0" step="1" style="width:90px"> <span class="muted">seconds</span></div>
         <span></span>
@@ -251,14 +253,16 @@ async function loadConfig() {
   $("#s-pass").placeholder = state.cfg.has_password ? "•••••••• (saved, leave blank to keep)" : "";
   $("#s-delay").value = state.cfg.delay;
   $("#series-folders").checked = state.cfg.series_folders !== false;
-  state.dest.series = state.dest.movies = state.cfg.default_dir || "";
+  state.dest.series = state.cfg.series_dir || "";
+  state.dest.movies = state.cfg.movies_dir || "";
   renderDests();
   return state.cfg;
 }
 function renderDests() {
   $("#dest-series").textContent = showPath(state.dest.series);
   $("#dest-movies").textContent = showPath(state.dest.movies);
-  $("#dest-default").textContent = showPath(state.cfg.default_dir);
+  $("#dest-default-series").textContent = showPath(state.cfg.series_dir);
+  $("#dest-default-movies").textContent = showPath(state.cfg.movies_dir);
 }
 $("#s-save").onclick = async () => {
   try {
@@ -397,7 +401,8 @@ $("#mv-download").onclick = async () => {
 let pickTarget, pickPath = "";
 document.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
   pickTarget = b.dataset.pick;
-  openPicker(pickTarget === "default" ? state.cfg.default_dir : state.dest[pickTarget]);
+  const def = pickTarget.startsWith("default-") && pickTarget.slice(8);
+  openPicker(def ? state.cfg[def + "_dir"] : state.dest[pickTarget]);
 });
 async function openPicker(path) {
   $("#picker").classList.remove("hidden");
@@ -423,9 +428,12 @@ $("#pk-new").onclick = async () => {
 };
 $("#pk-ok").onclick = async () => {
   $("#picker").classList.add("hidden");
-  if (pickTarget === "default") {
-    await api("/api/config", { method: "POST", body: { default_dir: pickPath } });
-    state.cfg.default_dir = pickPath; toast("Default folder saved");
+  if (pickTarget.startsWith("default-")) {
+    const kind = pickTarget.slice(8), key = kind + "_dir";
+    try { await api("/api/config", { method: "POST", body: { [key]: pickPath } }); }
+    catch (e) { toast(e.message, 5000); return; }
+    state.cfg[key] = state.dest[kind] = pickPath;
+    toast((kind === "series" ? "Series" : "Movies") + " folder saved");
   } else state.dest[pickTarget] = pickPath;
   renderDests();
 };

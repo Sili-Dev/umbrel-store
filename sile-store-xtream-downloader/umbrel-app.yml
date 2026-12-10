@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-xtream-downloader
 category: media
 name: Xtream Downloader
-version: "1.0.0"
+version: "1.1.0"
 tagline: Download series and movies from your Xtream Codes service
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/xtream-downloader.svg
 description: >-
@@ -14,7 +14,9 @@ description: >-
 
   Open Settings in the app to enter your server URL, username and password.
   Only download content you have the rights to.
-releaseNotes: ""
+releaseNotes: >-
+  Set separate download folders for series and movies in Settings. Your
+  existing default folder is used for both until you change them.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

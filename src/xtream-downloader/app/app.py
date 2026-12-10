@@ -32,15 +32,22 @@ wake = threading.Event()
 # ---------------------------------------------------------------- config
 
 DEFAULT_CONFIG = {"server": "", "username": "", "password": "",
-                  "default_dir": "", "delay": 2, "series_folders": True}
+                  "series_dir": "", "movies_dir": "", "delay": 2, "series_folders": True}
+DIR_KEYS = ("series_dir", "movies_dir")
 
 
 def load_config():
     try:
         with open(CONFIG_FILE) as f:
-            return {**DEFAULT_CONFIG, **json.load(f)}
+            saved = json.load(f)
     except (OSError, ValueError):
-        return dict(DEFAULT_CONFIG)
+        saved = {}
+    # Older versions had one "default_dir" for everything: use it for both.
+    old = saved.pop("default_dir", None)
+    for k in DIR_KEYS:
+        if old and k not in saved:
+            saved[k] = old
+    return {**DEFAULT_CONFIG, **saved}
 
 
 def save_config(cfg):
@@ -289,7 +296,7 @@ def get_config():
 def set_config():
     body = request.get_json(force=True)
     cfg = load_config()
-    for k in ("server", "username", "default_dir", "series_folders"):
+    for k in ("server", "username", "series_folders", *DIR_KEYS):
         if k in body:
             cfg[k] = body[k]
     if body.get("password"):
@@ -297,8 +304,9 @@ def set_config():
     if "delay" in body:
         cfg["delay"] = max(0, float(body["delay"] or 0))
     cfg["server"] = normalize_server(cfg["server"])
-    if cfg["default_dir"]:
-        cfg["default_dir"] = relpath(resolve(cfg["default_dir"]))
+    for k in DIR_KEYS:
+        if cfg[k]:
+            cfg[k] = relpath(resolve(cfg[k]))
     save_config(cfg)
     _cache.clear()
     return get_config()
