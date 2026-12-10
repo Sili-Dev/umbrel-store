@@ -18,7 +18,7 @@ jobs:
       score-splitter: ${{ steps.filter.outputs.score-splitter }}
       xtream-downloader: ${{ steps.filter.outputs.xtream-downloader }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: filter
         uses: dorny/paths-filter@v3
         with:
@@ -38,7 +38,7 @@ jobs:
       run:
         working-directory: src/score-splitter
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -65,7 +65,7 @@ jobs:
       run:
         working-directory: src/score-splitter
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t score-splitter:smoke .
       - run: docker run -d --name ss --read-only --tmpfs /tmp -p 3000:3000 score-splitter:smoke
       - name: Wait until it answers
@@ -99,7 +99,7 @@ jobs:
       run:
         working-directory: src/xtream-downloader
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t xtream-downloader:smoke .
       - run: docker run -d --name xd -p 8080:8080 xtream-downloader:smoke
       - name: Wait until it answers
