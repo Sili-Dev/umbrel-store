@@ -2,7 +2,7 @@
 
 # Stage 1 builds the static site: HTML, scripts, and the pdf.js and Tesseract
 # files the browser loads. All the work on a user's files happens in their browser.
-FROM node:25-bookworm-slim AS build
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
