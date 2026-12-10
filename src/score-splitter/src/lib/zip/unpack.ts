@@ -1,20 +1,16 @@
-import { createWriteStream } from 'node:fs';
-import { basename, join, resolve, sep } from 'node:path';
-import { Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import iconv from 'iconv-lite';
-import { nanoid } from 'nanoid';
-import yauzl from 'yauzl';
+import { Unzip, UnzipInflate, type UnzipFile } from 'fflate';
 import { pieceNameFromFileName } from '@/lib/classify';
+import { MAX_UNPACKED_BYTES } from '@/lib/limits';
+import { decodeCp437 } from './cp437';
 
 export class UploadTooLargeError extends Error {
   constructor() {
-    super('The upload is larger than this server accepts.');
+    super('This upload is too large to process in the browser.');
     this.name = 'UploadTooLargeError';
   }
 }
 
-export type UnpackedFile = { originalName: string; storedPath: string };
+export type UnpackedFile = { originalName: string; data: Uint8Array };
 export type UnpackedPiece = { name: string; files: UnpackedFile[] };
 export type Unpacked = { pieces: UnpackedPiece[]; ignored: string[]; rootName: string };
 
@@ -25,18 +21,18 @@ const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base'
  * standard, but many tools write UTF-8 without setting the flag, so valid
  * UTF-8 is taken as such.
  */
-export function decodeEntryName(raw: Buffer, utf8Flag: boolean): string {
+export function decodeEntryName(raw: Uint8Array, utf8Flag: boolean): string {
   if (!utf8Flag) {
     try {
       return new TextDecoder('utf-8', { fatal: true }).decode(raw);
     } catch {
-      return iconv.decode(raw, 'cp437');
+      return decodeCp437(raw);
     }
   }
-  return raw.toString('utf8');
+  return new TextDecoder('utf-8').decode(raw);
 }
 
-/** True if the entry would be written outside the folder it is unpacked into. */
+/** True if the entry would land outside the folder it is unpacked into. */
 function escapes(path: string): boolean {
   return path.startsWith('/') || /^[A-Za-z]:/.test(path) || path.split('/').includes('..');
 }
@@ -45,85 +41,95 @@ function hidden(path: string): boolean {
   return path.split('/').some((segment) => segment === '__MACOSX' || segment.startsWith('.'));
 }
 
-function openZip(path: string): Promise<yauzl.ZipFile> {
-  return new Promise((ok, fail) => {
-    // decodeStrings: false hands us raw name bytes and turns off yauzl's own
-    // path checks, so `escapes` above is the only guard.
-    yauzl.open(path, { lazyEntries: true, decodeStrings: false, autoClose: true }, (err, zip) =>
-      err || !zip ? fail(err ?? new Error('Could not open zip')) : ok(zip),
-    );
-  });
-}
-
 function stripExtension(name: string): string {
-  return basename(name).replace(/\.[^.]+$/, '');
+  return name.slice(name.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
 }
 
 /**
- * Unpacks the PDFs of an uploaded zip into `destDir` and groups them into
- * pieces, one per folder that directly holds PDFs. Files are stored under
- * generated names; names from the zip are only ever used as labels.
+ * The zip is handed to the inflater in slices of this size, so no single
+ * step can inflate more than about a thousand times this, whatever the
+ * entry sizes claim.
+ */
+const SLICE = 16 * 1024;
+
+function concat(chunks: Uint8Array[], length: number): Uint8Array {
+  const out = new Uint8Array(length);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
+}
+
+/** Reads every entry of a zip, inflating only the PDFs, and counts the bytes that actually come out. */
+function readZip(zip: Uint8Array, maxBytes: number): { pdfs: { path: string; data: Uint8Array }[]; ignored: string[] } {
+  const signature = zip.length >= 4 && zip[0] === 0x50 && zip[1] === 0x4b;
+  if (!signature) throw new Error('This file is not a zip.');
+
+  const pdfs: { path: string; data: Uint8Array }[] = [];
+  const ignored: string[] = [];
+  let total = 0;
+  let failure: Error | null = null;
+
+  const unzip = new Unzip((file: UnzipFile) => {
+    if (failure) return;
+    const path = file.name.replace(/\\/g, '/');
+    if (path.endsWith('/')) return;
+    if (escapes(path)) return void ignored.push(path);
+    if (hidden(path)) return;
+    if (!/\.pdf$/i.test(path)) return void ignored.push(path);
+
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    file.ondata = (err, chunk, final) => {
+      if (failure) return;
+      if (err) {
+        failure = err;
+        return;
+      }
+      size += chunk.length;
+      total += chunk.length;
+      if (total > maxBytes) {
+        failure = new UploadTooLargeError();
+        file.terminate();
+        return;
+      }
+      chunks.push(chunk);
+      if (final) pdfs.push({ path, data: concat(chunks, size) });
+    };
+    file.start();
+  });
+  unzip.register(UnzipInflate);
+  // Unflagged names arrive as raw bytes; flagged ones are decoded as UTF-8 by fflate.
+  unzip.filenameDecoder = (raw) => decodeEntryName(raw, false);
+
+  for (let at = 0; at < zip.length && !failure; at += SLICE) {
+    unzip.push(zip.subarray(at, at + SLICE), at + SLICE >= zip.length);
+  }
+  if (failure) throw failure;
+  return { pdfs, ignored };
+}
+
+/**
+ * Reads the PDFs of an uploaded zip and groups them into pieces, one per
+ * folder that directly holds PDFs. Names from the zip are only ever used as labels.
  */
 export async function unpackZip(
-  zipPath: string,
-  destDir: string,
-  maxBytes: number,
+  zip: Uint8Array,
   uploadName: string,
+  maxBytes: number = MAX_UNPACKED_BYTES,
 ): Promise<Unpacked> {
-  const zip = await openZip(zipPath);
-  const dest = resolve(destDir);
+  const { pdfs, ignored } = readZip(zip, maxBytes);
   const folders = new Map<string, UnpackedFile[]>();
-  const ignored: string[] = [];
   const topLevel = new Set<string>();
-  let total = 0;
-
-  try {
-    await new Promise<void>((done, fail) => {
-      zip.on('error', fail);
-      zip.on('end', done);
-      zip.on('entry', (entry: yauzl.Entry) => {
-        const raw = entry.fileName as unknown as Buffer;
-        const path = decodeEntryName(raw, (entry.generalPurposeBitFlag & 0x800) !== 0).replace(/\\/g, '/');
-
-        if (path.endsWith('/')) return zip.readEntry();
-        if (escapes(path)) {
-          ignored.push(path);
-          return zip.readEntry();
-        }
-        if (hidden(path)) return zip.readEntry();
-        if (!/\.pdf$/i.test(path)) {
-          ignored.push(path);
-          return zip.readEntry();
-        }
-        if (total + entry.uncompressedSize > maxBytes) return fail(new UploadTooLargeError());
-
-        const storedPath = join(dest, `${nanoid(16)}.pdf`);
-        if (!resolve(storedPath).startsWith(dest + sep)) return fail(new Error('Unsafe path'));
-
-        zip.openReadStream(entry, (err, stream) => {
-          if (err || !stream) return fail(err ?? new Error('Could not read zip entry'));
-          // The declared size can lie; count what actually comes out.
-          const meter = new Transform({
-            transform(chunk: Buffer, _enc, next) {
-              total += chunk.length;
-              next(total > maxBytes ? new UploadTooLargeError() : null, chunk);
-            },
-          });
-          pipeline(stream, meter, createWriteStream(storedPath)).then(() => {
-            const cut = path.lastIndexOf('/');
-            const folder = cut === -1 ? '' : path.slice(0, cut);
-            const files = folders.get(folder) ?? [];
-            files.push({ originalName: path.slice(cut + 1), storedPath });
-            folders.set(folder, files);
-            topLevel.add(cut === -1 ? '' : path.split('/')[0]);
-            zip.readEntry();
-          }, fail);
-        });
-      });
-      zip.readEntry();
-    });
-  } finally {
-    zip.close();
+  for (const { path, data } of pdfs) {
+    const cut = path.lastIndexOf('/');
+    const folder = cut === -1 ? '' : path.slice(0, cut);
+    const files = folders.get(folder) ?? [];
+    files.push({ originalName: path.slice(cut + 1), data });
+    folders.set(folder, files);
+    topLevel.add(cut === -1 ? '' : path.split('/')[0]);
   }
 
   const uploadStem = stripExtension(uploadName);

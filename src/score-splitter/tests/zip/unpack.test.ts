@@ -1,154 +1,143 @@
-import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import iconv from 'iconv-lite';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { decodeCp437 } from '@/lib/zip/cp437';
 import { decodeEntryName, piecesFromLoosePdfs, unpackZip, UploadTooLargeError } from '@/lib/zip/unpack';
 import { makeRawZip, type RawEntry } from '../helpers/rawZip';
 
-let tmp: string;
-let n = 0;
-beforeAll(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'ss-zip-'));
-});
-afterAll(async () => {
-  await rm(tmp, { recursive: true, force: true });
-});
-
-/** Writes a zip and returns [zipPath, emptyDestDir]. The dest dir sits one level down so escapes are observable. */
-async function setup(entries: RawEntry[]): Promise<[string, string]> {
-  const base = join(tmp, `case${n++}`);
-  const dest = join(base, 'dest');
-  await mkdir(dest, { recursive: true });
-  const zip = join(base, 'upload.zip');
-  await writeFile(zip, makeRawZip(entries));
-  return [zip, dest];
-}
-
 const MB = 1024 * 1024;
+const zip = (entries: RawEntry[]) => new Uint8Array(makeRawZip(entries));
+const text = (data: Uint8Array) => new TextDecoder().decode(data);
+/** 'O Du Fröhliche' as a DOS-era tool writes it: ö is 0x94 in code page 437. */
+const cp437Name = (before: string, after: string) =>
+  Buffer.concat([Buffer.from(before, 'latin1'), Buffer.from([0x94]), Buffer.from(after, 'latin1')]);
+
+it('decodes code page 437', () => {
+  expect(decodeCp437(new Uint8Array([0x81, 0x84, 0x94, 0x8e, 0x99, 0x9a, 0xe1, 0x41]))).toBe('üäöÄÖÜßA');
+});
 
 it('decodes UTF-8, mis-flagged UTF-8 and CP437 names', () => {
   expect(decodeEntryName(Buffer.from('O Du Fröhliche', 'utf8'), true)).toBe('O Du Fröhliche');
   expect(decodeEntryName(Buffer.from('O Du Fröhliche', 'utf8'), false)).toBe('O Du Fröhliche');
-  expect(decodeEntryName(iconv.encode('O Du Fröhliche', 'cp437'), false)).toBe('O Du Fröhliche');
+  expect(decodeEntryName(cp437Name('O Du Fr', 'hliche'), false)).toBe('O Du Fröhliche');
   expect(decodeEntryName(Buffer.from('plain.pdf'), false)).toBe('plain.pdf');
 });
 
 it('makes one piece per folder that directly holds PDFs', async () => {
-  const [zip, dest] = await setup([
-    { name: 'Concert/' },
-    { name: 'Concert/Starlight/c.pdf', data: 'C' },
-    { name: 'Concert/Alladale/b.pdf', data: 'B' },
-    { name: 'Concert/Alladale/a.pdf', data: 'A' },
-    { name: 'Concert/readme.txt', data: 'hi' },
-  ]);
-  const r = await unpackZip(zip, dest, 10 * MB, 'My Upload.zip');
+  const r = await unpackZip(
+    zip([
+      { name: 'Concert/' },
+      { name: 'Concert/Starlight/c.pdf', data: 'C' },
+      { name: 'Concert/Alladale/b.pdf', data: 'B' },
+      { name: 'Concert/Alladale/a.pdf', data: 'A' },
+      { name: 'Concert/readme.txt', data: 'hi' },
+    ]),
+    'My Upload.zip',
+    10 * MB,
+  );
   expect(r.pieces.map((p) => [p.name, p.files.map((f) => f.originalName)])).toEqual([
     ['Alladale', ['a.pdf', 'b.pdf']],
     ['Starlight', ['c.pdf']],
   ]);
   expect(r.ignored).toEqual(['Concert/readme.txt']);
   expect(r.rootName).toBe('Concert');
-  expect(await readFile(r.pieces[0].files[0].storedPath, 'utf8')).toBe('A');
+  expect(text(r.pieces[0].files[0].data)).toBe('A');
+});
+
+it('inflates deflated entries', async () => {
+  const r = await unpackZip(zip([{ name: 'A/a.pdf', data: 'x'.repeat(5000), deflate: true }]), 'k.zip', MB);
+  expect(text(r.pieces[0].files[0].data)).toBe('x'.repeat(5000));
 });
 
 it('uses the upload name for PDFs at the root of the zip', async () => {
-  const [zip, dest] = await setup([{ name: 'parts.pdf', data: 'x' }, { name: 'score.pdf', data: 'y' }]);
-  const r = await unpackZip(zip, dest, 10 * MB, 'Alladale.zip');
+  const r = await unpackZip(zip([{ name: 'parts.pdf', data: 'x' }, { name: 'score.pdf', data: 'y' }]), 'Alladale.zip');
   expect(r.pieces.map((p) => [p.name, p.files.length])).toEqual([['Alladale', 2]]);
   expect(r.rootName).toBe('Alladale');
 });
 
 it('uses the upload name as root when the zip has several top-level folders', async () => {
-  const [zip, dest] = await setup([{ name: 'A/a.pdf', data: 'x' }, { name: 'B/b.pdf', data: 'y' }]);
-  const r = await unpackZip(zip, dest, 10 * MB, 'Advent 2026.zip');
+  const r = await unpackZip(zip([{ name: 'A/a.pdf', data: 'x' }, { name: 'B/b.pdf', data: 'y' }]), 'Advent 2026.zip');
   expect(r.rootName).toBe('Advent 2026');
   expect(r.pieces.map((p) => p.name)).toEqual(['A', 'B']);
 });
 
 it('keeps umlauts in piece names from a legacy-encoded zip', async () => {
-  const [zip, dest] = await setup([{ name: iconv.encode('K/O Du Fröhliche/Partitur.pdf', 'cp437'), data: 'x' }]);
-  const r = await unpackZip(zip, dest, 10 * MB, 'k.zip');
+  const name = Buffer.concat([Buffer.from('K/'), cp437Name('O Du Fr', 'hliche/Partitur.pdf')]);
+  const r = await unpackZip(zip([{ name, data: 'x' }]), 'k.zip');
   expect(r.pieces[0].name).toBe('O Du Fröhliche');
 });
 
 it('accepts backslash separators', async () => {
-  const [zip, dest] = await setup([{ name: 'K\\Alladale\\a.pdf', data: 'x' }]);
-  const r = await unpackZip(zip, dest, 10 * MB, 'k.zip');
+  const r = await unpackZip(zip([{ name: 'K\\Alladale\\a.pdf', data: 'x' }]), 'k.zip');
   expect(r.pieces.map((p) => p.name)).toEqual(['Alladale']);
 });
 
-it('skips entries that would escape the destination', async () => {
-  const [zip, dest] = await setup([
-    { name: '../evil.pdf', data: 'x' },
-    { name: '/abs.pdf', data: 'x' },
-    { name: 'C:/win.pdf', data: 'x' },
-    { name: 'ok/../../evil2.pdf', data: 'x' },
-    { name: 'ok/a.pdf', data: 'x' },
-  ]);
-  const r = await unpackZip(zip, dest, 10 * MB, 'k.zip');
+it('leaves out entries whose path tries to escape the folder', async () => {
+  const r = await unpackZip(
+    zip([
+      { name: '../evil.pdf', data: 'x' },
+      { name: '/abs.pdf', data: 'x' },
+      { name: 'C:/win.pdf', data: 'x' },
+      { name: 'ok/../../evil2.pdf', data: 'x' },
+      { name: 'ok/a.pdf', data: 'x' },
+    ]),
+    'k.zip',
+  );
   expect(r.ignored.sort()).toEqual(['../evil.pdf', '/abs.pdf', 'C:/win.pdf', 'ok/../../evil2.pdf']);
   expect(r.pieces.map((p) => [p.name, p.files.length])).toEqual([['ok', 1]]);
-  expect(existsSync(join(dest, '..', 'evil.pdf'))).toBe(false);
-  expect(existsSync(join(dest, '..', '..', 'evil2.pdf'))).toBe(false);
-  expect(await readdir(dest)).toHaveLength(1);
-});
-
-it('never uses the original file name on disk', async () => {
-  const [zip, dest] = await setup([{ name: 'ok/CON.pdf', data: 'x' }]);
-  await unpackZip(zip, dest, 10 * MB, 'k.zip');
-  const [stored] = await readdir(dest);
-  expect(stored).toMatch(/^[A-Za-z0-9_-]+\.pdf$/);
-  expect(stored).not.toBe('CON.pdf');
 });
 
 it('silently skips __MACOSX and dotfiles', async () => {
-  const [zip, dest] = await setup([
-    { name: '__MACOSX/A/._a.pdf', data: 'x' },
-    { name: 'A/.DS_Store', data: 'x' },
-    { name: 'A/._a.pdf', data: 'x' },
-    { name: 'A/a.pdf', data: 'x' },
-  ]);
-  const r = await unpackZip(zip, dest, 10 * MB, 'k.zip');
+  const r = await unpackZip(
+    zip([
+      { name: '__MACOSX/A/._a.pdf', data: 'x' },
+      { name: 'A/.DS_Store', data: 'x' },
+      { name: 'A/._a.pdf', data: 'x' },
+      { name: 'A/a.pdf', data: 'x' },
+    ]),
+    'k.zip',
+  );
   expect(r.ignored).toEqual([]);
   expect(r.pieces[0].files).toHaveLength(1);
 });
 
 it('treats the .PDF extension case-insensitively', async () => {
-  const [zip, dest] = await setup([{ name: 'A/SCAN.PDF', data: 'x' }]);
-  expect((await unpackZip(zip, dest, 10 * MB, 'k.zip')).pieces[0].files).toHaveLength(1);
+  expect((await unpackZip(zip([{ name: 'A/SCAN.PDF', data: 'x' }]), 'k.zip')).pieces[0].files).toHaveLength(1);
 });
 
 it('throws UploadTooLargeError once extracted bytes pass the limit', async () => {
-  const [zip, dest] = await setup([
+  const z = zip([
     { name: 'A/a.pdf', data: Buffer.alloc(600) },
     { name: 'A/b.pdf', data: Buffer.alloc(600) },
   ]);
-  await expect(unpackZip(zip, dest, 1000, 'k.zip')).rejects.toBeInstanceOf(UploadTooLargeError);
+  await expect(unpackZip(z, 'k.zip', 1000)).rejects.toBeInstanceOf(UploadTooLargeError);
+});
+
+it('refuses a zip whose entries inflate past maxBytes even when the declared sizes are small', async () => {
+  const z = zip([{ name: 'A/a.pdf', data: Buffer.alloc(5000), deflate: true, declaredSize: 10 }]);
+  await expect(unpackZip(z, 'k.zip', 1000)).rejects.toThrow(UploadTooLargeError);
+});
+
+it('says the upload is too large for the browser', () => {
+  expect(new UploadTooLargeError().message).toBe('This upload is too large to process in the browser.');
 });
 
 it('rejects a file that is not a zip', async () => {
-  const base = join(tmp, `case${n++}`);
-  await mkdir(join(base, 'dest'), { recursive: true });
-  await writeFile(join(base, 'upload.zip'), 'definitely not a zip');
-  await expect(unpackZip(join(base, 'upload.zip'), join(base, 'dest'), MB, 'k.zip')).rejects.toThrow();
+  await expect(unpackZip(new TextEncoder().encode('definitely not a zip'), 'k.zip', MB)).rejects.toThrow();
 });
 
 it('returns no pieces for a zip without PDFs', async () => {
-  const [zip, dest] = await setup([{ name: 'notes.txt', data: 'x' }]);
-  const r = await unpackZip(zip, dest, MB, 'k.zip');
+  const r = await unpackZip(zip([{ name: 'notes.txt', data: 'x' }]), 'k.zip', MB);
   expect(r.pieces).toEqual([]);
   expect(r.ignored).toEqual(['notes.txt']);
 });
 
 it('names loose PDFs after the first file', () => {
+  const data = new Uint8Array();
   const pieces = piecesFromLoosePdfs([
-    { originalName: 'Alladale - Einzelstimmen.pdf', storedPath: 'x' },
-    { originalName: 'Alladale - Partitur.pdf', storedPath: 'y' },
+    { originalName: 'Alladale - Einzelstimmen.pdf', data },
+    { originalName: 'Alladale - Partitur.pdf', data },
   ]);
   expect(pieces).toHaveLength(1);
   expect(pieces[0].name).toBe('Alladale');
   expect(pieces[0].files).toHaveLength(2);
-  expect(piecesFromLoosePdfs([{ originalName: 'scan0001.pdf', storedPath: 'x' }])[0].name).toBe('scan0001');
+  expect(piecesFromLoosePdfs([{ originalName: 'scan0001.pdf', data }])[0].name).toBe('scan0001');
 });
