@@ -2,7 +2,7 @@
 # The container only hands out the app's files; the work happens in the browser.
 services:
   score-splitter:
-    image: ghcr.io/sili-dev/score-splitter:latest
+    image: ghcr.io/sili-dev/umbrel-store/score-splitter:latest
     container_name: score-splitter
     restart: unless-stopped
     read_only: true

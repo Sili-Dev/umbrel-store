@@ -1,5 +1,5 @@
 # Builds src/score-splitter for x86 (Umbrel Home, PCs) and ARM (Raspberry Pi)
-# and publishes it as ghcr.io/<owner>/score-splitter.
+# and publishes it as ghcr.io/<owner>/umbrel-store/score-splitter, a package of this repository.
 name: Build score-splitter
 
 on:
@@ -28,7 +28,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/score-splitter
+          images: ghcr.io/${{ github.repository }}/score-splitter
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=match,pattern=score-splitter-v(.*),group=1

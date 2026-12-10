@@ -29,7 +29,7 @@ docker compose up -d
 
 Then open <http://localhost:3210>.
 
-The compose file uses the image `ghcr.io/sili-dev/score-splitter`. To build it
+The compose file uses the image `ghcr.io/sili-dev/umbrel-store/score-splitter`. To build it
 yourself instead:
 
 ```bash
@@ -166,9 +166,11 @@ so OCR is exercised for real.
 ## Releasing
 
 Every push to `main` that touches `src/score-splitter` builds the image for
-`amd64` and `arm64` and publishes it as `ghcr.io/sili-dev/score-splitter:latest`
+`amd64` and `arm64` and publishes it as `ghcr.io/sili-dev/umbrel-store/score-splitter:latest`
 ([`score-splitter.yml`](../../.github/workflows/score-splitter.yml)). A tag such
-as `score-splitter-v1.0.0` also publishes `:1.0.0`. Bump `version` in
+as `score-splitter-v1.0.0` also publishes `:1.0.0`. The package belongs to this
+repository. GitHub creates it private on the first publish: make it public once
+under the package's settings (**Change visibility**), so Umbrel can pull it. Bump `version` in
 [`umbrel-app.yml`](../../sile-store-score-splitter/umbrel-app.yml) to offer the
 update to installed apps.
 

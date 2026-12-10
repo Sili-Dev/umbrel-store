@@ -9,7 +9,7 @@ services:
   web:
     # Built from src/score-splitter by .github/workflows/score-splitter.yml.
     # Static files only: the work on a user's scans happens in their browser.
-    image: ghcr.io/sili-dev/score-splitter:latest
+    image: ghcr.io/sili-dev/umbrel-store/score-splitter:latest
     restart: on-failure
     read_only: true
     tmpfs:
