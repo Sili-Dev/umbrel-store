@@ -7,18 +7,10 @@ services:
       APP_PORT: 3000
 
   web:
-    # Built from src/score-splitter by .github/workflows/score-splitter.yml
+    # Built from src/score-splitter by .github/workflows/score-splitter.yml.
+    # Static files only: the work on a user's scans happens in their browser.
     image: ghcr.io/sili-dev/score-splitter:latest
     restart: on-failure
-    stop_grace_period: 1m
-    user: "1000:1000"
-    environment:
-      DATA_DIR: /data
-      # Largest upload accepted, in megabytes.
-      MAX_UPLOAD_MB: "500"
-      # Uploads and their results are deleted after this many hours.
-      JOB_TTL_HOURS: "24"
-      # Pages read at the same time.
-      OCR_CONCURRENCY: "2"
-    volumes:
-      - ${APP_DATA_DIR}/data:/data
+    read_only: true
+    tmpfs:
+      - /tmp

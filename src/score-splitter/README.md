@@ -10,13 +10,16 @@ every piece.
 
 ![The review screen: each piece as rows of page thumbnails grouped into named parts](docs/screenshot.png)
 
-- **Upload** a zip with one folder per piece, or the PDFs of a single piece.
+- **Add** a zip with one folder per piece, or the PDFs of a single piece.
 - **Check** the proposed parts as rows of page thumbnails. Rename a part, cut
   it in two, join it to its neighbour, or leave pages out.
 - **Download** a zip ready for the band's cloud.
 
-It runs entirely on your own machine. Nothing is sent anywhere, the scans are
-never re-encoded, and uploads are deleted after a day.
+All the work happens in your browser: reading the pages, OCR, splitting and
+building the zip. Your files never leave it. The server only hands out the
+app's own files (HTML, scripts, the OCR engine and its language data) and
+accepts nothing but `GET` and `HEAD`, so it cannot receive a file. Scans are
+never re-encoded, and work is kept in the browser for 24 hours, then deleted.
 
 ## Quick start
 
@@ -34,7 +37,7 @@ docker build -t score-splitter .
 ```
 
 ```bash
-docker run -d --name score-splitter -p 3210:3000 -v score-splitter-data:/data score-splitter
+docker run -d --name score-splitter -p 3210:3000 --read-only --tmpfs /tmp score-splitter
 ```
 
 ## Install on Umbrel
@@ -45,20 +48,45 @@ Score Splitter is part of the Sile Store community app store
 App Stores** in umbrelOS and install it from there; it sits behind your
 Umbrel login.
 
-Run on its own with `docker compose`, there is no login. Keep it on your home
-network, or put it behind something that adds one before exposing it further.
+Run on its own with `docker compose`, there is no login. That is safe to expose:
+the server holds nothing but the app's own files, and visitors' scans stay in
+their browsers.
 
-## Configuration
+There is nothing to configure. The image is nginx serving static files on port
+3000, as a non-root user, with a read-only file system (give it a `tmpfs` at
+`/tmp`) and strict security headers: a Content-Security-Policy that lets pages
+talk to this server only, `no-referrer`, `nosniff` and no framing.
 
-Set these as environment variables on the container.
+### Behind Cloudflare
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `MAX_UPLOAD_MB` | `500` | Largest upload accepted. A zip may unpack to four times this. |
-| `JOB_TTL_HOURS` | `24` | Uploads and their results are deleted after this long. |
-| `OCR_CONCURRENCY` | `2` | Pages read at the same time. Raise it on a machine with more cores. |
-| `DATA_DIR` | `/data` | Where uploads are kept until they expire. |
-| `PORT` | `3000` | Port the server listens on inside the container. |
+Cloudflare can add scripts of its own to the pages it passes on. Turn these
+off for the app's hostname, so nothing but the app runs next to the files:
+
+- Web Analytics / Real User Monitoring (RUM)
+- Rocket Loader
+- Email Address Obfuscation
+- Zaraz
+- Bot challenge pages (Bot Fight Mode, or a challenge rule for this host)
+
+The app's Content-Security-Policy blocks scripts it does not know, so with any
+of these on, they fail rather than run; turning them off keeps the console clean.
+
+### Removing data from earlier versions
+
+Versions before 0.2.0 kept uploads on the server. Nothing uses that data any
+more; remove it once.
+
+With the `docker compose` file:
+
+```bash
+docker volume rm score-splitter-data
+```
+
+On Umbrel:
+
+```bash
+sudo rm -rf ~/umbrel/app-data/sile-store-score-splitter/data
+```
 
 ## How it finds the parts
 
@@ -109,18 +137,18 @@ npm run dev
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit and API tests (Vitest). |
-| `npm run e2e` | Builds the app and drives it in a browser (Playwright). |
-| `npm run probe -- <folder>` | Runs detection over a folder of PDFs and prints what it found. Add `--raw` to see the text read from each page. |
+| `npm test` | Unit tests (Vitest), run in Node with the same code the browser runs. |
+| `npm run e2e` | Builds the static site, serves it as nginx would, and drives it in a browser (Playwright). It also checks that nothing leaves the origin. |
 | `npm run lint` | ESLint. |
 
-`npm install` downloads the Tesseract language data into `tessdata/` once;
-after that nothing needs the network.
+`npm install` downloads the Tesseract language data into `tessdata/` once and
+copies it, with the pdf.js and Tesseract browser files, into `public/`; after
+that nothing needs the network. `npm run build` writes the static site to
+`out/` and the nginx security headers to `nginx/headers.conf`.
 
 Tests never use real sheet music. Pages are generated on the fly
 ([`tests/helpers/makeScan.ts`](tests/helpers/makeScan.ts)) as image-only PDFs,
-so OCR is exercised for real. To tune detection against your own scans, keep
-them in `samples/` (git-ignored) and use `npm run probe`.
+so OCR is exercised for real.
 
 ### Layout
 
@@ -129,9 +157,10 @@ them in `samples/` (git-ignored) and use `npm run probe`.
 | `src/lib/parts` | Instrument list and name matching |
 | `src/lib/detect` | Choosing the part name on a page; grouping pages into parts |
 | `src/lib/pdf`, `src/lib/ocr` | Rendering pages, OCR, lossless page copying |
-| `src/lib/zip` | Unpacking uploads safely |
-| `src/lib/jobs` | Job storage, edit operations, the background pipeline |
-| `src/app/api` | HTTP API |
+| `src/lib/platform` | What differs between the browser and Node (canvas, pdf.js, OCR files) |
+| `src/lib/zip` | Unpacking zips safely, in memory |
+| `src/lib/jobs` | Job storage in IndexedDB, edit operations, the pipeline and its Web Worker |
+| `nginx`, `scripts` | The static server's config and security headers |
 | `src/components` | The interface |
 
 ## Releasing

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-score-splitter
 category: files
 name: Score Splitter
-version: "0.1.0"
+version: "0.2.0"
 tagline: Split band sheet-music scans into one PDF per part
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/score-splitter.svg
 description: >-
@@ -13,10 +13,15 @@ description: >-
   the same part name in every piece.
 
 
-  Upload a zip with one folder per piece, or the PDFs of a single piece.
-  Everything runs on your Umbrel: nothing is sent anywhere, scans are never
-  re-encoded, and uploads are deleted after a day.
-releaseNotes: ""
+  Add a zip with one folder per piece, or the PDFs of a single piece.
+  Everything happens in your browser: your files never leave it, scans are
+  never re-encoded, and work is kept in the browser for a day. The app on
+  your Umbrel only hands out its own pages and cannot receive a file.
+releaseNotes: >-
+  All the work now happens in the browser. Files are no longer uploaded to
+  your Umbrel; work in progress is kept in the browser for 24 hours, and the
+  start page lists recent work on this device. The app keeps no data on your
+  Umbrel any more. Uploads from earlier versions are not carried over.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []
