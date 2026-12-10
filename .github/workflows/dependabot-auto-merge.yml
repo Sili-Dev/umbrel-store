@@ -37,10 +37,20 @@ jobs:
           done
           gh pr checks "$PR" --required --watch --fail-fast --interval 30
 
+      # GITHUB_TOKEN may not merge a change to .github/workflows, but GitHub's
+      # auto-merge may. Those PRs only bump Actions: no image needs rebuilding.
       - name: Merge
-        run: gh pr merge "$PR" --squash
+        run: |
+          if gh pr view "$PR" --json files --jq '.files[].path' | grep -q '^\.github/workflows/'; then
+            gh pr merge "$PR" --squash --auto
+            echo "Workflow change: left to GitHub's auto-merge, no build started."
+            echo "SKIP_BUILD=1" >> "$GITHUB_ENV"
+          else
+            gh pr merge "$PR" --squash
+          fi
 
       - name: Start the image builds it touched
+        if: env.SKIP_BUILD != '1'
         run: |
           files=$(gh pr view "$PR" --json files --jq '.files[].path')
           for app in score-splitter xtream-downloader; do
