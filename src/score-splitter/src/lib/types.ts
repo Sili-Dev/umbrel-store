@@ -37,7 +37,6 @@ export type Part = {
 export type SourceFile = {
   id: string;
   originalName: string;
-  storedPath: string;
   pageCount: number;
   class: FileClass;
   parts: Part[];

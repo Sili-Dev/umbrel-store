@@ -4,7 +4,7 @@ import { isUnknownName } from '@/lib/detect/group';
 import type { Job, Part, Rotation, SourceFile } from '@/lib/types';
 
 /** `rotations`, indexed by source page, turns pages upright as they are copied. */
-export type ExportEntry = { zipPath: string; srcPath: string; pages: number[] | 'all'; rotations?: Rotation[] };
+export type ExportEntry = { zipPath: string; fileId: string; pages: number[] | 'all'; rotations?: Rotation[] };
 export type ExportProblems = { blocking: string[]; warnings: string[] };
 
 const SCORE_NAME = 'Partitur';
@@ -41,7 +41,7 @@ function allPages(file: SourceFile): number[] | 'all' {
   return Array.from({ length: file.pageCount }, (_, i) => i).filter((p) => !file.discarded.includes(p));
 }
 
-/** The files the export zip will contain, in order. Pure: reads nothing from disk. */
+/** The files the export zip will contain, in order. Pure: reads no file. */
 export function planExport(job: Job): ExportEntry[] {
   const entries: ExportEntry[] = [];
   const root = safeName(job.name);
@@ -55,7 +55,7 @@ export function planExport(job: Job): ExportEntry[] {
       if (pages !== 'all' && pages.length === 0) return;
       const entry: ExportEntry = {
         zipPath: `${folder}/${title} - ${fileName(safeName(label))}.pdf`,
-        srcPath: file.storedPath,
+        fileId: file.id,
         pages,
       };
       if (file.rotations) entry.rotations = file.rotations;

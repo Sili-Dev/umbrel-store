@@ -1,14 +1,12 @@
-import { getConfig } from '@/lib/config';
 import { exportProblems, type ExportProblems } from '@/lib/export-plan';
+import { JOB_TTL_MS } from '@/lib/limits';
 import type { Job, Piece, SourceFile } from '@/lib/types';
 
-/** A file as the browser sees it: everything but its location on the server. */
-export type FileView = Omit<SourceFile, 'storedPath'>;
-export type PieceView = Omit<Piece, 'files'> & { files: FileView[] };
+export type FileView = SourceFile;
+export type PieceView = Piece;
 
-/** What the API returns for a job. */
-export type JobView = Omit<Job, 'pieces'> & {
-  pieces: PieceView[];
+/** A job as the screen shows it. */
+export type JobView = Job & {
   problems: ExportProblems;
   /** When the job and its files are deleted. */
   expiresAt: string;
@@ -17,11 +15,7 @@ export type JobView = Omit<Job, 'pieces'> & {
 export function toJobView(job: Job): JobView {
   return {
     ...job,
-    pieces: job.pieces.map((piece) => ({
-      ...piece,
-      files: piece.files.map(({ storedPath: _storedPath, ...file }) => file),
-    })),
     problems: exportProblems(job),
-    expiresAt: new Date(Date.parse(job.createdAt) + getConfig().jobTtlMs).toISOString(),
+    expiresAt: new Date(Date.parse(job.createdAt) + JOB_TTL_MS).toISOString(),
   };
 }

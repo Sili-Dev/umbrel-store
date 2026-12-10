@@ -1,29 +1,23 @@
-import { createWriteStream } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { unzipSync } from 'fflate';
 import { degrees, PDFDocument } from 'pdf-lib';
-import yauzl from 'yauzl';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ExportSourceError, exportProblems, planExport, safeName, writeExportZip } from '@/lib/export';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildExportZip, ExportSourceError, exportProblems, planExport, safeName } from '@/lib/export';
 import { copyPagesFrom, extractPages, loadForSplitting } from '@/lib/pdf/split';
 import type { FileClass, Job, Part, SourceFile } from '@/lib/types';
 import { makeScanPdf } from './helpers/makeScan';
 
-let tmp: string;
-let fivePages: string;
-let onePage: string;
+let fivePages: Uint8Array;
+let onePage: Uint8Array;
+/** Files the export reads that are not the two above, by file id. */
+const extra = new Map<string, Uint8Array>();
 
 beforeAll(async () => {
-  tmp = await mkdtemp(join(tmpdir(), 'ss-export-'));
-  fivePages = join(tmp, 'five.pdf');
-  onePage = join(tmp, 'one.pdf');
-  await writeFile(fivePages, await makeScanPdf(['A', 'B', 'C', 'D', 'E'].map((left) => ({ left }))));
-  await writeFile(onePage, await makeScanPdf([{ left: 'Score' }]));
+  fivePages = await makeScanPdf(['A', 'B', 'C', 'D', 'E'].map((left) => ({ left })));
+  onePage = await makeScanPdf([{ left: 'Score' }]);
 }, 60_000);
-afterAll(async () => {
-  await rm(tmp, { recursive: true, force: true });
-});
+
+/** Combined files hold the five-page scan, every other file the one-page score. */
+const readFile = async (fileId: string) => extra.get(fileId) ?? (fileId.startsWith('combined') ? fivePages : onePage);
 
 const part = (name: string, pages: number[]): Part => ({ id: name + pages[0], name, pages, confidence: 'high', flags: [] });
 
@@ -32,7 +26,6 @@ function file(cls: FileClass, parts: Part[], over: Partial<SourceFile> = {}): So
   return {
     id: `${cls}-${parts[0]?.name ?? 'x'}`,
     originalName: `${cls}.pdf`,
-    storedPath: cls === 'combined' ? fivePages : onePage,
     pageCount,
     class: cls,
     parts,
@@ -55,36 +48,10 @@ function job(files: SourceFile[], pieceName = 'Alladale'): Job {
 
 const paths = (j: Job) => planExport(j).map((e) => e.zipPath);
 
-async function unzip(path: string): Promise<Map<string, Buffer>> {
-  const out = new Map<string, Buffer>();
-  const zip = await new Promise<yauzl.ZipFile>((ok, fail) =>
-    yauzl.open(path, { lazyEntries: true }, (e, z) => (e || !z ? fail(e) : ok(z))),
-  );
-  await new Promise<void>((done, fail) => {
-    zip.on('end', done);
-    zip.on('error', fail);
-    zip.on('entry', (entry: yauzl.Entry) => {
-      zip.openReadStream(entry, (err, stream) => {
-        if (err || !stream) return fail(err);
-        const chunks: Buffer[] = [];
-        stream.on('data', (c: Buffer) => chunks.push(c));
-        stream.on('end', () => {
-          out.set(entry.fileName, Buffer.concat(chunks));
-          zip.readEntry();
-        });
-      });
-    });
-    zip.readEntry();
-  });
-  return out;
-}
-
-async function exportTo(j: Job, name: string): Promise<Map<string, Buffer>> {
-  const path = join(tmp, name);
-  const out = createWriteStream(path);
-  await writeExportZip(j, out);
-  await new Promise<void>((ok) => (out.closed ? ok() : out.on('close', () => ok())));
-  return unzip(path);
+async function exportOf(j: Job): Promise<Map<string, Uint8Array>> {
+  const zip = await buildExportZip(j, readFile);
+  expect(zip.type).toBe('application/zip');
+  return new Map(Object.entries(unzipSync(new Uint8Array(await zip.arrayBuffer()))));
 }
 
 describe('planExport', () => {
@@ -103,7 +70,7 @@ describe('planExport', () => {
   it('exports a single-part file whole under its part name', () => {
     const j = job([file('single', [part('Solo Cornet', [0])])]);
     expect(planExport(j)).toEqual([
-      { zipPath: 'Winterkonzert/Alladale/Alladale - Solo Cornet.pdf', srcPath: onePage, pages: 'all' },
+      { zipPath: 'Winterkonzert/Alladale/Alladale - Solo Cornet.pdf', fileId: 'single-Solo Cornet', pages: 'all' },
     ]);
   });
 
@@ -153,7 +120,7 @@ describe('planExport', () => {
       file('combined', [part('Solo Cornet', [0, 1]), part('2nd Cornet', [2])], { discarded: [1, 2] }),
     ]);
     expect(planExport(j)).toEqual([
-      { zipPath: 'Winterkonzert/Alladale/Alladale - Solo Cornet.pdf', srcPath: fivePages, pages: [0] },
+      { zipPath: 'Winterkonzert/Alladale/Alladale - Solo Cornet.pdf', fileId: 'combined-Solo Cornet', pages: [0] },
     ]);
   });
 
@@ -212,13 +179,13 @@ describe('exportProblems', () => {
   });
 });
 
-describe('writeExportZip', () => {
+describe('buildExportZip', () => {
   it('omits discarded pages and loses nothing else', async () => {
     const j = job([
       file('combined', [part('A', [0]), part('B', [1, 2]), part('C', [3, 4])], { discarded: [4], pageCount: 5 }),
       file('score', []),
     ]);
-    const files = await exportTo(j, 'a.zip');
+    const files = await exportOf(j);
     const counts: Record<string, number> = {};
     for (const [name, data] of files) counts[name] = (await PDFDocument.load(data)).getPageCount();
     expect(counts).toEqual({
@@ -229,24 +196,24 @@ describe('writeExportZip', () => {
     });
   }, 60_000);
 
-  it('refuses before writing a byte when a file to be split cannot be opened, and names it', async () => {
-    const broken = join(tmp, 'broken.pdf');
-    await writeFile(broken, 'not a pdf at all');
+  it('keeps a whole file byte for byte', async () => {
+    const files = await exportOf(job([file('single', [part('Solo Cornet', [0])])]));
+    expect(files.get('Winterkonzert/Alladale/Alladale - Solo Cornet.pdf')).toEqual(onePage);
+  });
+
+  it('refuses when a file to be split cannot be opened, and names it', async () => {
+    extra.set('broken', new TextEncoder().encode('not a pdf at all'));
     const j = job([
-      file('combined', [part('A', [0]), part('B', [1])], { storedPath: broken, originalName: 'Broken set.pdf' }),
+      file('combined', [part('A', [0]), part('B', [1])], { id: 'broken', originalName: 'Broken set.pdf' }),
       file('score', []),
     ]);
-    const path = join(tmp, 'never.zip');
-    const out = createWriteStream(path);
-    const failure = await writeExportZip(j, out).catch((e: unknown) => e);
+    const failure = await buildExportZip(j, readFile).catch((e: unknown) => e);
     expect(failure).toBeInstanceOf(ExportSourceError);
     expect((failure as Error).message).toContain('Broken set.pdf');
-    await new Promise<void>((ok) => out.end(() => ok()));
-    expect((await readFile(path)).length).toBe(0);
   });
 
   it('copies pages without re-encoding the scan', async () => {
-    const source = await readFile(fivePages);
+    const source = Buffer.from(fivePages);
     const start = source.indexOf(Buffer.from([0xff, 0xd8, 0xff]));
     const jpegHead = source.subarray(start, start + 4000);
 
