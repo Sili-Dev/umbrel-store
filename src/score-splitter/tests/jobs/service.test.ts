@@ -95,11 +95,12 @@ it('resumes a job left with a file half read', async () => {
 
 it('leaves a job alone while another tab holds its lock', async () => {
   const store = memoryJobStore();
-  const id = await createJobService(deps(store, { lock: async () => false })).create([concertZip()]);
-  const other = deps(store, { lock: async () => false });
+  const never = () => new Promise<void>(() => undefined);
+  const id = await createJobService(deps(store, { lock: never })).create([concertZip()]);
+  const other = deps(store, { lock: never });
   const service = createJobService(other);
   await service.load(id);
-  await service.idle(id);
+  await new Promise((ok) => setTimeout(ok, 50));
   expect(other.detections).toBe(0);
   expect((await service.load(id))?.status).toBe('processing');
 });

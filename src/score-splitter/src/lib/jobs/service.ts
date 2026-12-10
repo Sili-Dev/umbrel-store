@@ -15,8 +15,8 @@ export class ExportBlockedError extends Error {
   }
 }
 
-/** Runs `fn` while holding the named lock; resolves false without running it if another tab holds it. */
-export type LockFn = (name: string, fn: () => Promise<void>) => Promise<boolean>;
+/** Runs `fn` while holding the named lock, waiting first while another tab holds it. */
+export type LockFn = (name: string, fn: () => Promise<void>) => Promise<void>;
 
 /** Tells other tabs of this app that a job changed. */
 export type Channel = { postMessage(message: unknown): void; onmessage: ((event: MessageEvent) => void) | null };
@@ -42,22 +42,22 @@ export type JobService = {
   idle(id: string): Promise<void>;
 };
 
-/** Holds the job's lock for as long as `fn` runs, if the browser has locks; another tab holding it means skip. */
+/**
+ * Holds the job's lock for as long as `fn` runs, if the browser has locks. While
+ * another tab reads the job, this one waits; if that tab is closed mid-read, its
+ * lock is let go and this tab carries on where it stopped.
+ */
 const browserLock: LockFn = async (name, fn) => {
-  if (typeof navigator === 'undefined' || !navigator.locks) {
-    await fn();
-    return true;
-  }
-  return navigator.locks.request(name, { ifAvailable: true }, async (lock) => {
-    if (!lock) return false;
-    await fn();
-    return true;
-  });
+  if (typeof navigator === 'undefined' || !navigator.locks) return fn();
+  await navigator.locks.request(name, fn);
 };
 
 export function createJobService(deps: ServiceDeps): JobService {
   const listeners = new Map<string, Set<() => void>>();
   const running = new Map<string, Promise<void>>();
+  // Jobs whose last run failed outright (not a single file: the storage itself).
+  // They are not retried on every change, only after an edit or a reload.
+  const failed = new Set<string>();
   const lock = deps.lock ?? browserLock;
 
   const notifyHere = (id: string) => listeners.get(id)?.forEach((listener) => listener());
@@ -85,10 +85,12 @@ export function createJobService(deps: ServiceDeps): JobService {
   const processDeps: ProcessDeps = { ...deps, store };
 
   function start(id: string): void {
-    if (running.has(id)) return;
+    if (running.has(id) || failed.has(id)) return;
     const run = lock(`job:${id}`, () => processJob(id, processDeps))
-      .then(() => undefined)
-      .catch((cause) => console.error('Reading pages failed', cause))
+      .catch((cause) => {
+        failed.add(id);
+        console.error('Reading pages failed', cause);
+      })
       .finally(() => {
         running.delete(id);
         notify(id);
@@ -127,6 +129,7 @@ export function createJobService(deps: ServiceDeps): JobService {
     async edit(id, op) {
       const next = await store.update(id, (current) => applyEdit(current, op));
       // An edit can queue a file for reading, e.g. when a score turns out to be a set of parts.
+      failed.delete(id);
       if (hasUnfinished(next)) start(id);
       return toJobView(next);
     },
