@@ -12,6 +12,8 @@ import re
 import threading
 import time
 import uuid
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import requests
 from flask import Flask, abort, jsonify, request, send_from_directory
@@ -23,8 +25,8 @@ QUEUE_FILE = os.path.join(DATA_DIR, "queue.json")
 USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
 CHUNK = 1024 * 1024
 RETRIES = 5
-CACHE_TTL = 15 * 60     # refresh the catalogue when it is older than this
-REFRESH_RETRY = 60      # wait this long after a failed refresh
+CATALOGUES = ("get_series", "get_vod_streams")
+REFRESH_RETRY = 15 * 60  # the schedule waits this long after a failed refresh
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 lock = threading.RLock()
@@ -34,7 +36,9 @@ wake = threading.Event()
 # ---------------------------------------------------------------- config
 
 DEFAULT_CONFIG = {"server": "", "username": "", "password": "",
-                  "series_dir": "", "movies_dir": "", "delay": 2, "series_folders": True}
+                  "series_dir": "", "movies_dir": "", "delay": 2, "series_folders": True,
+                  # Refresh the playlist every this many hours (0: never), counted from refresh_at
+                  "refresh_every": 24, "refresh_at": "04:00", "timezone": ""}
 DIR_KEYS = ("series_dir", "movies_dir")
 ACCOUNT_KEYS = ("server", "username", "password")
 
@@ -73,9 +77,9 @@ def normalize_server(url):
 
 session = requests.Session()
 session.headers["User-Agent"] = USER_AGENT
-_cache = {}         # (server, username, action) -> (time, list)
-_next_refresh = {}  # same key -> earliest time to refresh again
+_cache = {}  # (server, username, action) -> (time, list)
 cache_lock = threading.RLock()
+fetch_lock = threading.Lock()  # one catalogue download at a time
 
 
 def xtream(cfg, **params):
@@ -93,62 +97,58 @@ def cache_file(key):
     return os.path.join(DATA_DIR, f"catalogue-{name}.json")
 
 
+def saved_catalogue(key):
+    """Our own copy as (time, list), from memory or disk, or None."""
+    with cache_lock:
+        if key not in _cache:
+            try:
+                with open(cache_file(key)) as f:
+                    saved_at, data = json.load(f)
+                _cache[key] = (saved_at, data)
+            except (OSError, ValueError):
+                return None
+        return _cache[key]
+
+
 def fetch_catalogue(cfg, key):
     """Download a catalogue and keep it in memory and on disk. None if it isn't a list."""
     data = xtream(cfg, action=key[2])
     if not isinstance(data, list):
         return None
+    entry, path = (time.time(), data), cache_file(key)
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(path + ".tmp", "w") as f:
+            json.dump(entry, f)
+    except OSError as e:
+        print(f"Could not save the catalogue: {e}", flush=True)
     with cache_lock:
         now = load_config()
-        if (now["server"], now["username"]) != key[:2]:
-            return data  # the account changed meanwhile: don't keep the old one's list
-        _cache[key] = (time.time(), data)
-        path = cache_file(key)
+        current = (now["server"], now["username"]) == key[:2]
         try:
-            os.makedirs(DATA_DIR, exist_ok=True)
-            with open(path + ".tmp", "w") as f:
-                json.dump(_cache[key], f)
-            os.replace(path + ".tmp", path)
+            if current:
+                _cache[key] = entry
+                os.replace(path + ".tmp", path)
+            else:  # the account changed meanwhile: don't keep the old one's list
+                os.remove(path + ".tmp")
         except OSError as e:
             print(f"Could not save the catalogue: {e}", flush=True)
     return data
 
 
-def refresh_catalogue(cfg, key):
-    try:
-        if fetch_catalogue(cfg, key) is None:
-            print(f"Refreshing {key[2]} failed: the server did not send a list", flush=True)
-    except requests.RequestException as e:
-        # Only the type: the full message has the URL, with the password in it.
-        print(f"Refreshing {key[2]} failed: {type(e).__name__}", flush=True)
-    finally:
-        with cache_lock:
-            _next_refresh[key] = time.time() + REFRESH_RETRY
-
-
 def cached(cfg, action):
-    """The catalogue, without waiting for the server if we have any copy of it.
+    """Our copy of the catalogue, however old: refreshing is up to the schedule.
 
-    Fetching it can take a minute, so an outdated copy is returned as it is
-    and replaced in the background. Only the very first load has to wait.
+    Fetching it can take a minute, so only the very first load waits for that.
     """
     key = (cfg["server"], cfg["username"], action)
-    with cache_lock:
-        hit = _cache.get(key)
-        if not hit:
-            try:
-                with open(cache_file(key)) as f:
-                    saved_at, data = json.load(f)
-                hit = _cache[key] = (saved_at, data)
-            except (OSError, ValueError):
-                pass
-        if hit:
-            now = time.time()
-            if now - hit[0] >= CACHE_TTL and now >= _next_refresh.get(key, 0):
-                _next_refresh[key] = float("inf")  # until this refresh ends
-                threading.Thread(target=refresh_catalogue, args=(cfg, key), daemon=True).start()
-            return hit[1]
-    return fetch_catalogue(cfg, key) or []
+    hit = saved_catalogue(key)
+    if not hit:
+        with fetch_lock:
+            hit = saved_catalogue(key)  # it may have arrived while we waited
+            if not hit:
+                return fetch_catalogue(cfg, key) or []
+    return hit[1]
 
 
 def clear_catalogues():
@@ -157,6 +157,82 @@ def clear_catalogues():
         for name in os.listdir(DATA_DIR):
             if name.startswith("catalogue-"):
                 os.remove(os.path.join(DATA_DIR, name))
+        refresh_state.update(error=None, retry_at=0)
+
+
+# ---------------------------------------------------------------- refresh
+
+refresh_state = {"running": False, "error": None, "retry_at": 0}
+
+
+def timezone(cfg):
+    try:
+        return ZoneInfo(cfg["timezone"] or "UTC")
+    except (KeyError, ValueError, OSError):
+        return ZoneInfo("UTC")
+
+
+def refresh_slots(cfg, now):
+    """The scheduled times just before and just after now, or None if it's off."""
+    every = cfg["refresh_every"]
+    if not every:
+        return None
+    hour, minute = map(int, cfg["refresh_at"].split(":"))
+    today = datetime.fromtimestamp(now, timezone(cfg)).replace(
+        hour=hour, minute=minute, second=0, microsecond=0)
+    slots = [(today + timedelta(days=d, hours=h)).timestamp()
+             for d in (-1, 0, 1) for h in range(0, 24, every)]
+    return max(s for s in slots if s <= now), min(s for s in slots if s > now)
+
+
+def refresh(cfg, keys):
+    error = None
+    try:
+        for key in keys:
+            try:
+                with fetch_lock:
+                    if fetch_catalogue(cfg, key) is None:
+                        error = "the server did not send a list. Check your account."
+            except requests.HTTPError as e:
+                error = f"the server answered HTTP {e.response.status_code}."
+            except Exception as e:
+                # Only the type: the full message has the URL, with the password in it.
+                error = f"could not reach the server ({type(e).__name__})."
+    finally:
+        if error:
+            print(f"Playlist refresh failed: {error}", flush=True)
+        with cache_lock:
+            refresh_state.update(running=False, error=error,
+                                 retry_at=time.time() + REFRESH_RETRY if error else 0)
+
+
+def start_refresh(only_due=False):
+    """Refresh in the background: everything, or only what the schedule says is due."""
+    cfg = load_config()
+    if not cfg["server"] or not cfg["username"]:
+        return
+    keys = [(cfg["server"], cfg["username"], a) for a in CATALOGUES]
+    now = time.time()
+    if only_due:
+        slots = refresh_slots(cfg, now)
+        if not slots or now < refresh_state["retry_at"]:
+            return
+        # Comparing with the last slot also catches up on one missed while switched off.
+        keys = [k for k in keys if (saved_catalogue(k) or (0,))[0] < slots[0]]
+    with cache_lock:
+        if refresh_state["running"] or not keys:
+            return
+        refresh_state["running"] = True
+    threading.Thread(target=refresh, args=(cfg, keys), daemon=True).start()
+
+
+def scheduler():
+    while True:
+        try:
+            start_refresh(only_due=True)
+        except Exception as e:  # never let the scheduler die
+            print(f"Playlist schedule: {type(e).__name__}: {e}", flush=True)
+        time.sleep(30)
 
 
 def search(items, q, name_key="name", limit=150):
@@ -368,6 +444,18 @@ def set_config():
         cfg["password"] = body["password"]
     if "delay" in body:
         cfg["delay"] = max(0, float(body["delay"] or 0))
+    if "refresh_every" in body:
+        if body["refresh_every"] not in (0, 6, 12, 24):
+            abort(400, "Unknown refresh schedule")
+        cfg["refresh_every"] = body["refresh_every"]
+    if "refresh_at" in body:
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(body["refresh_at"])):
+            abort(400, "Enter the refresh time as HH:MM")
+        cfg["refresh_at"] = body["refresh_at"]
+    if "timezone" in body:
+        cfg["timezone"] = str(body["timezone"])
+        if timezone(cfg).key != cfg["timezone"]:
+            abort(400, "Unknown time zone")
     cfg["server"] = normalize_server(cfg["server"])
     for k in DIR_KEYS:
         if cfg[k]:
@@ -376,6 +464,25 @@ def set_config():
     if [cfg[k] for k in ACCOUNT_KEYS] != account:
         clear_catalogues()
     return get_config()
+
+
+@app.get("/api/refresh")
+def refresh_status():
+    cfg = load_config()
+    saved = [saved_catalogue((cfg["server"], cfg["username"], a)) for a in CATALOGUES]
+    slots = refresh_slots(cfg, time.time())
+    return jsonify(running=refresh_state["running"], error=refresh_state["error"],
+                   updated=min(s[0] for s in saved) if all(saved) else None,
+                   next=slots[1] if slots else None)
+
+
+@app.post("/api/refresh")
+def refresh_now():
+    cfg = load_config()
+    if not cfg["server"] or not cfg["username"]:
+        return fail("Set your server, username and password in Settings first.", 400)
+    start_refresh()
+    return refresh_status()
 
 
 @app.post("/api/test")
@@ -568,5 +675,6 @@ threading.Thread(target=worker, daemon=True).start()
 if __name__ == "__main__":
     from waitress import serve
     port = int(os.environ.get("PORT", 8080))
+    threading.Thread(target=scheduler, daemon=True).start()
     print(f"Xtream Downloader on port {port}, downloads in {DOWNLOAD_ROOT}", flush=True)
     serve(app, host="0.0.0.0", port=port, threads=8)

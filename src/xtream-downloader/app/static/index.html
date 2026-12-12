@@ -25,7 +25,8 @@
   .hidden { display: none !important; }
   input, select { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
                   border-radius: 8px; padding: 9px 12px; font: inherit; outline: none; }
-  input:focus { border-color: var(--accent); }
+  input, select { color-scheme: dark; }
+  input:focus, select:focus { border-color: var(--accent); }
   button.btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
                border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; white-space: nowrap; }
   button.btn:hover { border-color: #3a4150; }
@@ -187,6 +188,21 @@
         <div class="row"><span class="dest grow" id="dest-default-movies"></span><button class="btn" data-pick="default-movies">Change…</button></div>
         <label for="s-delay">Pause between downloads</label>
         <div class="row"><input id="s-delay" type="number" min="0" step="1" style="width:90px"> <span class="muted">seconds</span></div>
+        <label for="s-refresh">Refresh playlist</label>
+        <div class="row">
+          <select id="s-refresh">
+            <option value="24">Every day</option>
+            <option value="12">Every 12 hours</option>
+            <option value="6">Every 6 hours</option>
+            <option value="0">Only manually</option>
+          </select>
+          <span class="row" id="s-refresh-time"><label for="s-refresh-at" id="s-refresh-word">at</label> <input id="s-refresh-at" type="time"></span>
+        </div>
+        <span></span>
+        <div class="row">
+          <button class="btn" id="s-refresh-now">Refresh now</button>
+          <span class="muted" id="s-refresh-status" role="status"></span>
+        </div>
         <span></span>
         <div class="row">
           <button class="btn primary" id="s-save">Save</button>
@@ -244,6 +260,7 @@ function showTab(tab) {
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + tab));
   if (tab === "movies" && !$("#movie-results").children.length) searchMovies();
   if (tab === "queue") refreshQueue();
+  if (tab === "settings") updateRefreshStatus();
 }
 
 // ---------- settings
@@ -252,6 +269,8 @@ async function loadConfig() {
   $("#s-server").value = state.cfg.server; $("#s-user").value = state.cfg.username;
   $("#s-pass").placeholder = state.cfg.has_password ? "•••••••• (saved, leave blank to keep)" : "";
   $("#s-delay").value = state.cfg.delay;
+  $("#s-refresh").value = state.cfg.refresh_every; $("#s-refresh-at").value = state.cfg.refresh_at;
+  renderRefreshTime();
   $("#series-folders").checked = state.cfg.series_folders !== false;
   state.dest.series = state.cfg.series_dir || "";
   state.dest.movies = state.cfg.movies_dir || "";
@@ -267,9 +286,10 @@ function renderDests() {
 $("#s-save").onclick = async () => {
   try {
     await api("/api/config", { method: "POST", body: { server: $("#s-server").value, username: $("#s-user").value,
-      password: $("#s-pass").value, delay: $("#s-delay").value } });
+      password: $("#s-pass").value, delay: $("#s-delay").value, refresh_every: Number($("#s-refresh").value),
+      refresh_at: $("#s-refresh-at").value, timezone: TIMEZONE } });
     $("#s-pass").value = ""; await loadConfig(); toast("Settings saved");
-    $("#series-results").innerHTML = ""; $("#movie-results").innerHTML = ""; searchSeries();
+    $("#series-results").innerHTML = ""; $("#movie-results").innerHTML = ""; searchSeries(); updateRefreshStatus();
   } catch (e) { toast(e.message, 5000); }
 };
 $("#s-test").onclick = async () => {
@@ -280,6 +300,35 @@ $("#s-test").onclick = async () => {
     $("#s-result").innerHTML = `<span style="color:var(--ok)">Connected: ${esc(r.status)}, ${esc(r.max_connections)} connection(s)${exp}</span>`;
   } catch (e) { $("#s-result").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 };
+
+// ---------- playlist refresh
+const TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+const when = t => new Date(t * 1000).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+function renderRefreshTime() {
+  const every = Number($("#s-refresh").value);
+  $("#s-refresh-time").classList.toggle("hidden", !every);
+  $("#s-refresh-word").textContent = every === 24 ? "at" : "starting at";
+}
+$("#s-refresh").onchange = renderRefreshTime;
+let refreshTimer, refreshing = false;
+async function updateRefreshStatus(method = "GET") {
+  clearTimeout(refreshTimer);
+  let r;
+  try { r = await api("/api/refresh", { method }); }
+  catch (e) { $("#s-refresh-status").innerHTML = `<span class="err">${esc(e.message)}</span>`; return; }
+  $("#s-refresh-now").disabled = r.running;
+  const parts = [r.updated ? "Updated " + when(r.updated) : "Not downloaded yet"];
+  if (r.next) parts.push("next " + when(r.next));
+  $("#s-refresh-status").innerHTML = r.running ? '<span class="spinner"></span> Refreshing…'
+    : (r.error ? `<span class="err">Refresh failed: ${esc(r.error)}</span> ` : "") + esc(parts.join(" · "));
+  if (refreshing && !r.running && !r.error) {  // show the new playlist
+    toast("Playlist refreshed"); searchSeries();
+    if ($("#movie-results").children.length) searchMovies();
+  }
+  refreshing = r.running;
+  if (r.running) refreshTimer = setTimeout(updateRefreshStatus, 1500);
+}
+$("#s-refresh-now").onclick = () => updateRefreshStatus("POST");
 
 // ---------- series
 let seriesTimer;
@@ -477,7 +526,10 @@ $("#q-retry").onclick = async () => { await api("/api/queue/retry-failed", { met
 setInterval(refreshQueue, 2000);
 
 // ---------- start
-loadConfig().then(cfg => { if (!cfg.server) showTab("settings"); else searchSeries(); refreshQueue(); });
+loadConfig().then(cfg => {
+  // The schedule runs on the server, which doesn't know your time zone until told.
+  if (!cfg.timezone) api("/api/config", { method: "POST", body: { timezone: TIMEZONE } }).catch(() => {});
+  if (!cfg.server) showTab("settings"); else searchSeries(); refreshQueue(); });
 </script>
 </body>
 </html>

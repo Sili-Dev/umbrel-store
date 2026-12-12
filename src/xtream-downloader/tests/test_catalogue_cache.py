@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
@@ -70,22 +71,69 @@ class CatalogueCacheTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.get_json())
         return [s["name"] for s in r.get_json()], time.time() - start
 
-    def idle(self):
-        """Pretend the page was left alone for longer than CACHE_TTL."""
-        real, skip = time.time, self.mod.CACHE_TTL + 60
+    def idle(self, hours=25):
+        """Pretend the page was left alone for this long."""
+        real = time.time
         self.addCleanup(setattr, time, "time", real)
-        time.time = lambda: real() + skip
+        time.time = lambda: real() + hours * 3600
 
-    def test_load_after_idle_is_fast_and_refreshes_in_background(self):
-        self.provide("New show")
+    def wait(self):
+        """Wait for a refresh to end and return its final status."""
+        while (status := self.client.get("/api/refresh").get_json())["running"]:
+            time.sleep(0.05)
+        return status
+
+    def test_load_after_idle_is_fast(self):
         self.idle()
         names, took = self.load()
         self.assertLess(took, FAST)
         self.assertEqual(names, ["Old show"])
-        self.load()
-        time.sleep(DELAY * 1.5)
-        self.assertEqual(self.load()[0], ["New show"])
+
+    def test_schedule_refreshes_once_per_slot(self):
+        self.provide("New show")
+        self.mod.start_refresh(only_due=True)   # movies were never loaded, so they are due
+        self.wait()
         self.assertEqual(Provider.hits, 1)
+        self.idle()
+        self.mod.start_refresh(only_due=True)
+        self.assertLess(self.load()[1], FAST)   # still usable meanwhile
+        self.assertIsNone(self.wait()["error"])
+        self.mod.start_refresh(only_due=True)
+        self.wait()
+        self.assertEqual(Provider.hits, 3)
+        self.assertEqual(self.load()[0], ["New show"])
+
+    def test_schedule_off(self):
+        self.client.post("/api/config", json={"refresh_every": 0})
+        self.idle(1000)
+        self.mod.start_refresh(only_due=True)
+        self.assertIsNone(self.wait()["next"])
+        self.assertEqual(Provider.hits, 0)
+
+    def test_manual_refresh(self):
+        self.provide("New show")
+        self.assertTrue(self.client.post("/api/refresh").get_json()["running"])
+        self.client.post("/api/refresh")        # a second click changes nothing
+        self.assertIsNone(self.wait()["error"])
+        self.assertEqual(Provider.hits, 2)
+        self.assertEqual(self.load()[0], ["New show"])
+
+    def test_slots_follow_the_time_zone(self):
+        def slots(now, **cfg):
+            cfg = {**self.mod.DEFAULT_CONFIG, "timezone": "Europe/Zurich", **cfg}
+            return [datetime.fromtimestamp(s, self.mod.timezone(cfg)).strftime("%d %H:%M")
+                    for s in self.mod.refresh_slots(cfg, datetime.fromisoformat(now).timestamp())]
+        self.assertEqual(slots("2026-12-12T02:59:00+00:00"), ["11 04:00", "12 04:00"])
+        self.assertEqual(slots("2026-12-12T03:00:00+00:00"), ["12 04:00", "13 04:00"])
+        self.assertEqual(slots("2026-07-12T02:00:00+00:00"), ["12 04:00", "13 04:00"])  # summer
+        self.assertEqual(slots("2026-03-28T12:00:00+00:00"), ["28 04:00", "29 04:00"])  # clocks change
+        self.assertEqual(slots("2026-12-12T00:00:00+00:00", refresh_every=6, refresh_at="20:30"),
+                         ["11 20:30", "12 02:30"])
+
+    def test_rejects_bad_schedules(self):
+        for bad in ({"refresh_every": 5}, {"refresh_at": "25:00"}, {"refresh_at": ""},
+                    {"timezone": "Mars/Base"}, {"timezone": "../x"}):
+            self.assertEqual(self.client.post("/api/config", json=bad).status_code, 400, bad)
 
     def test_load_after_restart_is_fast(self):
         self.start_app()
@@ -105,10 +153,13 @@ class CatalogueCacheTest(unittest.TestCase):
     def test_failed_refresh_keeps_the_old_catalogue(self):
         Provider.reply = {"user_info": {"auth": 0}}
         self.idle()
-        self.load()
-        time.sleep(DELAY * 1.5)
+        self.mod.start_refresh(only_due=True)
+        self.assertIn("did not send a list", self.wait()["error"])
+        hits = Provider.hits
+        self.mod.start_refresh(only_due=True)   # waits before trying again
+        self.wait()
+        self.assertEqual(Provider.hits, hits)
         self.assertEqual(self.load()[0], ["Old show"])
-        self.assertEqual(Provider.hits, 1)   # waits before trying again
 
 
 if __name__ == "__main__":
