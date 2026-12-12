@@ -12,11 +12,14 @@ import re
 import threading
 import time
 import uuid
+from collections import Counter
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import requests
 from flask import Flask, abort, jsonify, request, send_from_directory
+
+from languages import add_languages
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DOWNLOAD_ROOT = os.path.realpath(os.environ.get("DOWNLOAD_ROOT", "/downloads"))
@@ -25,7 +28,8 @@ QUEUE_FILE = os.path.join(DATA_DIR, "queue.json")
 USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
 CHUNK = 1024 * 1024
 RETRIES = 5
-CATALOGUES = ("get_series", "get_vod_streams")
+# The lists that make up the playlist, and where their categories come from
+CATALOGUES = {"get_series": "get_series_categories", "get_vod_streams": "get_vod_categories"}
 REFRESH_RETRY = 15 * 60  # the schedule waits this long after a failed refresh
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -115,6 +119,12 @@ def fetch_catalogue(cfg, key):
     data = xtream(cfg, action=key[2])
     if not isinstance(data, list):
         return None
+    try:
+        categories = xtream(cfg, action=CATALOGUES[key[2]])
+    except Exception as e:  # only the language filter needs them
+        print(f"Could not load the categories: {type(e).__name__}", flush=True)
+        categories = []
+    add_languages(data, categories if isinstance(categories, list) else [])
     entry, path = (time.time(), data), cache_file(key)
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
@@ -235,7 +245,10 @@ def scheduler():
         time.sleep(30)
 
 
-def search(items, q, name_key="name", limit=150):
+def search(items, q, lang=None, name_key="name", limit=150):
+    if lang:
+        lang = "" if lang == "other" else lang
+        items = [i for i in items if i.get("_lang", "") == lang]
     q = (q or "").strip().lower()
     if not q:
         return items[:limit]
@@ -508,7 +521,7 @@ def list_series():
         return fail(str(e))
     return jsonify([{"id": s.get("series_id"), "name": s.get("name"), "cover": s.get("cover"),
                      "year": s.get("year") or (s.get("releaseDate") or "")[:4]}
-                    for s in search(items, request.args.get("q"))])
+                    for s in search(items, request.args.get("q"), request.args.get("lang"))])
 
 
 @app.get("/api/series/<sid>")
@@ -541,7 +554,21 @@ def list_movies():
         return fail(str(e))
     return jsonify([{"id": m.get("stream_id"), "name": m.get("name"), "cover": m.get("stream_icon"),
                      "ext": m.get("container_extension") or "mp4"}
-                    for m in search(items, request.args.get("q"))])
+                    for m in search(items, request.args.get("q"), request.args.get("lang"))])
+
+
+@app.get("/api/languages/<kind>")
+def list_languages(kind):
+    """Languages in our copy of the playlist; "other" is everything we can't place."""
+    action = {"series": "get_series", "movies": "get_vod_streams"}.get(kind) or abort(404)
+    cfg = load_config()
+    saved = saved_catalogue((cfg["server"], cfg["username"], action))
+    counts = Counter(i.get("_lang", "") for i in saved[1]) if saved else {}
+    other = counts.pop("", 0)
+    langs = [{"id": k, "name": k, "count": n} for k, n in sorted(counts.items())]
+    if langs and other:
+        langs.append({"id": "other", "name": "Other / unknown", "count": other})
+    return jsonify(langs)
 
 
 @app.get("/api/dirs")

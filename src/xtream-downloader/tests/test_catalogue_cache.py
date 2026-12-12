@@ -22,9 +22,12 @@ class Provider(BaseHTTPRequestHandler):
     reply = []
 
     def do_GET(self):
-        Provider.hits += 1
-        body = json.dumps(Provider.reply).encode()
-        time.sleep(DELAY)
+        if "_categories" in self.path:
+            body = json.dumps([{"category_id": "1", "category_name": "DE | Drama"}]).encode()
+        else:
+            Provider.hits += 1
+            body = json.dumps(Provider.reply).encode()
+            time.sleep(DELAY)
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -134,6 +137,23 @@ class CatalogueCacheTest(unittest.TestCase):
         for bad in ({"refresh_every": 5}, {"refresh_at": "25:00"}, {"refresh_at": ""},
                     {"timezone": "Mars/Base"}, {"timezone": "../x"}):
             self.assertEqual(self.client.post("/api/config", json=bad).status_code, 400, bad)
+
+    def test_language_filter(self):
+        Provider.reply = [{"series_id": 1, "stream_id": 1, "name": "Dark", "category_id": "1"},
+                          {"series_id": 2, "stream_id": 2, "name": "EN - Dark"},
+                          {"series_id": 3, "stream_id": 3, "name": "Darker"}]
+        self.client.post("/api/refresh")
+        self.wait()
+        self.start_app()                        # languages survive a restart
+        for kind in ("series", "movies"):
+            def names(query):
+                return [i["name"] for i in self.client.get(f"/api/{kind}?{query}").get_json()]
+            langs = self.client.get(f"/api/languages/{kind}").get_json()
+            self.assertEqual([(x["id"], x["count"]) for x in langs],
+                             [("English", 1), ("German", 1), ("other", 1)])
+            self.assertEqual(names("lang=German&q=dark"), ["Dark"])
+            self.assertEqual(names("lang=other"), ["Darker"])
+            self.assertEqual(len(names("lang=")), 3)
 
     def test_load_after_restart_is_fast(self):
         self.start_app()

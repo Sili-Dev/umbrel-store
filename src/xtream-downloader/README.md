@@ -4,7 +4,7 @@ A small web app for downloading series and movies from an Xtream Codes
 service. You browse your service's catalogue, pick episodes or whole
 seasons, choose a folder, and it downloads them one at a time.
 
-- Search series and movies, with cover art
+- Search series and movies, with cover art, and filter them by language (read from your provider's category names and titles)
 - Select single episodes, whole seasons, or everything
 - Folder picker with "New folder", plus separate default folders for series and movies
 - Optional `Series Name/Season 01/S01E01 - Title.mp4` layout

@@ -115,6 +115,7 @@
     <div id="series-search">
       <div class="row">
         <input id="series-q" class="grow" placeholder="Search series…" autocomplete="off">
+        <select id="series-lang" class="hidden" aria-label="Language"></select>
       </div>
       <div id="series-results" class="grid"></div>
     </div>
@@ -150,6 +151,7 @@
   <section id="tab-movies" class="hidden">
     <div class="row">
       <input id="movie-q" class="grow" placeholder="Search movies…" autocomplete="off">
+      <select id="movies-lang" class="hidden" aria-label="Language"></select>
     </div>
     <div id="movie-results" class="grid"></div>
     <div class="bar row">
@@ -330,6 +332,24 @@ async function updateRefreshStatus(method = "GET") {
 }
 $("#s-refresh-now").onclick = () => updateRefreshStatus("POST");
 
+// ---------- language filter (remembered in this browser)
+const LANG = { series: () => searchSeries(), movies: () => searchMovies() };
+const getLang = kind => localStorage.getItem("lang-" + kind) || "";
+for (const kind in LANG) $(`#${kind}-lang`).onchange = e => {
+  localStorage.setItem("lang-" + kind, e.target.value); LANG[kind]();
+};
+async function updateLanguages(kind) {
+  let langs; try { langs = await api("/api/languages/" + kind); } catch { return; }
+  const sel = $(`#${kind}-lang`);
+  sel.innerHTML = '<option value="">All languages</option>' + langs.map(l =>
+    `<option value="${esc(l.id)}">${esc(l.name)} (${l.count})</option>`).join("");
+  sel.classList.toggle("hidden", !langs.length);
+  sel.value = getLang(kind);
+  if (sel.selectedIndex < 0) {  // the chosen language is gone from the playlist
+    sel.value = ""; localStorage.removeItem("lang-" + kind); LANG[kind]();
+  }
+}
+
 // ---------- series
 let seriesTimer;
 $("#series-q").oninput = () => { clearTimeout(seriesTimer); seriesTimer = setTimeout(searchSeries, 300); };
@@ -338,7 +358,8 @@ async function searchSeries() {
   if (!state.cfg.server) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Add your server details in <a href="#" onclick="showTab(\'settings\');return false" style="color:var(--accent)">Settings</a> to get started.</div>'; return; }
   box.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading series…</div>';
   try {
-    const list = await api("/api/series?q=" + encodeURIComponent($("#series-q").value));
+    const list = await api("/api/series?q=" + encodeURIComponent($("#series-q").value) + "&lang=" + encodeURIComponent(getLang("series")));
+    updateLanguages("series");
     box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No series found.</div>';
     for (const s of list) {
       const el = document.createElement("div"); el.className = "tile";
@@ -419,7 +440,8 @@ async function searchMovies() {
   if (!state.cfg.server) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Add your server details in Settings first.</div>'; return; }
   box.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading movies…</div>';
   try {
-    const list = await api("/api/movies?q=" + encodeURIComponent($("#movie-q").value));
+    const list = await api("/api/movies?q=" + encodeURIComponent($("#movie-q").value) + "&lang=" + encodeURIComponent(getLang("movies")));
+    updateLanguages("movies");
     box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No movies found.</div>';
     for (const m of list) {
       const el = document.createElement("div"); el.className = "tile" + (state.movies.has(String(m.id)) ? " selected" : "");
