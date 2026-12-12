@@ -8,6 +8,7 @@ seasons, choose a folder, and it downloads them one at a time.
 - Select single episodes, whole seasons, or everything
 - Folder picker with "New folder", plus separate default folders for series and movies
 - Optional `Series Name/Season 01/S01E01 - Title.mp4` layout
+- Opens quickly: the catalogue is saved and refreshed in the background once it is 15 minutes old
 - Queue with progress, speed, cancel, retry and reordering
 - Interrupted downloads resume, and the queue survives restarts
 - Downloads run one at a time to stay within your account's connection limit

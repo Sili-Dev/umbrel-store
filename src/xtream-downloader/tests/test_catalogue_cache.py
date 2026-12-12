@@ -1,0 +1,115 @@
+"""Run from src/xtream-downloader with: python -m unittest discover tests"""
+
+import importlib
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+
+DELAY = 1.0   # how long the fake provider takes to send its catalogue
+FAST = 0.5    # a page load that did not wait for the provider
+
+
+class Provider(BaseHTTPRequestHandler):
+    hits = 0
+    reply = []
+
+    def do_GET(self):
+        Provider.hits += 1
+        body = json.dumps(Provider.reply).encode()
+        time.sleep(DELAY)
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+class CatalogueCacheTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        os.environ["DATA_DIR"] = tmp.name
+        os.environ["DOWNLOAD_ROOT"] = tmp.name
+        self.provide("Old show")
+        self.start_app()
+        self.mod.save_config({**self.mod.DEFAULT_CONFIG, "username": "u", "password": "p",
+                              "server": f"http://127.0.0.1:{self.server.server_port}"})
+        self.assertEqual(self.load()[0], ["Old show"])
+        Provider.hits = 0
+
+    def start_app(self):
+        sys.modules.pop("app", None)
+        self.mod = importlib.import_module("app")
+        self.client = self.mod.app.test_client()
+
+    def provide(self, *names):
+        Provider.reply = [{"series_id": i, "name": n} for i, n in enumerate(names)]
+
+    def load(self):
+        start = time.time()
+        r = self.client.get("/api/series")
+        self.assertEqual(r.status_code, 200, r.get_json())
+        return [s["name"] for s in r.get_json()], time.time() - start
+
+    def idle(self):
+        """Pretend the page was left alone for longer than CACHE_TTL."""
+        real, skip = time.time, self.mod.CACHE_TTL + 60
+        self.addCleanup(setattr, time, "time", real)
+        time.time = lambda: real() + skip
+
+    def test_load_after_idle_is_fast_and_refreshes_in_background(self):
+        self.provide("New show")
+        self.idle()
+        names, took = self.load()
+        self.assertLess(took, FAST)
+        self.assertEqual(names, ["Old show"])
+        self.load()
+        time.sleep(DELAY * 1.5)
+        self.assertEqual(self.load()[0], ["New show"])
+        self.assertEqual(Provider.hits, 1)
+
+    def test_load_after_restart_is_fast(self):
+        self.start_app()
+        names, took = self.load()
+        self.assertLess(took, FAST)
+        self.assertEqual(names, ["Old show"])
+
+    def test_changing_a_folder_keeps_the_catalogue(self):
+        self.client.post("/api/config", json={"series_dir": "TV"})
+        self.assertLess(self.load()[1], FAST)
+
+    def test_changing_the_account_drops_the_catalogue(self):
+        self.provide("Other account")
+        self.client.post("/api/config", json={"username": "someone-else"})
+        self.assertEqual(self.load()[0], ["Other account"])
+
+    def test_failed_refresh_keeps_the_old_catalogue(self):
+        Provider.reply = {"user_info": {"auth": 0}}
+        self.idle()
+        self.load()
+        time.sleep(DELAY * 1.5)
+        self.assertEqual(self.load()[0], ["Old show"])
+        self.assertEqual(Provider.hits, 1)   # waits before trying again
+
+
+if __name__ == "__main__":
+    unittest.main()

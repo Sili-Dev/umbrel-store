@@ -5,6 +5,7 @@ Xtream Codes server to a folder of your choice.
 Only use this with a service and content you have the rights to download.
 """
 
+import hashlib
 import json
 import os
 import re
@@ -22,7 +23,8 @@ QUEUE_FILE = os.path.join(DATA_DIR, "queue.json")
 USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
 CHUNK = 1024 * 1024
 RETRIES = 5
-CACHE_TTL = 15 * 60
+CACHE_TTL = 15 * 60     # refresh the catalogue when it is older than this
+REFRESH_RETRY = 60      # wait this long after a failed refresh
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 lock = threading.RLock()
@@ -34,6 +36,7 @@ wake = threading.Event()
 DEFAULT_CONFIG = {"server": "", "username": "", "password": "",
                   "series_dir": "", "movies_dir": "", "delay": 2, "series_folders": True}
 DIR_KEYS = ("series_dir", "movies_dir")
+ACCOUNT_KEYS = ("server", "username", "password")
 
 
 def load_config():
@@ -70,7 +73,9 @@ def normalize_server(url):
 
 session = requests.Session()
 session.headers["User-Agent"] = USER_AGENT
-_cache = {}
+_cache = {}         # (server, username, action) -> (time, list)
+_next_refresh = {}  # same key -> earliest time to refresh again
+cache_lock = threading.RLock()
 
 
 def xtream(cfg, **params):
@@ -83,16 +88,75 @@ def xtream(cfg, **params):
     return r.json()
 
 
-def cached(cfg, action):
-    key = (cfg["server"], cfg["username"], action)
-    hit = _cache.get(key)
-    if hit and time.time() - hit[0] < CACHE_TTL:
-        return hit[1]
-    data = xtream(cfg, action=action)
+def cache_file(key):
+    name = hashlib.sha256("\n".join(key).encode()).hexdigest()[:16]
+    return os.path.join(DATA_DIR, f"catalogue-{name}.json")
+
+
+def fetch_catalogue(cfg, key):
+    """Download a catalogue and keep it in memory and on disk. None if it isn't a list."""
+    data = xtream(cfg, action=key[2])
     if not isinstance(data, list):
-        data = []
-    _cache[key] = (time.time(), data)
+        return None
+    with cache_lock:
+        now = load_config()
+        if (now["server"], now["username"]) != key[:2]:
+            return data  # the account changed meanwhile: don't keep the old one's list
+        _cache[key] = (time.time(), data)
+        path = cache_file(key)
+        try:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            with open(path + ".tmp", "w") as f:
+                json.dump(_cache[key], f)
+            os.replace(path + ".tmp", path)
+        except OSError as e:
+            print(f"Could not save the catalogue: {e}", flush=True)
     return data
+
+
+def refresh_catalogue(cfg, key):
+    try:
+        if fetch_catalogue(cfg, key) is None:
+            print(f"Refreshing {key[2]} failed: the server did not send a list", flush=True)
+    except requests.RequestException as e:
+        # Only the type: the full message has the URL, with the password in it.
+        print(f"Refreshing {key[2]} failed: {type(e).__name__}", flush=True)
+    finally:
+        with cache_lock:
+            _next_refresh[key] = time.time() + REFRESH_RETRY
+
+
+def cached(cfg, action):
+    """The catalogue, without waiting for the server if we have any copy of it.
+
+    Fetching it can take a minute, so an outdated copy is returned as it is
+    and replaced in the background. Only the very first load has to wait.
+    """
+    key = (cfg["server"], cfg["username"], action)
+    with cache_lock:
+        hit = _cache.get(key)
+        if not hit:
+            try:
+                with open(cache_file(key)) as f:
+                    saved_at, data = json.load(f)
+                hit = _cache[key] = (saved_at, data)
+            except (OSError, ValueError):
+                pass
+        if hit:
+            now = time.time()
+            if now - hit[0] >= CACHE_TTL and now >= _next_refresh.get(key, 0):
+                _next_refresh[key] = float("inf")  # until this refresh ends
+                threading.Thread(target=refresh_catalogue, args=(cfg, key), daemon=True).start()
+            return hit[1]
+    return fetch_catalogue(cfg, key) or []
+
+
+def clear_catalogues():
+    with cache_lock:
+        _cache.clear()
+        for name in os.listdir(DATA_DIR):
+            if name.startswith("catalogue-"):
+                os.remove(os.path.join(DATA_DIR, name))
 
 
 def search(items, q, name_key="name", limit=150):
@@ -296,6 +360,7 @@ def get_config():
 def set_config():
     body = request.get_json(force=True)
     cfg = load_config()
+    account = [cfg[k] for k in ACCOUNT_KEYS]
     for k in ("server", "username", "series_folders", *DIR_KEYS):
         if k in body:
             cfg[k] = body[k]
@@ -308,7 +373,8 @@ def set_config():
         if cfg[k]:
             cfg[k] = relpath(resolve(cfg[k]))
     save_config(cfg)
-    _cache.clear()
+    if [cfg[k] for k in ACCOUNT_KEYS] != account:
+        clear_catalogues()
     return get_config()
 
 

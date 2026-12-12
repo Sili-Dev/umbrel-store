@@ -90,7 +90,7 @@ jobs:
       - name: Runs as a non-root user
         run: test "$(docker exec ss id -u)" != 0
 
-  # No tests yet: check that the image builds and the server starts and answers.
+  # Run the tests, then check that the image builds and the server starts and answers.
   xtream-downloader-smoke:
     needs: changes
     if: needs.changes.outputs.xtream-downloader == 'true'
@@ -100,6 +100,11 @@ jobs:
         working-directory: src/xtream-downloader
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover tests
       - run: docker build -t xtream-downloader:smoke .
       - run: docker run -d --name xd -p 8080:8080 xtream-downloader:smoke
       - name: Wait until it answers
