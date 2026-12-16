@@ -25,6 +25,7 @@ DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DOWNLOAD_ROOT = os.path.realpath(os.environ.get("DOWNLOAD_ROOT", "/downloads"))
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 QUEUE_FILE = os.path.join(DATA_DIR, "queue.json")
+LIBRARY_FILE = os.path.join(DATA_DIR, "library.json")
 USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
 CHUNK = 1024 * 1024
 RETRIES = 5
@@ -392,6 +393,86 @@ def download(job):
     return "failed", err
 
 
+# ---------------------------------------------------------------- library
+# What has been downloaded. Kept apart from the queue, so "Clear finished"
+# doesn't forget it. Keyed by the file's absolute path.
+
+library = {}
+
+
+def save_library():
+    with lock:
+        data = list(library.values())
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = LIBRARY_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f)
+    os.replace(tmp, LIBRARY_FILE)
+
+
+def guess_root(job):
+    """The folder that was chosen for a job, for jobs from before we stored it."""
+    folder = os.path.dirname(job["path"])
+    if job["kind"] == "episode" and re.fullmatch(r"Season \d+", os.path.basename(folder)):
+        return os.path.dirname(os.path.dirname(folder))
+    return folder
+
+
+def add_to_library(job):
+    path = os.path.realpath(job["path"])  # as resolve() gives it, for deleting
+    if not os.path.isfile(path):
+        return False
+    entry = {"path": path, "kind": job["kind"], "stream_id": str(job.get("stream_id")),
+             "series_id": job.get("series_id"), "series": job.get("series"),
+             "season": job.get("season"), "num": job.get("num"), "label": job.get("label"),
+             "file": job.get("file") or os.path.basename(path),
+             "root": job.get("root") or guess_root(job),
+             "size": os.path.getsize(path), "added": time.time()}
+    if job["kind"] == "episode" and entry["series"] is None:  # older jobs: "Series · S01E02"
+        name, _, tag = (job.get("label") or "").rpartition(" · ")
+        m = re.fullmatch(r"S(\d+)E(\d+)", tag)
+        entry.update(series=name or None, season=int(m[1]) if m else None,
+                     num=int(m[2]) if m else None)
+    with lock:
+        library[path] = entry
+    return True
+
+
+def load_library():
+    try:
+        with open(LIBRARY_FILE) as f:
+            library.update((e["path"], e) for e in json.load(f))
+    except (OSError, ValueError):
+        pass
+    # Downloads finished before the library existed are only in the queue.
+    added = [add_to_library(j) for j in jobs
+             if j.get("status") == "done" and os.path.realpath(j["path"]) not in library]
+    if any(added):
+        save_library()
+
+
+def prune_library():
+    """Forget files that were deleted outside the app."""
+    with lock:
+        gone = [p for p in library if not os.path.isfile(p)]
+        for p in gone:
+            del library[p]
+    if gone:
+        save_library()
+
+
+def remove_empty_dirs(path, root):
+    """Remove the folders above path that are now empty, up to (not including) root."""
+    root = os.path.realpath(root)
+    d = os.path.dirname(path)
+    while d != root and d != DOWNLOAD_ROOT and d.startswith(root + os.sep):
+        try:
+            os.rmdir(d)  # fails if anything is left in it
+        except OSError:
+            return
+        d = os.path.dirname(d)
+
+
 def worker():
     while True:
         with lock:
@@ -403,6 +484,8 @@ def worker():
 
         if os.path.exists(job["path"]):
             set_status(job, "done", "File already existed, skipped")
+            if add_to_library(job):
+                save_library()
             continue
 
         set_status(job, "downloading")
@@ -418,6 +501,8 @@ def worker():
         set_status(job, status, error)
 
         if status == "done":
+            if add_to_library(job):
+                save_library()
             time.sleep(float(load_config().get("delay") or 0))
 
 
@@ -611,16 +696,18 @@ def add_to_queue():
                           if folders else dest)
                 label = f"{it.get('series')} · {tag}"
                 kind = "episode"
+                extra = {"series_id": str(it.get("series_id") or "") or None,
+                         "series": it.get("series") or "Series", "season": season, "num": num}
             else:
                 fname = f"{safe_name(it.get('title') or 'Movie')}.{ext}"
-                folder, label, kind = dest, it.get("title") or "Movie", "movie"
+                folder, label, kind, extra = dest, it.get("title") or "Movie", "movie", {}
             path = os.path.join(folder, fname)
             if path in existing:
                 continue
             jobs.append({"id": uuid.uuid4().hex[:12], "kind": kind, "stream_id": str(it.get("id")),
                          "ext": ext, "label": label, "file": fname, "path": path,
-                         "folder": relpath(folder), "status": "queued", "error": None,
-                         "done": 0, "total": 0, "speed": 0, "added": time.time()})
+                         "folder": relpath(folder), "root": dest, "status": "queued", "error": None,
+                         "done": 0, "total": 0, "speed": 0, "added": time.time(), **extra})
             existing.add(path)
             added += 1
     save_queue(force=True)
@@ -632,7 +719,8 @@ def add_to_queue():
 def get_queue():
     with lock:
         return jsonify(root=DOWNLOAD_ROOT,
-                       jobs=[{k: v for k, v in j.items() if not k.startswith("_") and k != "path"}
+                       jobs=[{k: v for k, v in j.items()
+                              if not k.startswith("_") and k not in ("path", "root")}
                              for j in jobs])
 
 
@@ -694,9 +782,54 @@ def retry_failed():
     return jsonify(ok=True)
 
 
+@app.get("/api/library")
+def get_library():
+    prune_library()
+    with lock:
+        items = [{"id": relpath(e["path"]), "folder": relpath(os.path.dirname(e["path"])),
+                  **{k: e.get(k) for k in ("kind", "stream_id", "series_id", "series", "season",
+                                           "num", "label", "file", "size", "added")}}
+                 for e in library.values()]
+    return jsonify(items)
+
+
+@app.post("/api/library/delete")
+def delete_downloads():
+    """Delete downloaded files from disk. Only files the app downloaded itself."""
+    paths = (request.get_json(force=True) or {}).get("ids") or []
+    deleted, errors = 0, []
+    for rel in paths:
+        path = resolve(rel)
+        with lock:
+            entry = library.get(path)
+            if not entry:
+                continue
+            if any(os.path.realpath(j["path"]) == path and j["status"] in ("queued", "downloading")
+                   for j in jobs):
+                errors.append(f"{entry['file']} is being downloaded again")
+                continue
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            errors.append(f"{entry['file']}: {e.strerror}")
+            continue
+        remove_empty_dirs(path, entry["root"])
+        with lock:
+            library.pop(path, None)
+            jobs[:] = [j for j in jobs
+                       if not (os.path.realpath(j["path"]) == path and j["status"] == "done")]
+        deleted += 1
+    save_library()
+    save_queue(force=True)
+    return jsonify(deleted=deleted, errors=errors)
+
+
 # ---------------------------------------------------------------- start
 
 load_queue()
+load_library()
 threading.Thread(target=worker, daemon=True).start()
 
 if __name__ == "__main__":

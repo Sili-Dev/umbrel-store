@@ -47,6 +47,15 @@
   .tile .name { padding: 8px 10px; font-size: 13px; }
   .tile .sub { padding: 0 10px 8px; font-size: 12px; color: var(--muted); }
   .tile.selected { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
+  .tile { position: relative; }
+  .tile .dl { position: absolute; top: 8px; left: 8px; background: rgba(15,17,21,.85); color: var(--ok);
+              border: 1px solid rgba(62,207,142,.5); border-radius: 9px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
+  .got { color: var(--ok); font-size: 12px; white-space: nowrap; }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  h3.lib-h { font-size: 14px; margin: 24px 0 10px; color: var(--muted); font-weight: 600; }
+  .lib-eps { grid-column: 1 / -1; border-top: 1px solid var(--line); margin-top: 6px; }
+  .lib-ep { display: flex; gap: 12px; align-items: center; padding: 6px 0; font-size: 13px; }
+  .lib-ep .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .detail-head { display: flex; gap: 18px; align-items: flex-start; }
   .detail-head img { width: 110px; border-radius: 8px; }
   .detail-head h2 { margin: 0 0 6px; font-size: 20px; }
@@ -105,6 +114,7 @@
     <button data-tab="series" class="active">Series</button>
     <button data-tab="movies">Movies</button>
     <button data-tab="queue">Downloads <span id="qbadge" class="badge hidden"></span></button>
+    <button data-tab="library">Library</button>
     <button data-tab="settings">Settings</button>
   </nav>
 </header>
@@ -129,6 +139,7 @@
           <div class="row" style="margin-top:10px">
             <button class="btn small" id="sd-all">Select all</button>
             <button class="btn small" id="sd-none">Select none</button>
+            <button class="btn small danger hidden" id="sd-delete"></button>
           </div>
         </div>
       </div>
@@ -172,6 +183,18 @@
       <button class="btn" id="q-clear">Clear finished</button>
     </div>
     <div class="card" style="padding:0" id="q-list"></div>
+  </section>
+
+  <!-- LIBRARY: what is downloaded -->
+  <section id="tab-library" class="hidden">
+    <div class="row">
+      <input id="lib-q" class="grow" placeholder="Search your downloads…" autocomplete="off">
+      <span id="lib-summary" class="muted"></span>
+    </div>
+    <h3 class="lib-h">Series</h3>
+    <div class="card" style="padding:0" id="lib-series"></div>
+    <h3 class="lib-h">Movies</h3>
+    <div class="card" style="padding:0" id="lib-movies"></div>
   </section>
 
   <!-- SETTINGS -->
@@ -262,6 +285,7 @@ function showTab(tab) {
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + tab));
   if (tab === "movies" && !$("#movie-results").children.length) searchMovies();
   if (tab === "queue") refreshQueue();
+  if (tab === "library") loadLibrary();
   if (tab === "settings") updateRefreshStatus();
 }
 
@@ -363,11 +387,14 @@ async function searchSeries() {
     box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No series found.</div>';
     for (const s of list) {
       const el = document.createElement("div"); el.className = "tile";
+      el.dataset.sid = s.id ?? ""; el.dataset.sname = s.name ?? "";
       el.innerHTML = `<div class="img" ${s.cover ? `style="background-image:url('${esc(s.cover)}')"` : ""}>${s.cover ? "" : "▶"}</div>
+                      <span class="dl hidden"></span>
                       <div class="name">${esc(s.name)}</div>${s.year ? `<div class="sub">${esc(s.year)}</div>` : ""}`;
       el.onclick = () => openSeries(s.id, s.name);
       box.appendChild(el);
     }
+    markTiles();
   } catch (e) { box.innerHTML = `<div class="empty err" style="grid-column:1/-1">${esc(e.message)}</div>`; }
 }
 async function openSeries(id, fallbackName) {
@@ -378,7 +405,7 @@ async function openSeries(id, fallbackName) {
   try {
     const s = await api("/api/series/" + encodeURIComponent(id));
     s.name = s.name || fallbackName || "Series";
-    state.series = s;
+    s.id = String(id); state.series = s;
     $("#sd-name").textContent = s.name; $("#sd-plot").textContent = s.plot || "";
     if (s.cover) { $("#sd-cover").src = s.cover; $("#sd-cover").style.display = ""; }
     const box = $("#sd-seasons"); box.innerHTML = s.seasons.length ? "" : '<div class="empty">No episodes listed for this series.</div>';
@@ -389,9 +416,10 @@ async function openSeries(id, fallbackName) {
       const eps = wrap.querySelector(".eps");
       season.episodes.forEach(ep => {
         const key = `${si}:${ep.id}`; ep._key = key; ep._season = season.season;
-        const row = document.createElement("label"); row.className = "ep";
+        const row = document.createElement("label"); row.className = "ep"; row.dataset.ep = ep.id;
         row.innerHTML = `<input type="checkbox" data-key="${key}"><span class="num">E${String(ep.num).padStart(2, "0")}</span>
-                         <span class="t">${esc(ep.title)}</span><span class="muted">${esc(ep.duration || "")}</span>`;
+                         <span class="t">${esc(ep.title)}</span><span class="muted">${esc(ep.duration || "")}</span>
+                         <span class="got hidden"></span>`;
         row.querySelector("input").onchange = e => { e.target.checked ? state.selected.add(key) : state.selected.delete(key); syncSeason(wrap); updateCount(); };
         eps.appendChild(row);
       });
@@ -402,6 +430,7 @@ async function openSeries(id, fallbackName) {
       if (s.seasons.length > 3 && si > 0) eps.classList.add("hidden");
       box.appendChild(wrap);
     });
+    markEpisodes();
   } catch (e) { $("#sd-name").textContent = "Could not load series"; $("#sd-seasons").innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
 }
 function syncSeason(wrap) {
@@ -425,7 +454,7 @@ $("#sd-download").onclick = async () => {
   const items = [];
   for (const season of state.series.seasons) for (const ep of season.episodes)
     if (state.selected.has(ep._key)) items.push({ kind: "episode", id: ep.id, ext: ep.ext, title: ep.title,
-      num: ep.num, season: ep._season, series: state.series.name });
+      num: ep.num, season: ep._season, series: state.series.name, series_id: state.series.id });
   try {
     const r = await api("/api/queue", { method: "POST", body: { items, dest: state.dest.series, series_folders: $("#series-folders").checked } });
     toast(`Added ${r.added} episode(s) to downloads`); setAll(false); refreshQueue();
@@ -445,13 +474,16 @@ async function searchMovies() {
     box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No movies found.</div>';
     for (const m of list) {
       const el = document.createElement("div"); el.className = "tile" + (state.movies.has(String(m.id)) ? " selected" : "");
+      el.dataset.mid = m.id;
       el.innerHTML = `<div class="img" ${m.cover ? `style="background-image:url('${esc(m.cover)}')"` : ""}>${m.cover ? "" : "▶"}</div>
+                      <span class="dl hidden">✓ Downloaded</span>
                       <div class="name">${esc(m.name)}</div><div class="sub">${esc(m.ext)}</div>`;
       el.onclick = () => { const k = String(m.id);
         state.movies.has(k) ? state.movies.delete(k) : state.movies.set(k, m);
         el.classList.toggle("selected", state.movies.has(k)); updateMovieCount(); };
       box.appendChild(el);
     }
+    markTiles();
   } catch (e) { box.innerHTML = `<div class="empty err" style="grid-column:1/-1">${esc(e.message)}</div>`; }
 }
 function updateMovieCount() {
@@ -510,9 +542,12 @@ $("#pk-ok").onclick = async () => {
 };
 
 // ---------- queue
+let lastFinished = null;
 async function refreshQueue() {
   let q; try { q = await api("/api/queue"); } catch { return; }
   const jobs = q.jobs, active = jobs.filter(j => j.status === "queued" || j.status === "downloading").length;
+  const finished = jobs.filter(j => j.status === "done").map(j => j.id).join();
+  if (finished !== lastFinished) { if (lastFinished !== null) loadLibrary(); lastFinished = finished; }
   $("#qbadge").textContent = active; $("#qbadge").classList.toggle("hidden", !active);
   if ($("#tab-queue").classList.contains("hidden")) return;
   const c = s => jobs.filter(j => j.status === s).length;
@@ -547,11 +582,105 @@ $("#q-clear").onclick = async () => { await api("/api/queue/clear", { method: "P
 $("#q-retry").onclick = async () => { await api("/api/queue/retry-failed", { method: "POST" }); refreshQueue(); };
 setInterval(refreshQueue, 2000);
 
+// ---------- library: what is already downloaded
+const lib = { items: [], eps: new Map(), movies: new Map() };
+const seriesKey = it => (it.series || "").toLowerCase();
+async function loadLibrary() {
+  let items; try { items = await api("/api/library"); } catch { return; }
+  lib.items = items;
+  lib.eps = new Map(items.filter(i => i.kind === "episode").map(i => [String(i.stream_id), i]));
+  lib.movies = new Map(items.filter(i => i.kind === "movie").map(i => [String(i.stream_id), i]));
+  markTiles(); markEpisodes();
+  if (!$("#tab-library").classList.contains("hidden")) renderLibrary();
+}
+// Episodes of a series; older downloads only know the series by name.
+const seriesEpisodes = (id, name) => lib.items.filter(i => i.kind === "episode" &&
+  (i.series_id ? String(i.series_id) === String(id) : seriesKey(i) === String(name || "").toLowerCase()));
+function markTiles() {
+  document.querySelectorAll("#series-results .tile").forEach(t => {
+    const n = seriesEpisodes(t.dataset.sid, t.dataset.sname).length, dl = t.querySelector(".dl");
+    dl.textContent = `✓ ${n} episode${n === 1 ? "" : "s"}`; dl.classList.toggle("hidden", !n);
+  });
+  document.querySelectorAll("#movie-results .tile").forEach(t =>
+    t.querySelector(".dl").classList.toggle("hidden", !lib.movies.has(t.dataset.mid)));
+}
+function markEpisodes() {
+  const s = state.series; if (!s || $("#series-detail").classList.contains("hidden")) return;
+  document.querySelectorAll("#sd-seasons .ep").forEach(row => {
+    const it = lib.eps.get(String(row.dataset.ep)), got = row.querySelector(".got");
+    got.classList.toggle("hidden", !it);
+    got.innerHTML = it ? `✓ Downloaded <button class="btn small danger" title="Delete this file">Delete</button>` : "";
+    if (it) got.querySelector("button").onclick = e => { e.preventDefault(); e.stopPropagation();
+      deleteDownloads([it], `"${it.file}"`); };
+  });
+  const all = seriesEpisodes(s.id, s.name), btn = $("#sd-delete");
+  btn.classList.toggle("hidden", !all.length);
+  btn.textContent = `Delete downloaded (${all.length})`;
+  btn.onclick = () => deleteDownloads(all, `all ${all.length} downloaded episode(s) of ${s.name}`);
+}
+async function deleteDownloads(items, what) {
+  const size = human(items.reduce((a, i) => a + (i.size || 0), 0));
+  if (!confirm(`Delete ${what} (${size}) from disk?\n\nThe file(s) are removed for good, not moved to a trash.`)) return;
+  try {
+    const r = await api("/api/library/delete", { method: "POST", body: { ids: items.map(i => i.id) } });
+    toast(`Deleted ${r.deleted} file${r.deleted === 1 ? "" : "s"}` + (r.errors.length ? ". Not deleted: " + r.errors.join("; ") : ""),
+          r.errors.length ? 7000 : 2800);
+  } catch (e) { toast(e.message, 5000); }
+  await loadLibrary(); refreshQueue();
+}
+const libOpen = new Set();  // series expanded in the library tab
+$("#lib-q").oninput = () => renderLibrary();
+function renderLibrary() {
+  const q = $("#lib-q").value.trim().toLowerCase();
+  const total = lib.items.reduce((a, i) => a + (i.size || 0), 0);
+  $("#lib-summary").textContent = lib.items.length ? `${lib.items.length} file${lib.items.length === 1 ? "" : "s"} · ${human(total)}` : "";
+  const groups = new Map();
+  for (const it of lib.items) if (it.kind === "episode") {
+    const k = seriesKey(it); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it);
+  }
+  const series = [...groups.values()].filter(eps => !q || seriesKey(eps[0]).includes(q))
+    .sort((a, b) => seriesKey(a[0]).localeCompare(seriesKey(b[0])));
+  const sbox = $("#lib-series");
+  sbox.innerHTML = series.length ? series.map((eps, i) => {
+    eps.sort((a, b) => ((a.season ?? 0) - (b.season ?? 0)) || ((a.num ?? 0) - (b.num ?? 0)));
+    const k = seriesKey(eps[0]), open = libOpen.has(k), size = eps.reduce((a, e) => a + (e.size || 0), 0);
+    const seasons = new Set(eps.map(e => e.season)).size;
+    return `<div class="job">
+      <div class="title">${esc(eps[0].series || "Series")}</div>
+      <div class="actions"><button class="btn small" data-toggle="${i}">${open ? "Hide" : "Show"} episodes</button>
+        <button class="btn small danger" data-delseries="${i}">Delete series</button></div>
+      <div class="meta"><span>${eps.length} episode${eps.length === 1 ? "" : "s"} in ${seasons} season${seasons === 1 ? "" : "s"}</span>
+        <span>${human(size)}</span><span>${esc(showPath(eps[0].folder))}</span></div>
+      ${open ? `<div class="lib-eps">${eps.map((e, j) => `<div class="lib-ep">
+        <span class="t">${esc(e.file)}</span><span class="muted">${human(e.size)}</span>
+        <button class="btn small danger" data-delep="${i}:${j}">Delete</button></div>`).join("")}</div>` : ""}
+    </div>`;
+  }).join("") : `<div class="empty">${q ? "No downloaded series match your search." : "No series downloaded yet."}</div>`;
+  sbox.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => {
+    const k = seriesKey(series[b.dataset.toggle][0]); libOpen.has(k) ? libOpen.delete(k) : libOpen.add(k); renderLibrary(); });
+  sbox.querySelectorAll("[data-delseries]").forEach(b => b.onclick = () => {
+    const eps = series[b.dataset.delseries];
+    deleteDownloads(eps, `all ${eps.length} episode(s) of ${eps[0].series || "this series"}`); });
+  sbox.querySelectorAll("[data-delep]").forEach(b => b.onclick = () => {
+    const [i, j] = b.dataset.delep.split(":"), e = series[i][j]; deleteDownloads([e], `"${e.file}"`); });
+
+  const movies = lib.items.filter(i => i.kind === "movie" && (!q || String(i.label || i.file).toLowerCase().includes(q)))
+    .sort((a, b) => String(a.label || a.file).localeCompare(String(b.label || b.file)));
+  const mbox = $("#lib-movies");
+  mbox.innerHTML = movies.length ? movies.map((m, i) => `<div class="job">
+      <div class="title">${esc(m.label || m.file)}</div>
+      <div class="actions"><button class="btn small danger" data-delmovie="${i}">Delete</button></div>
+      <div class="meta"><span>${human(m.size)}</span><span>${esc(showPath(m.folder))} / ${esc(m.file)}</span></div>
+    </div>`).join("") : `<div class="empty">${q ? "No downloaded movies match your search." : "No movies downloaded yet."}</div>`;
+  mbox.querySelectorAll("[data-delmovie]").forEach(b => b.onclick = () => {
+    const m = movies[b.dataset.delmovie]; deleteDownloads([m], `"${m.label || m.file}"`); });
+}
+
 // ---------- start
 loadConfig().then(cfg => {
   // The schedule runs on the server, which doesn't know your time zone until told.
   if (!cfg.timezone) api("/api/config", { method: "POST", body: { timezone: TIMEZONE } }).catch(() => {});
-  if (!cfg.server) showTab("settings"); else searchSeries(); refreshQueue(); });
+  if (!cfg.server) showTab("settings"); else searchSeries(); refreshQueue(); loadLibrary(); });
 </script>
 </body>
 </html>

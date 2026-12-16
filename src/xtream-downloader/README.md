@@ -10,6 +10,8 @@ seasons, choose a folder, and it downloads them one at a time.
 - Optional `Series Name/Season 01/S01E01 - Title.mp4` layout
 - Opens quickly: the playlist is saved, and refreshed on a schedule you set (every day at 04:00 by default) or with **Refresh now** in Settings
 - Queue with progress, speed, cancel, retry and reordering
+- See what you already downloaded: a check mark on series, episodes and movies, and a **Library** tab
+  listing every file with its size, where you can delete an episode, a whole series or a movie from disk
 - Interrupted downloads resume, and the queue survives restarts
 - Downloads run one at a time to stay within your account's connection limit
 
