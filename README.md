@@ -51,6 +51,7 @@ Then fill in the manifest and compose file, and run:
 |-----|------|-------|
 | Xtream Downloader | 8765 | `ghcr.io/sili-dev/xtream-downloader` (built from `src/xtream-downloader`) |
 | Score Splitter | 3210 | `ghcr.io/sili-dev/umbrel-store/score-splitter` (built from `src/score-splitter`) |
+| Happier | 3055 | `happierdev/relay-server` (official upstream image) |
 
 ## Publish (one-time)
 

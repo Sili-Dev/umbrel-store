@@ -1,0 +1,66 @@
+manifestVersion: 1
+id: sile-store-happier
+storage:
+  dataRoot: data
+environment:
+  - name: HAPPIER_PUBLIC_SERVER_URL
+    services:
+      - server
+    default: ""
+    note: Optional public URL (e.g. your Tailscale Serve or HTTPS reverse-proxy URL) embedded in QR codes and deep links.
+  - name: HAPPIER_WEBAPP_URL
+    services:
+      - server
+    default: ""
+    note: Optional web app base URL if different from HAPPIER_PUBLIC_SERVER_URL.
+  - name: HAPPIER_SERVER_LOG_LEVEL
+    services:
+      - server
+    default: info
+    options:
+      - debug
+      - info
+      - warn
+      - error
+    note: Server log verbosity.
+category: developer
+name: Happier
+version: "0.2.29"
+tagline: Self-hosted relay and web UI for AI coding agents
+icon: https://raw.githubusercontent.com/happier-dev/happier/main/apps/website/public/icons/icon-512.png
+description: >-
+  Run your own private, end-to-end encrypted Happier relay server and web app
+  right on your Umbrel. Happier lets you launch, monitor, steer, and approve
+  sessions for Claude Code, Codex, OpenCode, Gemini, Cursor, and more from your
+  phone, tablet, desktop, or browser while your code stays on your own machines.
+
+
+  Quick start after installing:
+
+
+  - Open Happier from your Umbrel dashboard to launch the embedded Web UI.
+
+  - On the computer with your code, install the CLI (`curl -fsSL https://happier.dev/install | bash`) and run `happier setup` pointing to `http://<your-umbrel-ip>:3055` (or your Tailscale/HTTPS address so your phone can reach it).
+
+  - Pair your phone or desktop app by scanning the QR code or entering your relay URL.
+
+
+  All session transcripts, prompts, and code context are end-to-end encrypted on
+  your devices before reaching this relay, and all server state is stored locally
+  in SQLite under your Umbrel app data directory.
+releaseNotes: ""
+developer: Happier
+website: https://happier.dev
+dependencies: []
+repo: https://github.com/happier-dev/happier
+support: https://github.com/happier-dev/happier/issues
+port: 3055
+gallery:
+  - https://raw.githubusercontent.com/happier-dev/happier/main/.github/screenshots/session.png
+  - https://raw.githubusercontent.com/happier-dev/happier/main/.github/screenshots/diff-short.png
+  - https://raw.githubusercontent.com/happier-dev/happier/main/.github/screenshots/files-terminal.png
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Sile Store
+submission: ""

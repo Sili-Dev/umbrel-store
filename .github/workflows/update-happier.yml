@@ -1,0 +1,199 @@
+# Daily check for new stable Happier relay-server releases.
+# Resolves the latest multi-arch (amd64 + arm64) digest on Docker Hub and the
+# upstream version from GitHub Releases, smoke-tests the new container, and
+# opens (or updates) a PR on chore/update-happier.
+#
+# Optional: set repository secret AUTO_UPDATE_TOKEN (fine-grained PAT with
+# Contents + Pull requests: Read and write) so the opened PR triggers CI and
+# auto-merges once "CI passed" is green. Without it, GITHUB_TOKEN still opens
+# the smoke-tested PR for manual review/merge.
+name: Update Happier
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-happier
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+      HAS_CUSTOM_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.AUTO_UPDATE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Check latest stable Happier release
+        id: check
+        run: |
+          set -euo pipefail
+
+          STABLE_JSON=$(curl -fsSL "https://hub.docker.com/v2/repositories/happierdev/relay-server/tags/stable")
+          STABLE_DIGEST=$(echo "$STABLE_JSON" | jq -r '.digest')
+          ARCHS=$(echo "$STABLE_JSON" | jq -r '[.images[].architecture] | sort | join(",")')
+
+          if ! echo "$ARCHS" | grep -q "amd64" || ! echo "$ARCHS" | grep -q "arm64"; then
+            echo "Skipping: stable image is not multi-arch (amd64+arm64): $ARCHS"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          PINNED_TAG=$(curl -fsSL "https://hub.docker.com/v2/repositories/happierdev/relay-server/tags/?name=stable-&page_size=25" \
+            | jq -r --arg d "$STABLE_DIGEST" '.results[] | select(.digest == $d and (.name | test("^stable-[0-9a-f]+$"))) | .name' \
+            | head -n 1)
+          PINNED_TAG="${PINNED_TAG:-stable}"
+          NEW_IMAGE="happierdev/relay-server:${PINNED_TAG}@${STABLE_DIGEST}"
+
+          CURRENT_IMAGE=$(sed -nE 's/^[[:space:]]*image:[[:space:]]*([^[:space:]]+).*$/\1/p' sile-store-happier/docker-compose.yml | head -n 1)
+          CURRENT_VERSION=$(sed -nE 's/^version:[[:space:]]*"?([^"]+)"?$/\1/p' sile-store-happier/umbrel-app.yml | head -n 1)
+
+          if [ "$NEW_IMAGE" = "$CURRENT_IMAGE" ]; then
+            echo "Happier is already up to date ($CURRENT_VERSION / $CURRENT_IMAGE)."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          UPSTREAM_VERSION=$(curl -fsSL "https://api.github.com/repos/happier-dev/happier/releases/tags/server-stable" \
+            | jq -r '.assets[].name' \
+            | sed -nE 's/^happier-server-v([0-9]+\.[0-9]+\.[0-9]+[^-]*)-linux-x64\.tar\.gz$/\1/p' \
+            | head -n 1)
+
+          SHORT_SHA="${PINNED_TAG#stable-}"
+          if [ -z "$UPSTREAM_VERSION" ]; then
+            NEW_VERSION="$PINNED_TAG"
+          elif [ "$UPSTREAM_VERSION" = "$CURRENT_VERSION" ]; then
+            # Same semver rebuilt with a new image digest — bump version so umbrelOS offers an update.
+            NEW_VERSION="${UPSTREAM_VERSION}+${SHORT_SHA}"
+          else
+            NEW_VERSION="$UPSTREAM_VERSION"
+          fi
+
+          echo "Update available: $CURRENT_VERSION -> $NEW_VERSION ($NEW_IMAGE)"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "new_image=$NEW_IMAGE" >> "$GITHUB_OUTPUT"
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "old_version=$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke-test new Happier image
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/happier-update-data
+          chmod 777 /tmp/happier-update-data
+          docker run -d --name happier-update-smoke \
+            --user "1000:1000" \
+            --init \
+            -p 127.0.0.1:3005:3005 \
+            -v /tmp/happier-update-data:/data \
+            -e PORT=3005 \
+            -e HAPPIER_SERVER_HOST=0.0.0.0 \
+            -e HAPPIER_SERVER_FLAVOR=light \
+            -e HAPPIER_DB_PROVIDER=sqlite \
+            -e HAPPIER_SERVER_LIGHT_DATA_DIR=/data \
+            -e HAPPIER_SERVER_UI_DIR=/opt/happier/server/ui-web/current \
+            -e HAPPIER_SERVER_UI_PREFIX=/ \
+            -e HAPPIER_SERVER_UI_REQUIRED=1 \
+            -e HAPPIER_SQLITE_AUTO_MIGRATE=1 \
+            -e HAPPIER_SERVER_TRUST_PROXY=loopback,uniquelocal \
+            -e HANDY_MASTER_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+            "${{ steps.check.outputs.new_image }}"
+
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3005/ready > /dev/null && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3005/ready | grep -q '"ok"' || { docker logs happier-update-smoke; exit 1; }
+          curl -fsS http://127.0.0.1:3005/health | grep -q '"ok"'
+          curl -fsI http://127.0.0.1:3005/ | grep -iq "^content-type: text/html"
+          docker rm -f happier-update-smoke
+
+      - name: Update manifest and compose file
+        if: steps.check.outputs.changed == 'true'
+        env:
+          NEW_IMAGE: ${{ steps.check.outputs.new_image }}
+          NEW_VERSION: ${{ steps.check.outputs.new_version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re
+
+          new_image = os.environ["NEW_IMAGE"]
+          new_version = os.environ["NEW_VERSION"]
+
+          compose_path = "sile-store-happier/docker-compose.yml"
+          with open(compose_path, "r", encoding="utf-8") as f:
+              compose = f.read()
+          compose_updated, n = re.subn(
+              r"^(\s*image:\s*)\S+",
+              lambda m: f"{m.group(1)}{new_image}",
+              compose,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          assert n == 1, "Failed to update image in docker-compose.yml"
+          with open(compose_path, "w", encoding="utf-8") as f:
+              f.write(compose_updated)
+
+          manifest_path = "sile-store-happier/umbrel-app.yml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              manifest = f.read()
+          manifest_updated, n = re.subn(
+              r'^version:\s*".*"$',
+              f'version: "{new_version}"',
+              manifest,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          assert n == 1, "Failed to update version in umbrel-app.yml"
+          manifest_updated = re.sub(
+              r'^releaseNotes:.*$',
+              f'releaseNotes: "Updates Happier relay server to {new_version}. Full release notes: https://github.com/happier-dev/happier/releases/tag/server-stable"',
+              manifest_updated,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(manifest_updated)
+          PY
+
+      - name: Open or update pull request
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          BRANCH="chore/update-happier"
+          TITLE="Update Happier to ${{ steps.check.outputs.new_version }}"
+          BODY="Updates \`sile-store-happier\` from \`${{ steps.check.outputs.old_version }}\` to \`${{ steps.check.outputs.new_version }}\`.
+
+          - Image: \`${{ steps.check.outputs.new_image }}\`
+          - Upstream release: https://github.com/happier-dev/happier/releases/tag/server-stable
+          - Smoke test (\`/ready\`, \`/health\`, Web UI \`/\`): passed"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add sile-store-happier/docker-compose.yml sile-store-happier/umbrel-app.yml
+          git commit -m "$TITLE"
+          git push --force-with-lease origin "$BRANCH"
+
+          EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // ""')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --title "$TITLE" --body "$BODY"
+            PR_NUM="$EXISTING_PR"
+          else
+            PR_URL=$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body "$BODY")
+            PR_NUM=$(basename "$PR_URL")
+          fi
+
+          if [ "$HAS_CUSTOM_TOKEN" = "true" ]; then
+            gh pr merge "$PR_NUM" --squash --auto || true
+          fi
