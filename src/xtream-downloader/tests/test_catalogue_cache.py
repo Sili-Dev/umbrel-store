@@ -20,9 +20,12 @@ FAST = 0.5    # a page load that did not wait for the provider
 class Provider(BaseHTTPRequestHandler):
     hits = 0
     reply = []
+    details = {}  # what get_series_info and get_vod_info answer
 
     def do_GET(self):
-        if "_categories" in self.path:
+        if "_info" in self.path:
+            body = json.dumps(Provider.details).encode()
+        elif "_categories" in self.path:
             body = json.dumps([{"category_id": "1", "category_name": "DE | Drama"}]).encode()
         else:
             Provider.hits += 1
@@ -72,7 +75,7 @@ class CatalogueCacheTest(unittest.TestCase):
         start = time.time()
         r = self.client.get("/api/series")
         self.assertEqual(r.status_code, 200, r.get_json())
-        return [s["name"] for s in r.get_json()], time.time() - start
+        return [s["name"] for s in r.get_json()["items"]], time.time() - start
 
     def idle(self, hours=25):
         """Pretend the page was left alone for this long."""
@@ -147,13 +150,78 @@ class CatalogueCacheTest(unittest.TestCase):
         self.start_app()                        # languages survive a restart
         for kind in ("series", "movies"):
             def names(query):
-                return [i["name"] for i in self.client.get(f"/api/{kind}?{query}").get_json()]
+                return [i["name"] for i in self.client.get(f"/api/{kind}?{query}").get_json()["items"]]
             langs = self.client.get(f"/api/languages/{kind}").get_json()
             self.assertEqual([(x["id"], x["count"]) for x in langs],
                              [("English", 1), ("German", 1), ("other", 1)])
             self.assertEqual(names("lang=German&q=dark"), ["Dark"])
             self.assertEqual(names("lang=other"), ["Darker"])
             self.assertEqual(len(names("lang=")), 3)
+
+    def test_browse(self):
+        Provider.reply = [
+            {"series_id": 1, "stream_id": 1, "name": "Amélie (2001)", "category_id": "1",
+             "rating": "7.9", "added": "100", "genre": "Comedy"},
+            {"series_id": 2, "stream_id": 2, "name": "Zombieland", "rating_5based": 4,
+             "releaseDate": "2009-10-02", "added": "300", "genre": "Horror, Comedy"},
+            {"series_id": 3, "stream_id": 3, "name": "Brazil", "rating": "0", "added": "200"}]
+        self.client.post("/api/refresh")
+        self.wait()
+        for kind in ("series", "movies"):
+            def get(query=""):
+                return self.client.get(f"/api/{kind}?{query}").get_json()
+            def names(query=""):
+                return [i["name"] for i in get(query)["items"]]
+            self.assertEqual(names("q=amelie"), ["Amélie (2001)"])          # accents don't matter
+            self.assertEqual(set(names("q=comedy")), {"Amélie (2001)", "Zombieland"})  # genre
+            self.assertEqual(names("sort=name"), ["Amélie (2001)", "Brazil", "Zombieland"])
+            self.assertEqual(names("sort=added"), ["Zombieland", "Brazil", "Amélie (2001)"])
+            self.assertEqual(names("sort=rating"), ["Zombieland", "Amélie (2001)", "Brazil"])
+            self.assertEqual(names("sort=year"), ["Zombieland", "Amélie (2001)", "Brazil"])
+            self.assertEqual(names("cat=1"), ["Amélie (2001)"])
+            page = get("sort=name&offset=1&limit=1")
+            self.assertEqual((page["total"], [i["name"] for i in page["items"]]), (3, ["Brazil"]))
+            first = get("sort=name")["items"][0]
+            self.assertEqual((first["year"], first["rating"], first["category"]), ("2001", 7.9, "DE | Drama"))
+            self.assertEqual(get("sort=name")["items"][2]["rating"], 8.0)   # 5-based, out of 10
+            cats = self.client.get(f"/api/categories/{kind}").get_json()
+            self.assertEqual(cats, [{"id": "1", "name": "DE | Drama", "count": 1}])
+
+    def test_hide_downloaded(self):
+        Provider.reply = [{"series_id": 1, "stream_id": 1, "name": "Got it"},
+                          {"series_id": 2, "stream_id": 2, "name": "New"}]
+        self.client.post("/api/refresh")
+        self.wait()
+        self.mod.library["/x"] = {"path": "/x", "kind": "movie", "stream_id": "1"}
+        self.mod.library["/y"] = {"path": "/y", "kind": "episode", "series_id": "1"}
+        for kind in ("series", "movies"):
+            for show, expect in (("new", ["New"]), ("got", ["Got it"]), ("", ["Got it", "New"])):
+                got = self.client.get(f"/api/{kind}?sort=name&show={show}").get_json()["items"]
+                self.assertEqual([i["name"] for i in got], expect, (kind, show))
+
+    def test_details(self):
+        Provider.details = {
+            "info": {"name": "Dark", "plot": "Time travel.", "cast": "Louis Hofmann", "genre": "Drama",
+                     "releaseDate": "2017-12-01", "rating": "8.7", "backdrop_path": ["", "https://x/b.jpg"],
+                     "youtube_trailer": "ESEUoa-mz2c", "episode_run_time": "60",
+                     "duration_secs": 5400, "video": {"height": 1080, "codec_name": "h264"},
+                     "audio": {"codec_name": "aac", "channels": 2}},
+            "seasons": [{"season_number": 1, "name": "Season 1", "overview": "It begins."}],
+            "episodes": {"1": [{"id": "9", "episode_num": "2", "title": "Lies", "season": "1",
+                                "info": {"plot": "A boy is gone.", "duration_secs": 3000,
+                                         "releasedate": "2017-12-01", "movie_image": "https://x/e.jpg"}}]},
+            "movie_data": {"stream_id": 5, "name": "Dark the movie", "container_extension": "mkv"}}
+        s = self.client.get("/api/series/1").get_json()
+        self.assertEqual((s["year"], s["rating"], s["backdrop"], s["runtime"]),
+                         ("2017", 8.7, "https://x/b.jpg", "1 h 00 min"))
+        self.assertEqual(s["trailer"], "https://www.youtube.com/watch?v=ESEUoa-mz2c")
+        self.assertEqual(s["seasons"][0]["overview"], "It begins.")
+        ep = s["seasons"][0]["episodes"][0]
+        self.assertEqual((ep["num"], ep["plot"], ep["duration"], ep["image"]),
+                         (2, "A boy is gone.", "50 min", "https://x/e.jpg"))
+        m = self.client.get("/api/movies/5").get_json()
+        self.assertEqual((m["name"], m["ext"], m["duration"], m["quality"], m["cast"]),
+                         ("Dark the movie", "mkv", "1 h 30 min", "1080p · H264 · AAC · 2 ch", "Louis Hofmann"))
 
     def test_load_after_restart_is_fast(self):
         self.start_app()

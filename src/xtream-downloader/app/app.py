@@ -11,6 +11,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 import uuid
 from collections import Counter
 from datetime import datetime, timedelta
@@ -125,7 +126,9 @@ def fetch_catalogue(cfg, key):
     except Exception as e:  # only the language filter needs them
         print(f"Could not load the categories: {type(e).__name__}", flush=True)
         categories = []
-    add_languages(data, categories if isinstance(categories, list) else [])
+    categories = categories if isinstance(categories, list) else []
+    add_languages(data, categories)
+    add_categories(data, categories)
     entry, path = (time.time(), data), cache_file(key)
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
@@ -246,16 +249,107 @@ def scheduler():
         time.sleep(30)
 
 
-def search(items, q, lang=None, name_key="name", limit=150):
+def add_categories(items, categories):
+    """Set "_cat" on every item: the name of its provider category, or "" if it has none."""
+    names = {str(c.get("category_id")): str(c.get("category_name") or "").strip() for c in categories}
+    for item in items:
+        item["_cat"] = names.get(str(item.get("category_id")), "")
+
+
+def fold(text):
+    """Lower case, without accents or punctuation, for searching: "Amélie!" -> "amelie"."""
+    text = unicodedata.normalize("NFKD", str(text or "")).lower()
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^\w]+", " ", text).split())
+
+
+def number(value):
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return None
+    return n if n == n else None  # not NaN
+
+
+def rating(item):
+    """A rating out of 10, or None. Providers send "7.8", "0" or a 5-based one."""
+    r = number(item.get("rating"))
+    if not r:
+        r = number(item.get("rating_5based"))
+        r = r * 2 if r else None
+    return round(r, 1) if r and 0 < r <= 10 else None
+
+
+def year(item):
+    for k in ("year", "releaseDate", "release_date", "releasedate"):
+        m = re.match(r"\s*((?:19|20)\d\d)", str(item.get(k) or ""))
+        if m:
+            return m[1]
+    m = re.search(r"[(\[\s-]((?:19|20)\d\d)[)\]]?\s*$", str(item.get("name") or ""))
+    return m[1] if m else ""
+
+
+def added(item):
+    """When the provider added it (unix time), for "Recently added"."""
+    for k in ("added", "last_modified"):
+        n = number(item.get(k))
+        if n:
+            return int(n)
+    return 0
+
+
+SORTS = {
+    "name": lambda i: fold(i.get("name")),
+    "added": lambda i: -added(i),
+    "year": lambda i: -int(year(i) or 0),
+    "rating": lambda i: -(rating(i) or 0),
+}
+
+
+def browse(items, q=None, lang=None, cat=None, sort=None, have=None, show=None,
+           id_key="series_id", offset=0, limit=60):
+    """Filter, search, sort and page a catalogue. Returns (page, total).
+
+    have: ids that are already downloaded; show is "new" to leave them out, "got" for only them.
+    """
     if lang:
         lang = "" if lang == "other" else lang
         items = [i for i in items if i.get("_lang", "") == lang]
-    q = (q or "").strip().lower()
-    if not q:
-        return items[:limit]
-    exact = [i for i in items if str(i.get(name_key, "")).lower() == q]
-    rest = [i for i in items if q in str(i.get(name_key, "")).lower() and i not in exact]
-    return (exact + rest)[:limit]
+    if cat:
+        items = [i for i in items if str(i.get("category_id")) == cat]
+    if have is not None and show in ("new", "got"):
+        items = [i for i in items if (str(i.get(id_key)) in have) == (show == "got")]
+    words = fold(q).split()
+    if words:
+        query = " ".join(words)
+        scored = []
+        for i in items:
+            name = fold(i.get("name"))
+            if all(w in name for w in words):
+                rank = 0 if name == query else 1 if name.startswith(query) else 2 if query in name else 3
+            elif all(w in fold(f"{name} {i.get('genre') or ''} {i.get('cast') or ''}") for w in words):
+                rank = 4  # found in the genre or cast, not the title
+            else:
+                continue
+            scored.append((rank, i))
+        if sort in SORTS:
+            scored.sort(key=lambda r: (r[0] > 3, SORTS[sort](r[1])))
+        else:
+            scored.sort(key=lambda r: r[0])
+        items = [i for _, i in scored]
+    elif sort in SORTS:
+        items = sorted(items, key=SORTS[sort])
+    return items[offset:offset + limit], len(items)
+
+
+def page_args():
+    a = request.args
+    try:
+        offset, limit = max(0, int(a.get("offset") or 0)), min(200, max(1, int(a.get("limit") or 60)))
+    except ValueError:
+        abort(400, "offset and limit must be numbers")
+    return dict(q=a.get("q"), lang=a.get("lang"), cat=a.get("cat") or None, sort=a.get("sort"),
+                show=a.get("show"), offset=offset, limit=limit)
 
 
 # ---------------------------------------------------------------- paths
@@ -598,15 +692,65 @@ def test_login():
         return fail(f"Could not connect: {e}")
 
 
+def downloaded_ids(kind):
+    """Ids of series with downloaded episodes, or of downloaded movies."""
+    with lock:
+        if kind == "movie":
+            return {str(e.get("stream_id")) for e in library.values() if e["kind"] == "movie"}
+        return {str(e.get("series_id")) for e in library.values()
+                if e["kind"] == "episode" and e.get("series_id")}
+
+
+def text(value):
+    """Providers send lists, None or "" for missing fields: always a plain string."""
+    if isinstance(value, list):
+        value = ", ".join(str(v) for v in value if v)
+    return str(value or "").strip()
+
+
+def trailer(value):
+    """A YouTube link from the id (or full link) providers send."""
+    value = text(value)
+    if re.fullmatch(r"[\w-]{6,20}", value):
+        return f"https://www.youtube.com/watch?v={value}"
+    return value if value.startswith("https://") else ""
+
+
+def first(value):
+    """The first picture, when the provider sends a list of them."""
+    if isinstance(value, list):
+        value = next((v for v in value if v), "")
+    return text(value)
+
+
+def duration(secs, fallback=""):
+    secs = number(secs)
+    if not secs:
+        return text(fallback)
+    h, m = divmod(round(secs / 60), 60)
+    return f"{h} h {m:02} min" if h else f"{m} min"
+
+
+def summary(item, kind):
+    """What a tile shows."""
+    if kind == "series":
+        out = {"id": item.get("series_id"), "cover": item.get("cover")}
+    else:
+        out = {"id": item.get("stream_id"), "cover": item.get("stream_icon"),
+               "ext": item.get("container_extension") or "mp4"}
+    return {**out, "name": item.get("name"), "year": year(item), "rating": rating(item),
+            "genre": text(item.get("genre")), "category": item.get("_cat") or "",
+            "added": added(item) or None}
+
+
 @app.get("/api/series")
 def list_series():
     try:
         items = cached(load_config(), "get_series")
     except Exception as e:
         return fail(str(e))
-    return jsonify([{"id": s.get("series_id"), "name": s.get("name"), "cover": s.get("cover"),
-                     "year": s.get("year") or (s.get("releaseDate") or "")[:4]}
-                    for s in search(items, request.args.get("q"), request.args.get("lang"))])
+    page, total = browse(items, have=downloaded_ids("episode"), id_key="series_id", **page_args())
+    return jsonify(total=total, items=[summary(s, "series") for s in page])
 
 
 @app.get("/api/series/<sid>")
@@ -615,20 +759,47 @@ def series_info(sid):
         info = xtream(load_config(), action="get_series_info", series_id=sid)
     except Exception as e:
         return fail(str(e))
+    if not isinstance(info, dict):
+        return fail("The server did not send this series.")
+    about = {}  # what the provider says about each season
+    for s in info.get("seasons") or []:
+        if isinstance(s, dict) and number(s.get("season_number")) is not None:
+            about[int(number(s["season_number"]))] = s
     raw = info.get("episodes") or {}
     groups = raw.values() if isinstance(raw, dict) else raw
     seasons = {}
-    for ep in (e for g in groups for e in (g or [])):
-        s = int(ep.get("season") or 0)
+    for ep in (e for g in groups for e in (g or []) if isinstance(e, dict)):
+        s = int(number(ep.get("season")) or 0)
+        details = ep.get("info") if isinstance(ep.get("info"), dict) else {}
         seasons.setdefault(s, []).append({
-            "id": ep.get("id"), "num": int(ep.get("episode_num") or 0),
+            "id": ep.get("id"), "num": int(number(ep.get("episode_num")) or 0),
             "title": ep.get("title") or "", "ext": ep.get("container_extension") or "mp4",
-            "duration": (ep.get("info") or {}).get("duration") if isinstance(ep.get("info"), dict) else None,
+            "duration": duration(details.get("duration_secs"), details.get("duration")),
+            "plot": text(details.get("plot") or details.get("overview")),
+            "image": first(details.get("movie_image") or details.get("cover_big")),
+            "aired": text(details.get("releasedate") or details.get("air_date"))[:10],
+            "rating": rating(details),
         })
-    meta = info.get("info") or {}
-    return jsonify(name=meta.get("name"), cover=meta.get("cover"), plot=meta.get("plot"),
-                   seasons=[{"season": s, "episodes": sorted(eps, key=lambda e: e["num"])}
-                            for s, eps in sorted(seasons.items())])
+    meta = info.get("info") if isinstance(info.get("info"), dict) else {}
+    # The playlist knows the category, the details often don't.
+    cfg = load_config()
+    listed = next((i for i in (saved_catalogue((cfg["server"], cfg["username"], "get_series")) or (0, []))[1]
+                   if str(i.get("series_id")) == str(sid)), {})
+    out = []
+    for s, eps in sorted(seasons.items()):
+        a = about.get(s, {})
+        out.append({"season": s, "name": text(a.get("name")), "overview": text(a.get("overview")),
+                    "aired": text(a.get("air_date"))[:10],
+                    "cover": first(a.get("cover_big") or a.get("cover")),
+                    "episodes": sorted(eps, key=lambda e: e["num"])})
+    return jsonify(name=meta.get("name") or listed.get("name"), cover=meta.get("cover") or listed.get("cover"),
+                   plot=text(meta.get("plot")), genre=text(meta.get("genre")),
+                   cast=text(meta.get("cast")), director=text(meta.get("director")),
+                   year=year(meta) or year(listed), released=text(meta.get("releaseDate"))[:10],
+                   rating=rating(meta) or rating(listed),
+                   runtime=duration(number(meta.get("episode_run_time")) and number(meta["episode_run_time"]) * 60),
+                   backdrop=first(meta.get("backdrop_path")), trailer=trailer(meta.get("youtube_trailer")),
+                   category=listed.get("_cat") or "", seasons=out)
 
 
 @app.get("/api/movies")
@@ -637,9 +808,57 @@ def list_movies():
         items = cached(load_config(), "get_vod_streams")
     except Exception as e:
         return fail(str(e))
-    return jsonify([{"id": m.get("stream_id"), "name": m.get("name"), "cover": m.get("stream_icon"),
-                     "ext": m.get("container_extension") or "mp4"}
-                    for m in search(items, request.args.get("q"), request.args.get("lang"))])
+    page, total = browse(items, have=downloaded_ids("movie"), id_key="stream_id", **page_args())
+    return jsonify(total=total, items=[summary(m, "movies") for m in page])
+
+
+@app.get("/api/movies/<mid>")
+def movie_info(mid):
+    cfg = load_config()
+    listed = next((i for i in (saved_catalogue((cfg["server"], cfg["username"], "get_vod_streams")) or (0, []))[1]
+                   if str(i.get("stream_id")) == str(mid)), {})
+    try:
+        info = xtream(cfg, action="get_vod_info", vod_id=mid)
+    except Exception as e:
+        return fail(str(e))
+    if not isinstance(info, dict):
+        info = {}
+    meta = info.get("info") if isinstance(info.get("info"), dict) else {}
+    data = info.get("movie_data") if isinstance(info.get("movie_data"), dict) else {}
+    video = meta.get("video") if isinstance(meta.get("video"), dict) else {}
+    audio = meta.get("audio") if isinstance(meta.get("audio"), dict) else {}
+    height = number(video.get("height"))
+    quality = ([f"{int(height)}p" if height else "", text(video.get("codec_name")).upper(),
+                text(audio.get("codec_name")).upper(),
+                f"{int(number(audio['channels']))} ch" if number(audio.get("channels")) else ""])
+    return jsonify(
+        id=mid, name=data.get("name") or listed.get("name") or meta.get("name"),
+        cover=meta.get("movie_image") or meta.get("cover_big") or listed.get("stream_icon"),
+        ext=data.get("container_extension") or listed.get("container_extension") or "mp4",
+        plot=text(meta.get("plot") or meta.get("description")), genre=text(meta.get("genre")),
+        cast=text(meta.get("cast") or meta.get("actors")), director=text(meta.get("director")),
+        country=text(meta.get("country")), year=year(meta) or year(listed),
+        released=text(meta.get("releasedate") or meta.get("release_date"))[:10],
+        rating=rating(meta) or rating(listed), duration=duration(meta.get("duration_secs"), meta.get("duration")),
+        backdrop=first(meta.get("backdrop_path")), trailer=trailer(meta.get("youtube_trailer")),
+        quality=" · ".join(q for q in quality if q), category=listed.get("_cat") or "",
+        added=added(data) or added(listed) or None)
+
+
+@app.get("/api/categories/<kind>")
+def list_categories(kind):
+    """The provider's categories that have something in them, with how many."""
+    action = {"series": "get_series", "movies": "get_vod_streams"}.get(kind) or abort(404)
+    cfg = load_config()
+    saved = saved_catalogue((cfg["server"], cfg["username"], action))
+    counts, names = Counter(), {}
+    for i in (saved[1] if saved else []):
+        if i.get("_cat"):
+            cid = str(i.get("category_id"))
+            counts[cid] += 1
+            names[cid] = i["_cat"]
+    return jsonify(sorted(({"id": c, "name": names[c], "count": n} for c, n in counts.items()),
+                          key=lambda c: fold(c["name"])))
 
 
 @app.get("/api/languages/<kind>")

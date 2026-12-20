@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-xtream-downloader
 category: media
 name: Xtream Downloader
-version: "1.4.0"
+version: "1.5.0"
 tagline: Download series and movies from your Xtream Codes service
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/xtream-downloader.svg
 description: >-
@@ -15,13 +15,16 @@ description: >-
   Open Settings in the app to enter your server URL, username and password.
   Only download content you have the rights to.
 releaseNotes: >-
-  See what you have already downloaded: series, episodes and movies get a
-  check mark, and the new Library tab lists every file with its size.
+  A new way to find things: series and movies show their rating, year and
+  genre, and you can filter by your provider's categories, hide what you
+  have already downloaded, and sort by title, recently added, newest or top
+  rated. Search also finds genres and actors, and ignores accents.
 
 
-  Delete an episode, a whole series or a movie from disk, from the Library
-  tab or from a series' page. Empty series and season folders are removed
-  too.
+  Open a series or movie to see its plot, cast, director, runtime, backdrop
+  and trailer. Episodes show their own description, picture and length, and
+  seasons have their own tabs. Movies open in a details window, where you can
+  download them straight away.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

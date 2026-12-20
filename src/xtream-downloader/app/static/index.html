@@ -27,9 +27,9 @@
                   border-radius: 8px; padding: 9px 12px; font: inherit; outline: none; }
   input, select { color-scheme: dark; }
   input:focus, select:focus { border-color: var(--accent); }
-  button.btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+  button.btn, a.btn { background: var(--panel2); border: 1px solid var(--line); color: var(--text);
                border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; white-space: nowrap; }
-  button.btn:hover { border-color: #3a4150; }
+  button.btn:hover, a.btn:hover { border-color: #3a4150; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button.primary:hover { background: var(--accent2); }
   button.small { padding: 4px 10px; font-size: 12px; }
@@ -38,35 +38,12 @@
   .grow { flex: 1; min-width: 200px; }
   .muted { color: var(--muted); }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 18px; }
-  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
-          cursor: pointer; transition: border-color .15s; display: flex; flex-direction: column; }
-  .tile:hover { border-color: var(--accent); }
-  .tile .img { aspect-ratio: 2/3; background: var(--panel2) center/cover no-repeat; display: flex;
-               align-items: center; justify-content: center; color: var(--muted); font-size: 28px; }
-  .tile .name { padding: 8px 10px; font-size: 13px; }
-  .tile .sub { padding: 0 10px 8px; font-size: 12px; color: var(--muted); }
-  .tile.selected { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok) inset; }
-  .tile { position: relative; }
-  .tile .dl { position: absolute; top: 8px; left: 8px; background: rgba(15,17,21,.85); color: var(--ok);
-              border: 1px solid rgba(62,207,142,.5); border-radius: 9px; padding: 1px 8px; font-size: 11px; font-weight: 600; }
   .got { color: var(--ok); font-size: 12px; white-space: nowrap; }
   button.danger:hover { border-color: var(--bad); color: var(--bad); }
   h3.lib-h { font-size: 14px; margin: 24px 0 10px; color: var(--muted); font-weight: 600; }
   .lib-eps { grid-column: 1 / -1; border-top: 1px solid var(--line); margin-top: 6px; }
   .lib-ep { display: flex; gap: 12px; align-items: center; padding: 6px 0; font-size: 13px; }
   .lib-ep .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .detail-head { display: flex; gap: 18px; align-items: flex-start; }
-  .detail-head img { width: 110px; border-radius: 8px; }
-  .detail-head h2 { margin: 0 0 6px; font-size: 20px; }
-  .plot { color: var(--muted); max-width: 700px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .season { border: 1px solid var(--line); border-radius: var(--radius); margin-top: 12px; overflow: hidden; }
-  .season-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel2); cursor: pointer; user-select: none; }
-  .season-head .count { margin-left: auto; color: var(--muted); font-size: 12px; }
-  .ep { display: flex; align-items: center; gap: 10px; padding: 7px 14px; border-top: 1px solid var(--line); cursor: pointer; }
-  .ep:hover { background: #1a1e26; }
-  .ep .num { color: var(--muted); width: 54px; font-variant-numeric: tabular-nums; }
-  .ep .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); padding: 0; }
   .bar { position: sticky; bottom: 0; margin-top: 18px; background: var(--panel); border: 1px solid var(--line);
          border-radius: var(--radius); padding: 12px 14px; box-shadow: 0 -8px 24px rgba(0,0,0,.35); }
@@ -105,6 +82,106 @@
              border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (max-width: 640px) { header { flex-wrap: wrap; gap: 8px; } .form { grid-template-columns: 1fr; } main { padding: 14px; } }
+  /* ---- browse: filter bar, poster grid */
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .filters .search { position: relative; flex: 1; min-width: 220px; }
+  .filters .search input { width: 100%; padding-left: 34px; }
+  .filters .search::before { content: ""; position: absolute; left: 12px; top: 50%; width: 15px; height: 15px;
+                             transform: translateY(-50%); pointer-events: none; background: no-repeat center/contain
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b93a3' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m20 20-4.5-4.5'/%3E%3C/svg%3E"); }
+  .filters select { max-width: 220px; }
+  .result-line { display: flex; align-items: center; gap: 10px; margin-top: 14px; color: var(--muted); font-size: 13px; min-height: 22px; }
+  .result-line .clear { color: var(--accent); cursor: pointer; background: none; border: 0; font: inherit; padding: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; margin-top: 12px; }
+  .tile { cursor: pointer; display: flex; flex-direction: column; gap: 6px; position: relative; outline: none; min-width: 0; }
+  .poster { position: relative; aspect-ratio: 2/3; border-radius: var(--radius); overflow: hidden; background: var(--panel2);
+            border: 1px solid var(--line); transition: border-color .15s, transform .15s; }
+  .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .poster .ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 12px;
+                text-align: center; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .poster img + .ph { display: none; }
+  .tile:hover .poster, .tile:focus-visible .poster { border-color: var(--accent); transform: translateY(-2px); }
+  .tile.selected .poster { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
+  .tile .name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -4px; }
+  .chip { position: absolute; background: rgba(15,17,21,.85); border-radius: 9px; padding: 1px 8px; font-size: 11px;
+          font-weight: 600; backdrop-filter: blur(4px); }
+  .chip.rating { bottom: 8px; left: 8px; color: var(--warn); }
+  .tile .dl { top: 8px; left: 8px; color: var(--ok); border: 1px solid rgba(62,207,142,.5); }
+  .pick { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; padding: 0;
+          border: 2px solid rgba(255,255,255,.85); background: rgba(15,17,21,.55); color: #fff; cursor: pointer;
+          font-size: 14px; line-height: 1; opacity: 0; transition: opacity .15s; }
+  .tile:hover .pick, .tile:focus-within .pick, .tile.selected .pick, .picking .pick { opacity: 1; }
+  .tile.selected .pick { background: var(--ok); border-color: var(--ok); }
+  @media (hover: none) { .pick { opacity: 1; } }
+  .more { display: flex; justify-content: center; padding: 20px 0 6px; }
+  /* ---- details: hero with backdrop */
+  .hero { position: relative; border-radius: 14px; overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
+  .hero .bd { position: absolute; inset: 0; background: center 20%/cover no-repeat; opacity: .5; }
+  .hero .bd.blur { filter: blur(30px) saturate(1.3); transform: scale(1.25); opacity: .35; }
+  .hero .shade { position: absolute; inset: 0;
+                 background: linear-gradient(90deg, var(--panel) 25%, rgba(23,26,33,.75) 55%, rgba(23,26,33,.25)),
+                             linear-gradient(0deg, var(--panel), transparent 60%); }
+  .hero .content { position: relative; display: flex; gap: 24px; padding: 24px; align-items: flex-start; }
+  .hero .cover { width: 160px; flex: none; aspect-ratio: 2/3; border-radius: 10px; object-fit: cover;
+                 box-shadow: 0 12px 30px rgba(0,0,0,.5); background: var(--panel2); }
+  .hero .text { min-width: 0; flex: 1; }
+  .hero h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; }
+  .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 13px; color: #c3c8d2; }
+  .facts > span + span::before { content: "•"; margin: 0 8px; color: var(--muted); }
+  .facts .star { color: var(--warn); font-weight: 600; }
+  .tag { display: inline-block; border: 1px solid #3a4150; border-radius: 5px; padding: 0 6px; font-size: 11px;
+         font-weight: 600; color: #c3c8d2; }
+  .hero .plot { color: #c9cdd6; max-width: 720px; margin-top: 12px; display: -webkit-box; -webkit-line-clamp: 4;
+                -webkit-box-orient: vertical; overflow: hidden; }
+  .hero .plot.open { display: block; }
+  .linkish { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; font-size: 13px; }
+  .people { margin-top: 10px; font-size: 13px; color: #c3c8d2; max-width: 720px; }
+  .people div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .people b { color: var(--muted); font-weight: 500; }
+  .hero .actions { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  a.btn { text-decoration: none; display: inline-block; }
+  /* ---- details: seasons and episodes */
+  .ep-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 10px; }
+  .seasons { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; flex: 1; min-width: 0; }
+  .seasons button { flex: none; background: var(--panel2); border: 1px solid var(--line); color: var(--muted);
+                    border-radius: 18px; padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .seasons button.active { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+  .seasons button .n { display: inline-block; margin-left: 6px; background: var(--ok); color: #08130e; border-radius: 9px;
+                       padding: 0 6px; font-size: 11px; font-weight: 700; }
+  .season-info { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel2); }
+  .season-info .ov { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .ep { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-top: 1px solid var(--line); cursor: pointer; }
+  .season-info + .ep { border-top: 0; }
+  .ep:hover { background: #1a1e26; }
+  .ep.checked { background: rgba(91,140,255,.07); }
+  .ep .num { color: var(--muted); width: 30px; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; flex: none; }
+  .ep .thumb { width: 128px; aspect-ratio: 16/9; flex: none; border-radius: 6px; background: var(--panel2) center/cover no-repeat; }
+  .ep .body { flex: 1; min-width: 0; }
+  .ep .t { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ep .p { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ep .side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; color: var(--muted); flex: none; }
+  /* ---- movie details dialog */
+  .modal.wide { width: min(880px, 94vw); max-height: 90vh; overflow: auto; }
+  .modal.wide .hero { border: 0; border-radius: 0; }
+  .x { position: absolute; top: 12px; right: 12px; z-index: 2; width: 34px; height: 34px; border-radius: 50%;
+       border: 0; background: rgba(15,17,21,.7); color: var(--text); font-size: 18px; cursor: pointer; }
+  .lib-title { cursor: pointer; }
+  .lib-title:hover { color: var(--accent); }
+  @media (max-width: 640px) {
+    .grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px 10px; }
+    .hero .content { flex-direction: column; padding: 18px; }
+    .hero .cover { width: 110px; }
+    .hero h2 { font-size: 21px; }
+    .ep .thumb { width: 84px; }
+    .ep .p { display: none; }
+    .filters select { flex: 1; max-width: none; }
+    nav { overflow-x: auto; max-width: 100%; }
+    nav button { padding: 8px 10px; flex: none; }
+    .bar { gap: 8px; padding: 10px; }
+    .bar .saveto { display: none; }
+    .bar .dest { max-width: 46vw; }
+  }
 </style>
 </head>
 <body>
@@ -123,31 +200,41 @@
   <!-- SERIES -->
   <section id="tab-series">
     <div id="series-search">
-      <div class="row">
-        <input id="series-q" class="grow" placeholder="Search series…" autocomplete="off">
+      <div class="filters">
+        <div class="search"><input id="series-q" placeholder="Search series by title, genre or actor…" autocomplete="off" aria-label="Search series"></div>
+        <select id="series-cat" class="hidden" aria-label="Category"></select>
         <select id="series-lang" class="hidden" aria-label="Language"></select>
+        <select id="series-show" aria-label="Show">
+          <option value="">All series</option>
+          <option value="new">Not downloaded</option>
+          <option value="got">Downloaded</option>
+        </select>
+        <select id="series-sort" aria-label="Sort">
+          <option value="">Best match</option>
+          <option value="name">Title A–Z</option>
+          <option value="added">Recently added</option>
+          <option value="year">Newest first</option>
+          <option value="rating">Top rated</option>
+        </select>
       </div>
+      <div class="result-line" id="series-line" role="status"></div>
       <div id="series-results" class="grid"></div>
+      <div class="more"><button class="btn hidden" id="series-more">Show more</button></div>
     </div>
     <div id="series-detail" class="hidden">
-      <div class="row" style="margin-bottom:16px"><button class="btn" id="series-back">← Back to results</button></div>
-      <div class="detail-head">
-        <img id="sd-cover" alt="" onerror="this.style.display='none'">
-        <div>
-          <h2 id="sd-name"></h2>
-          <div id="sd-plot" class="plot"></div>
-          <div class="row" style="margin-top:10px">
-            <button class="btn small" id="sd-all">Select all</button>
-            <button class="btn small" id="sd-none">Select none</button>
-            <button class="btn small danger hidden" id="sd-delete"></button>
-          </div>
-        </div>
+      <div class="row" style="margin-bottom:14px"><button class="btn" id="series-back">← Back to results</button></div>
+      <div id="sd-hero"></div>
+      <div class="ep-tools">
+        <div class="seasons" id="sd-tabs"></div>
+        <button class="btn small" id="sd-all">Select all episodes</button>
+        <button class="btn small" id="sd-none">Select none</button>
+        <button class="btn small danger hidden" id="sd-delete"></button>
       </div>
-      <div id="sd-seasons"></div>
+      <div class="card" style="padding:0;overflow:hidden" id="sd-seasons"></div>
       <div class="bar row">
         <span id="sd-count" class="muted">0 selected</span>
         <span class="grow"></span>
-        <span class="muted">Save to</span>
+        <span class="muted saveto">Save to</span>
         <span class="dest" id="dest-series"></span>
         <button class="btn" data-pick="series">Change…</button>
         <label class="row muted" style="gap:6px" title="Creates Series Name/Season 01/… inside the chosen folder">
@@ -160,15 +247,31 @@
 
   <!-- MOVIES -->
   <section id="tab-movies" class="hidden">
-    <div class="row">
-      <input id="movie-q" class="grow" placeholder="Search movies…" autocomplete="off">
+    <div class="filters">
+      <div class="search"><input id="movies-q" placeholder="Search movies by title, genre or actor…" autocomplete="off" aria-label="Search movies"></div>
+      <select id="movies-cat" class="hidden" aria-label="Category"></select>
       <select id="movies-lang" class="hidden" aria-label="Language"></select>
+      <select id="movies-show" aria-label="Show">
+        <option value="">All movies</option>
+        <option value="new">Not downloaded</option>
+        <option value="got">Downloaded</option>
+      </select>
+      <select id="movies-sort" aria-label="Sort">
+        <option value="">Best match</option>
+        <option value="name">Title A–Z</option>
+        <option value="added">Recently added</option>
+        <option value="year">Newest first</option>
+        <option value="rating">Top rated</option>
+      </select>
     </div>
-    <div id="movie-results" class="grid"></div>
+    <div class="result-line" id="movies-line" role="status"></div>
+    <div id="movies-results" class="grid"></div>
+    <div class="more"><button class="btn hidden" id="movies-more">Show more</button></div>
     <div class="bar row">
-      <span id="mv-count" class="muted">Click movies to select them</span>
+      <span id="mv-count" class="muted">Click a movie for details, or ○ to select several</span>
       <span class="grow"></span>
-      <span class="muted">Save to</span>
+      <button class="btn small hidden" id="mv-clear">Clear selection</button>
+      <span class="muted saveto">Save to</span>
       <span class="dest" id="dest-movies"></span>
       <button class="btn" data-pick="movies">Change…</button>
       <button class="btn primary" id="mv-download" disabled>Download</button>
@@ -243,6 +346,14 @@
   </section>
 </main>
 
+<!-- movie details -->
+<div id="movie" class="modal-bg hidden">
+  <div class="modal wide" role="dialog" aria-modal="true" aria-label="Movie details" style="position:relative">
+    <button class="x" id="mv-close" aria-label="Close">×</button>
+    <div id="mv-hero"></div>
+  </div>
+</div>
+
 <!-- folder picker -->
 <div id="picker" class="modal-bg hidden">
   <div class="modal">
@@ -283,7 +394,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b
 function showTab(tab) {
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
   document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + tab));
-  if (tab === "movies" && !$("#movie-results").children.length) searchMovies();
+  if (tab === "movies" && !browse.movies.items.length) searchMovies();
   if (tab === "queue") refreshQueue();
   if (tab === "library") loadLibrary();
   if (tab === "settings") updateRefreshStatus();
@@ -315,7 +426,7 @@ $("#s-save").onclick = async () => {
       password: $("#s-pass").value, delay: $("#s-delay").value, refresh_every: Number($("#s-refresh").value),
       refresh_at: $("#s-refresh-at").value, timezone: TIMEZONE } });
     $("#s-pass").value = ""; await loadConfig(); toast("Settings saved");
-    $("#series-results").innerHTML = ""; $("#movie-results").innerHTML = ""; searchSeries(); updateRefreshStatus();
+    searchSeries(); if (browse.movies.items.length) searchMovies(); updateRefreshStatus();
   } catch (e) { toast(e.message, 5000); }
 };
 $("#s-test").onclick = async () => {
@@ -349,93 +460,229 @@ async function updateRefreshStatus(method = "GET") {
     : (r.error ? `<span class="err">Refresh failed: ${esc(r.error)}</span> ` : "") + esc(parts.join(" · "));
   if (refreshing && !r.running && !r.error) {  // show the new playlist
     toast("Playlist refreshed"); searchSeries();
-    if ($("#movie-results").children.length) searchMovies();
+    if (browse.movies.items.length) searchMovies();
   }
   refreshing = r.running;
   if (r.running) refreshTimer = setTimeout(updateRefreshStatus, 1500);
 }
 $("#s-refresh-now").onclick = () => updateRefreshStatus("POST");
 
-// ---------- language filter (remembered in this browser)
-const LANG = { series: () => searchSeries(), movies: () => searchMovies() };
-const getLang = kind => localStorage.getItem("lang-" + kind) || "";
-for (const kind in LANG) $(`#${kind}-lang`).onchange = e => {
-  localStorage.setItem("lang-" + kind, e.target.value); LANG[kind]();
-};
-async function updateLanguages(kind) {
-  let langs; try { langs = await api("/api/languages/" + kind); } catch { return; }
-  const sel = $(`#${kind}-lang`);
-  sel.innerHTML = '<option value="">All languages</option>' + langs.map(l =>
-    `<option value="${esc(l.id)}">${esc(l.name)} (${l.count})</option>`).join("");
-  sel.classList.toggle("hidden", !langs.length);
-  sel.value = getLang(kind);
-  if (sel.selectedIndex < 0) {  // the chosen language is gone from the playlist
-    sel.value = ""; localStorage.removeItem("lang-" + kind); LANG[kind]();
+// ---------- browsing: filters, search, sort, paging (filters remembered in this browser)
+const PAGE = 60;
+const fmt = n => Number(n).toLocaleString();
+const browse = {};
+for (const kind of ["series", "movies"]) {
+  const b = browse[kind] = { kind, items: [], total: 0, loading: false, token: 0, timer: null,
+    filters: JSON.parse(localStorage.getItem("filters-" + kind) || "{}") };
+  // Older versions only kept the language.
+  if (!("lang" in b.filters) && localStorage.getItem("lang-" + kind)) b.filters.lang = localStorage.getItem("lang-" + kind);
+  for (const f of ["cat", "lang", "show", "sort"]) {
+    const sel = $(`#${kind}-${f}`);
+    if (b.filters[f] && sel.options.length) sel.value = b.filters[f];
+    sel.onchange = () => { b.filters[f] = sel.value;
+      localStorage.setItem("filters-" + kind, JSON.stringify(b.filters)); load(kind); };
   }
+  $(`#${kind}-q`).oninput = () => { clearTimeout(b.timer); b.timer = setTimeout(() => load(kind), 250); };
+  $(`#${kind}-more`).onclick = () => load(kind, true);
+  // Load the next page when the end of the list comes into view.
+  new IntersectionObserver(es => { if (es[0].isIntersecting && b.items.length < b.total && !b.loading) load(kind, true); },
+                           { rootMargin: "600px" }).observe($(`#${kind}-more`).parentElement);
+}
+const searchSeries = () => load("series"), searchMovies = () => load("movies");
+
+async function load(kind, more = false) {
+  const b = browse[kind], box = $(`#${kind}-results`), line = $(`#${kind}-line`);
+  const what = kind === "series" ? "series" : "movies";
+  if (!state.cfg.server) {
+    box.innerHTML = `<div class="empty" style="grid-column:1/-1">Add your server details in <a href="#" onclick="showTab('settings');return false" style="color:var(--accent)">Settings</a> to get started.</div>`;
+    line.textContent = ""; return;
+  }
+  const token = ++b.token;
+  b.loading = true;
+  if (!more) { b.items = []; box.innerHTML = `<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading ${what}…</div>`; }
+  else $(`#${kind}-more`).innerHTML = '<span class="spinner"></span> Loading…';
+  const f = b.filters, q = $(`#${kind}-q`).value.trim();
+  const params = new URLSearchParams({ q, lang: f.lang || "", cat: f.cat || "", show: f.show || "",
+    sort: f.sort || (q ? "" : "name"), offset: b.items.length, limit: PAGE });
+  try {
+    const r = await api(`/api/${kind}?` + params);
+    if (token !== b.token) return;  // a newer search has started
+    if (!more) { box.innerHTML = ""; updateFilters(kind); }
+    b.total = r.total; b.items.push(...r.items);
+    box.insertAdjacentHTML("beforeend", r.items.map(it => tileHTML(kind, it)).join(""));
+    if (!b.items.length) box.innerHTML = `<div class="empty" style="grid-column:1/-1">No ${what} found${q || f.cat || f.lang || f.show ? " with these filters" : ""}.</div>`;
+    const filtered = q || f.cat || f.lang || f.show;
+    line.innerHTML = `${fmt(b.total)} ${b.total === 1 && kind === "movies" ? "movie" : what}${q ? ` matching “${esc(q)}”` : ""}` +
+      (filtered ? ` · <button class="clear" id="${kind}-reset">Clear filters</button>` : "");
+    if (filtered) $(`#${kind}-reset`).onclick = () => resetFilters(kind);
+    markTiles();
+  } catch (e) {
+    if (token !== b.token) return;
+    if (more) toast(e.message, 5000);
+    else { box.innerHTML = `<div class="empty err" style="grid-column:1/-1">${esc(e.message)}</div>`; line.textContent = ""; }
+  } finally {
+    if (token === b.token) {
+      b.loading = false;
+      const btn = $(`#${kind}-more`);
+      btn.textContent = `Show more (${fmt(Math.max(0, b.total - b.items.length))} left)`;
+      btn.classList.toggle("hidden", b.items.length >= b.total);
+    }
+  }
+}
+function resetFilters(kind) {
+  const b = browse[kind];
+  b.filters = { sort: b.filters.sort || "" };
+  localStorage.setItem("filters-" + kind, JSON.stringify(b.filters));
+  for (const f of ["cat", "lang", "show"]) $(`#${kind}-${f}`).value = "";
+  $(`#${kind}-q`).value = "";
+  load(kind);
+}
+function tileHTML(kind, it) {
+  const sub = [it.year, (it.genre && it.genre.split(/[,/]/)[0].trim()) || it.category].filter(Boolean).join(" · ");
+  const sel = kind === "movies" && state.movies.has(String(it.id));
+  return `<div class="tile${sel ? " selected" : ""}" tabindex="0" data-kind="${kind}" data-id="${esc(it.id)}" data-name="${esc(it.name)}">
+    <div class="poster">
+      ${it.cover ? `<img loading="lazy" alt="" src="${esc(it.cover)}" onerror="this.remove()">` : ""}
+      <span class="ph">${esc(it.name)}</span>
+      <span class="chip dl hidden"></span>
+      ${it.rating ? `<span class="chip rating">★ ${it.rating.toFixed(1)}</span>` : ""}
+      ${kind === "movies" ? `<button class="pick" title="Select for download" aria-label="Select ${esc(it.name)}">${sel ? "✓" : ""}</button>` : ""}
+    </div>
+    <div class="name" title="${esc(it.name)}">${esc(it.name)}</div>
+    <div class="sub" title="${esc(it.category)}">${esc(sub) || "&nbsp;"}</div>
+  </div>`;
+}
+// Clicking a tile opens it; the round button on a movie selects it.
+for (const kind of ["series", "movies"]) {
+  const box = $(`#${kind}-results`);
+  const item = tile => browse[kind].items.find(i => String(i.id) === tile.dataset.id);
+  box.onclick = e => {
+    const tile = e.target.closest(".tile"); if (!tile) return;
+    if (e.target.closest(".pick")) { toggleMovie(item(tile)); return; }
+    kind === "series" ? openSeries(tile.dataset.id, tile.dataset.name) : openMovie(item(tile));
+  };
+  box.onkeydown = e => { if (e.key === "Enter" && e.target.classList.contains("tile")) e.target.click(); };
+}
+async function updateFilters(kind) {
+  const b = browse[kind];
+  const fill = async (f, url, all) => {
+    let list; try { list = await api(url); } catch { return; }
+    const sel = $(`#${kind}-${f}`);
+    sel.innerHTML = `<option value="">${all}</option>` + list.map(l =>
+      `<option value="${esc(l.id)}">${esc(l.name)} (${fmt(l.count)})</option>`).join("");
+    sel.classList.toggle("hidden", !list.length);
+    sel.value = b.filters[f] || "";
+    if (sel.selectedIndex < 0 || (b.filters[f] && !list.length)) {  // it is gone from the playlist
+      sel.value = ""; b.filters[f] = ""; localStorage.setItem("filters-" + kind, JSON.stringify(b.filters)); load(kind);
+    }
+  };
+  fill("cat", "/api/categories/" + kind, "All categories");
+  fill("lang", "/api/languages/" + kind, "All languages");
+}
+
+// ---------- details: the top part of a series or movie
+function heroHTML(d, kind) {
+  const facts = [
+    d.rating ? `<span class="star">★ ${d.rating.toFixed(1)}</span>` : "",
+    d.year ? `<span>${esc(d.year)}</span>` : "",
+    kind === "series" && d.seasons ? `<span>${d.seasons.length} season${d.seasons.length === 1 ? "" : "s"} · ${
+      fmt(d.seasons.reduce((a, s) => a + s.episodes.length, 0))} episodes</span>` : "",
+    d.duration ? `<span>${esc(d.duration)}</span>` : "",
+    d.runtime ? `<span>${esc(d.runtime)} per episode</span>` : "",
+    d.genre ? `<span>${esc(d.genre)}</span>` : "",
+  ].filter(Boolean).join("");
+  const people = [["Starring", d.cast], ["Director", d.director], ["Country", d.country],
+                  ["Released", d.released], ["Category", d.category]]
+    .filter(p => p[1]).map(([k, v]) => `<div title="${esc(v)}"><b>${k}:</b> ${esc(v)}</div>`).join("");
+  const tags = [d.quality && `<span class="tag">${esc(d.quality)}</span>`, d.ext && `<span class="tag">${esc(d.ext).toUpperCase()}</span>`]
+    .filter(Boolean).join(" ");
+  const bd = d.backdrop || d.cover;
+  return `<div class="hero">
+    ${bd ? `<div class="bd${d.backdrop ? "" : " blur"}" style="background-image:url('${esc(bd)}')"></div>` : ""}<div class="shade"></div>
+    <div class="content">
+      ${d.cover ? `<img class="cover" alt="" src="${esc(d.cover)}" onerror="this.remove()">` : ""}
+      <div class="text">
+        <h2>${esc(d.name)}</h2>
+        <div class="facts">${facts}</div>
+        ${tags ? `<div style="margin-top:8px">${tags}</div>` : ""}
+        ${d.plot ? `<div class="plot">${esc(d.plot)}</div><button class="linkish more-plot hidden">More</button>` : ""}
+        ${people ? `<div class="people">${people}</div>` : ""}
+        <div class="actions">${d.actions || ""}
+          ${d.trailer ? `<a class="btn" href="${esc(d.trailer)}" target="_blank" rel="noopener noreferrer">▶ Trailer</a>` : ""}</div>
+      </div>
+    </div>
+  </div>`;
+}
+function wireHero(box) {
+  const plot = box.querySelector(".plot"), more = box.querySelector(".more-plot");
+  if (!plot) return;
+  requestAnimationFrame(() => more.classList.toggle("hidden", plot.scrollHeight <= plot.clientHeight + 2));
+  more.onclick = () => { more.textContent = plot.classList.toggle("open") ? "Less" : "More"; };
 }
 
 // ---------- series
-let seriesTimer;
-$("#series-q").oninput = () => { clearTimeout(seriesTimer); seriesTimer = setTimeout(searchSeries, 300); };
-async function searchSeries() {
-  const box = $("#series-results");
-  if (!state.cfg.server) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Add your server details in <a href="#" onclick="showTab(\'settings\');return false" style="color:var(--accent)">Settings</a> to get started.</div>'; return; }
-  box.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading series…</div>';
-  try {
-    const list = await api("/api/series?q=" + encodeURIComponent($("#series-q").value) + "&lang=" + encodeURIComponent(getLang("series")));
-    updateLanguages("series");
-    box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No series found.</div>';
-    for (const s of list) {
-      const el = document.createElement("div"); el.className = "tile";
-      el.dataset.sid = s.id ?? ""; el.dataset.sname = s.name ?? "";
-      el.innerHTML = `<div class="img" ${s.cover ? `style="background-image:url('${esc(s.cover)}')"` : ""}>${s.cover ? "" : "▶"}</div>
-                      <span class="dl hidden"></span>
-                      <div class="name">${esc(s.name)}</div>${s.year ? `<div class="sub">${esc(s.year)}</div>` : ""}`;
-      el.onclick = () => openSeries(s.id, s.name);
-      box.appendChild(el);
-    }
-    markTiles();
-  } catch (e) { box.innerHTML = `<div class="empty err" style="grid-column:1/-1">${esc(e.message)}</div>`; }
-}
 async function openSeries(id, fallbackName) {
   $("#series-search").classList.add("hidden"); $("#series-detail").classList.remove("hidden");
-  $("#sd-name").textContent = "Loading…"; $("#sd-plot").textContent = ""; $("#sd-seasons").innerHTML = '<div class="empty"><span class="spinner"></span></div>';
-  $("#sd-cover").style.display = "none";
-  state.selected.clear(); updateCount();
+  window.scrollTo(0, 0);
+  $("#sd-hero").innerHTML = `<div class="hero"><div class="content"><div class="text"><h2>${esc(fallbackName || "")}</h2>
+    <span class="spinner"></span> Loading episodes…</div></div></div>`;
+  $("#sd-seasons").innerHTML = ""; $("#sd-tabs").innerHTML = ""; $("#sd-delete").classList.add("hidden");
+  state.series = null; state.selected.clear(); updateCount();
   try {
     const s = await api("/api/series/" + encodeURIComponent(id));
     s.name = s.name || fallbackName || "Series";
     s.id = String(id); state.series = s;
-    $("#sd-name").textContent = s.name; $("#sd-plot").textContent = s.plot || "";
-    if (s.cover) { $("#sd-cover").src = s.cover; $("#sd-cover").style.display = ""; }
-    const box = $("#sd-seasons"); box.innerHTML = s.seasons.length ? "" : '<div class="empty">No episodes listed for this series.</div>';
-    s.seasons.forEach((season, si) => {
-      const wrap = document.createElement("div"); wrap.className = "season";
-      wrap.innerHTML = `<div class="season-head"><input type="checkbox" class="season-cb"><strong>Season ${season.season}</strong>
-                        <span class="count">${season.episodes.length} episode(s) ▾</span></div><div class="eps"></div>`;
-      const eps = wrap.querySelector(".eps");
-      season.episodes.forEach(ep => {
-        const key = `${si}:${ep.id}`; ep._key = key; ep._season = season.season;
-        const row = document.createElement("label"); row.className = "ep"; row.dataset.ep = ep.id;
-        row.innerHTML = `<input type="checkbox" data-key="${key}"><span class="num">E${String(ep.num).padStart(2, "0")}</span>
-                         <span class="t">${esc(ep.title)}</span><span class="muted">${esc(ep.duration || "")}</span>
-                         <span class="got hidden"></span>`;
-        row.querySelector("input").onchange = e => { e.target.checked ? state.selected.add(key) : state.selected.delete(key); syncSeason(wrap); updateCount(); };
-        eps.appendChild(row);
-      });
-      const head = wrap.querySelector(".season-head"), scb = wrap.querySelector(".season-cb");
-      head.onclick = e => { if (e.target !== scb) eps.classList.toggle("hidden"); };
-      scb.onchange = () => { eps.querySelectorAll("input").forEach(cb => { cb.checked = scb.checked;
-        scb.checked ? state.selected.add(cb.dataset.key) : state.selected.delete(cb.dataset.key); }); updateCount(); };
-      if (s.seasons.length > 3 && si > 0) eps.classList.add("hidden");
-      box.appendChild(wrap);
-    });
-    markEpisodes();
-  } catch (e) { $("#sd-name").textContent = "Could not load series"; $("#sd-seasons").innerHTML = `<div class="empty err">${esc(e.message)}</div>`; }
+    for (const season of s.seasons) for (const ep of season.episodes) { ep._key = `${season.season}:${ep.id}`; ep._season = season.season; }
+    $("#sd-hero").innerHTML = heroHTML(s, "series"); wireHero($("#sd-hero"));
+    state.season = s.seasons.length ? s.seasons[0].season : null;
+    if (!s.seasons.length) { $("#sd-seasons").innerHTML = '<div class="empty">No episodes listed for this series.</div>'; return; }
+    renderSeason();
+  } catch (e) {
+    $("#sd-hero").innerHTML = heroHTML({ name: "Could not load series" });
+    $("#sd-seasons").innerHTML = `<div class="empty err">${esc(e.message)}</div>`;
+  }
 }
-function syncSeason(wrap) {
-  const cbs = [...wrap.querySelectorAll(".eps input")], n = cbs.filter(c => c.checked).length, scb = wrap.querySelector(".season-cb");
-  scb.checked = n === cbs.length; scb.indeterminate = n > 0 && n < cbs.length;
+function renderSeasonTabs() {
+  const s = state.series;
+  $("#sd-tabs").innerHTML = s.seasons.map(se => {
+    const n = se.episodes.filter(e => state.selected.has(e._key)).length;
+    return `<button data-season="${se.season}" class="${se.season === state.season ? "active" : ""}">${
+      esc(se.season ? "Season " + se.season : "Specials")}${n ? `<span class="n">${n}</span>` : ""}</button>`;
+  }).join("");
+  $("#sd-tabs").querySelectorAll("button").forEach(b => b.onclick = () => { state.season = Number(b.dataset.season); renderSeason(); });
+}
+function renderSeason() {
+  const season = state.series.seasons.find(s => s.season === state.season);
+  renderSeasonTabs();
+  const thumbs = season.episodes.some(e => e.image);
+  const sub = [season.aired && season.aired.slice(0, 4), `${season.episodes.length} episode${season.episodes.length === 1 ? "" : "s"}`]
+    .filter(Boolean).join(" · ");
+  $("#sd-seasons").innerHTML = `<label class="season-info">
+      <input type="checkbox" id="sd-season-cb" aria-label="Select the whole season">
+      <div><strong>${esc(season.name || (season.season ? "Season " + season.season : "Specials"))}</strong>
+        <span class="muted" style="font-size:13px"> · ${esc(sub)}</span>
+        ${season.overview ? `<div class="ov">${esc(season.overview)}</div>` : ""}</div>
+    </label>` + season.episodes.map(ep => `<label class="ep" data-ep="${esc(ep.id)}">
+      <input type="checkbox" data-key="${esc(ep._key)}"${state.selected.has(ep._key) ? " checked" : ""}>
+      <span class="num">${ep.num}</span>
+      ${thumbs ? `<span class="thumb"${ep.image ? ` style="background-image:url('${esc(ep.image)}')"` : ""}></span>` : ""}
+      <span class="body"><div class="t" title="${esc(ep.title)}">${esc(ep.title || "Episode " + ep.num)}</div>
+        ${ep.plot ? `<div class="p" title="${esc(ep.plot)}">${esc(ep.plot)}</div>` : ""}</span>
+      <span class="side"><span>${esc(ep.duration || "")}</span><span>${esc(ep.aired || "")}</span>
+        ${ep.rating ? `<span class="star" style="color:var(--warn)">★ ${ep.rating.toFixed(1)}</span>` : ""}
+        <span class="got hidden"></span></span>
+    </label>`).join("");
+  const scb = $("#sd-season-cb"), cbs = [...$("#sd-seasons").querySelectorAll(".ep input")];
+  const sync = () => {
+    const n = cbs.filter(c => c.checked).length;
+    scb.checked = n === cbs.length; scb.indeterminate = n > 0 && n < cbs.length;
+    cbs.forEach(c => c.closest(".ep").classList.toggle("checked", c.checked));
+    renderSeasonTabs(); updateCount();
+  };
+  cbs.forEach(cb => cb.onchange = () => { cb.checked ? state.selected.add(cb.dataset.key) : state.selected.delete(cb.dataset.key); sync(); });
+  scb.onchange = () => { cbs.forEach(cb => { cb.checked = scb.checked;
+    scb.checked ? state.selected.add(cb.dataset.key) : state.selected.delete(cb.dataset.key); }); sync(); };
+  sync(); markEpisodes();
 }
 function updateCount() {
   const n = state.selected.size;
@@ -443,13 +690,15 @@ function updateCount() {
   $("#sd-download").disabled = !n;
 }
 function setAll(on) {
-  document.querySelectorAll("#sd-seasons input").forEach(cb => { cb.checked = on; cb.indeterminate = false;
-    if (cb.dataset.key) on ? state.selected.add(cb.dataset.key) : state.selected.delete(cb.dataset.key); });
-  updateCount();
+  if (!state.series) return;
+  for (const season of state.series.seasons) for (const ep of season.episodes)
+    on ? state.selected.add(ep._key) : state.selected.delete(ep._key);
+  renderSeason();
 }
 $("#sd-all").onclick = () => setAll(true);
 $("#sd-none").onclick = () => setAll(false);
-$("#series-back").onclick = () => { $("#series-detail").classList.add("hidden"); $("#series-search").classList.remove("hidden"); };
+function closeSeries() { $("#series-detail").classList.add("hidden"); $("#series-search").classList.remove("hidden"); markTiles(); }
+$("#series-back").onclick = closeSeries;
 $("#sd-download").onclick = async () => {
   const items = [];
   for (const season of state.series.seasons) for (const ep of season.episodes)
@@ -462,43 +711,72 @@ $("#sd-download").onclick = async () => {
 };
 
 // ---------- movies
-let movieTimer;
-$("#movie-q").oninput = () => { clearTimeout(movieTimer); movieTimer = setTimeout(searchMovies, 300); };
-async function searchMovies() {
-  const box = $("#movie-results");
-  if (!state.cfg.server) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Add your server details in Settings first.</div>'; return; }
-  box.innerHTML = '<div class="empty" style="grid-column:1/-1"><span class="spinner"></span> Loading movies…</div>';
-  try {
-    const list = await api("/api/movies?q=" + encodeURIComponent($("#movie-q").value) + "&lang=" + encodeURIComponent(getLang("movies")));
-    updateLanguages("movies");
-    box.innerHTML = list.length ? "" : '<div class="empty" style="grid-column:1/-1">No movies found.</div>';
-    for (const m of list) {
-      const el = document.createElement("div"); el.className = "tile" + (state.movies.has(String(m.id)) ? " selected" : "");
-      el.dataset.mid = m.id;
-      el.innerHTML = `<div class="img" ${m.cover ? `style="background-image:url('${esc(m.cover)}')"` : ""}>${m.cover ? "" : "▶"}</div>
-                      <span class="dl hidden">✓ Downloaded</span>
-                      <div class="name">${esc(m.name)}</div><div class="sub">${esc(m.ext)}</div>`;
-      el.onclick = () => { const k = String(m.id);
-        state.movies.has(k) ? state.movies.delete(k) : state.movies.set(k, m);
-        el.classList.toggle("selected", state.movies.has(k)); updateMovieCount(); };
-      box.appendChild(el);
-    }
-    markTiles();
-  } catch (e) { box.innerHTML = `<div class="empty err" style="grid-column:1/-1">${esc(e.message)}</div>`; }
+function toggleMovie(m) {
+  if (!m) return;
+  const k = String(m.id);
+  state.movies.has(k) ? state.movies.delete(k) : state.movies.set(k, m);
+  document.querySelectorAll(`#movies-results .tile[data-id="${CSS.escape(k)}"]`).forEach(t => {
+    t.classList.toggle("selected", state.movies.has(k)); t.querySelector(".pick").textContent = state.movies.has(k) ? "✓" : ""; });
+  updateMovieCount();
 }
 function updateMovieCount() {
   const n = state.movies.size;
-  $("#mv-count").textContent = n ? `${n} movie${n === 1 ? "" : "s"} selected` : "Click movies to select them";
+  $("#mv-count").textContent = n ? `${n} movie${n === 1 ? "" : "s"} selected` : "Click a movie for details, or ○ to select several";
   $("#mv-download").disabled = !n;
+  $("#mv-clear").classList.toggle("hidden", !n);
+  $("#movies-results").classList.toggle("picking", n > 0);
+}
+$("#mv-clear").onclick = () => { [...state.movies.values()].forEach(toggleMovie); };
+async function queueMovies(list) {
+  const items = list.map(m => ({ kind: "movie", id: m.id, ext: m.ext, title: m.name }));
+  const r = await api("/api/queue", { method: "POST", body: { items, dest: state.dest.movies } });
+  toast(`Added ${r.added} movie(s) to downloads`); refreshQueue();
 }
 $("#mv-download").onclick = async () => {
-  const items = [...state.movies.values()].map(m => ({ kind: "movie", id: m.id, ext: m.ext, title: m.name }));
-  try {
-    const r = await api("/api/queue", { method: "POST", body: { items, dest: state.dest.movies } });
-    toast(`Added ${r.added} movie(s) to downloads`); state.movies.clear(); updateMovieCount();
-    document.querySelectorAll("#movie-results .tile.selected").forEach(t => t.classList.remove("selected")); refreshQueue();
-  } catch (e) { toast(e.message, 5000); }
+  try { await queueMovies([...state.movies.values()]); $("#mv-clear").click(); }
+  catch (e) { toast(e.message, 5000); }
 };
+let movieOpen = null;
+async function openMovie(m) {
+  if (!m) return;
+  movieOpen = m;
+  $("#movie").classList.remove("hidden");
+  const render = d => {
+    const got = lib.movies.get(String(m.id)), sel = state.movies.has(String(m.id));
+    d.actions = (got ? `<span class="got">✓ Downloaded · ${human(got.size)}</span>
+                        <button class="btn danger" id="mv-del">Delete file</button>`
+                     : `<button class="btn primary" id="mv-dl">Download</button>`) +
+      `<button class="btn" id="mv-sel">${sel ? "✓ Selected" : "Add to selection"}</button>`;
+    $("#mv-hero").innerHTML = heroHTML(d, "movies"); wireHero($("#mv-hero"));
+    $("#mv-sel").onclick = () => { toggleMovie(m); render(d); };
+    if (got) $("#mv-del").onclick = async () => { await deleteDownloads([got], `"${got.label || got.file}"`); render(d); };
+    else $("#mv-dl").onclick = async () => {
+      try { await queueMovies([m]); $("#mv-dl").disabled = true; $("#mv-dl").textContent = "Added to downloads"; }
+      catch (e) { toast(e.message, 5000); }
+    };
+  };
+  render({ ...m, plot: "", actions: "" });
+  $("#mv-hero .actions").insertAdjacentHTML("afterbegin", '<span class="muted"><span class="spinner"></span> Loading details…</span>');
+  try {
+    const d = await api("/api/movies/" + encodeURIComponent(m.id));
+    if (movieOpen !== m) return;
+    for (const k in d) if (d[k] === null || d[k] === "") delete d[k];
+    render({ ...m, ...d });
+  } catch (e) {
+    if (movieOpen !== m) return;
+    render(m);
+    $("#mv-hero .actions").insertAdjacentHTML("beforeend", `<span class="err">Could not load details: ${esc(e.message)}</span>`);
+  }
+}
+function closeMovie() { $("#movie").classList.add("hidden"); movieOpen = null; }
+$("#mv-close").onclick = closeMovie;
+$("#movie").onclick = e => { if (e.target.id === "movie") closeMovie(); };
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("#picker").classList.contains("hidden")) $("#picker").classList.add("hidden");
+  else if (!$("#movie").classList.contains("hidden")) closeMovie();
+  else if (!$("#series-detail").classList.contains("hidden") && !$("#tab-series").classList.contains("hidden")) closeSeries();
+});
 
 // ---------- folder picker
 let pickTarget, pickPath = "";
@@ -598,11 +876,11 @@ const seriesEpisodes = (id, name) => lib.items.filter(i => i.kind === "episode" 
   (i.series_id ? String(i.series_id) === String(id) : seriesKey(i) === String(name || "").toLowerCase()));
 function markTiles() {
   document.querySelectorAll("#series-results .tile").forEach(t => {
-    const n = seriesEpisodes(t.dataset.sid, t.dataset.sname).length, dl = t.querySelector(".dl");
+    const n = seriesEpisodes(t.dataset.id, t.dataset.name).length, dl = t.querySelector(".dl");
     dl.textContent = `✓ ${n} episode${n === 1 ? "" : "s"}`; dl.classList.toggle("hidden", !n);
   });
-  document.querySelectorAll("#movie-results .tile").forEach(t =>
-    t.querySelector(".dl").classList.toggle("hidden", !lib.movies.has(t.dataset.mid)));
+  document.querySelectorAll("#movies-results .tile").forEach(t => {
+    const dl = t.querySelector(".dl"); dl.textContent = "✓ Downloaded"; dl.classList.toggle("hidden", !lib.movies.has(t.dataset.id)); });
 }
 function markEpisodes() {
   const s = state.series; if (!s || $("#series-detail").classList.contains("hidden")) return;
@@ -646,7 +924,7 @@ function renderLibrary() {
     const k = seriesKey(eps[0]), open = libOpen.has(k), size = eps.reduce((a, e) => a + (e.size || 0), 0);
     const seasons = new Set(eps.map(e => e.season)).size;
     return `<div class="job">
-      <div class="title">${esc(eps[0].series || "Series")}</div>
+      <div class="title${eps[0].series_id ? " lib-title" : ""}" ${eps[0].series_id ? `data-open="${i}" title="Show this series"` : ""}>${esc(eps[0].series || "Series")}</div>
       <div class="actions"><button class="btn small" data-toggle="${i}">${open ? "Hide" : "Show"} episodes</button>
         <button class="btn small danger" data-delseries="${i}">Delete series</button></div>
       <div class="meta"><span>${eps.length} episode${eps.length === 1 ? "" : "s"} in ${seasons} season${seasons === 1 ? "" : "s"}</span>
@@ -658,6 +936,8 @@ function renderLibrary() {
   }).join("") : `<div class="empty">${q ? "No downloaded series match your search." : "No series downloaded yet."}</div>`;
   sbox.querySelectorAll("[data-toggle]").forEach(b => b.onclick = () => {
     const k = seriesKey(series[b.dataset.toggle][0]); libOpen.has(k) ? libOpen.delete(k) : libOpen.add(k); renderLibrary(); });
+  sbox.querySelectorAll("[data-open]").forEach(t => t.onclick = () => {
+    const e = series[t.dataset.open][0]; showTab("series"); openSeries(e.series_id, e.series); });
   sbox.querySelectorAll("[data-delseries]").forEach(b => b.onclick = () => {
     const eps = series[b.dataset.delseries];
     deleteDownloads(eps, `all ${eps.length} episode(s) of ${eps[0].series || "this series"}`); });
