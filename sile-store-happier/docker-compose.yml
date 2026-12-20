@@ -1,0 +1,38 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: sile-store-happier_server_1
+      APP_PORT: 3005
+      # Disabled so Happier CLI daemons, desktop apps, and mobile apps can
+      # connect directly to the relay API and /v1/updates WebSocket without
+      # Umbrel browser cookies. Happier enforces its own E2E encryption and
+      # token authentication.
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    image: happierdev/relay-server:stable-df39da7b4599@sha256:4a40574b2fa700703cdcf0a5ec784d40ea93357a945e94bf3643abd4b15153aa
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    volumes:
+      - ${APP_DATA_DIR}/data/server:/data
+    environment:
+      PORT: "3005"
+      HAPPIER_SERVER_HOST: "0.0.0.0"
+      HAPPIER_SERVER_FLAVOR: light
+      HAPPIER_DB_PROVIDER: sqlite
+      HAPPIER_SERVER_LIGHT_DATA_DIR: /data
+      HAPPIER_SERVER_UI_DIR: /opt/happier/server/ui-web/current
+      HAPPIER_SERVER_UI_PREFIX: /
+      HAPPIER_SERVER_UI_REQUIRED: "1"
+      HAPPIER_SQLITE_AUTO_MIGRATE: "1"
+      HAPPIER_SERVER_TRUST_PROXY: loopback,uniquelocal
+      HANDY_MASTER_SECRET: ${APP_SEED}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3005/ready >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
