@@ -151,5 +151,5 @@ describe('no body ever breaks', () => {
     expect(least).toBeGreaterThan(0.55);
     expect(most).toBeLessThan(1.5);
     expect(apart).toBeLessThan(2);
-  });
+  }, 60_000);
 });

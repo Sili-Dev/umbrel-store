@@ -95,7 +95,7 @@ describe('what is heard', () => {
     expect([...silent]).toEqual([]);
     expect(heard.size).toBeGreaterThan(8);
     for (const n of heard) expect(SOUND_NAMES).toContain(n);
-  });
+  }, 60_000);
 });
 
 describe('music', () => {

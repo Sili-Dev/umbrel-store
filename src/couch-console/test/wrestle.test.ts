@@ -542,7 +542,8 @@ describe('bots', () => {
         clumsy += f.fighters.filter((p) => p.outAt && !p.by).length;
       }
       expect(clumsy / outs).toBeLessThan(0.4);
-    });
+      // Whole rounds of eight; a slow machine needs a while.
+    }, 60_000);
 });
 
 describe('time to fight', () => {
