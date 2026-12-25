@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.2.1"
+version: "0.2.2"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -24,10 +24,9 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Phones now have a full screen button at the top, so the browser bar no
-  longer takes space from the controls. On an iPhone it explains how to open
-  Couch Console from the home screen instead. Pinching and double tapping no
-  longer zoom the controls.
+  The big screen no longer goes to sleep while Couch Console is open, even
+  though nobody touches it. This works in Chrome, Edge and Firefox. Safari
+  does not allow it, so change the energy settings of the device there.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []
