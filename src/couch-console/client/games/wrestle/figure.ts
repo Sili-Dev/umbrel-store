@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { pawnHex } from '../../lib/dom.ts';
-import { ANIMALS } from './animals.ts';
-import { BONES, bones, JOINTS, onHead, restPose, sizes, skin, type Bone, type Joint, type P3, type Pose } from './body.ts';
+import { ANIMALS, type P3 } from './animals.ts';
+import { onHead, skin } from './body.ts';
+import { pulse } from './poses.ts';
+import { frameOf, LARGE, P, type Point } from './ragdoll.ts';
+import { BONES, bones, restPose, sizes, type Bone } from './rig.ts';
 import type { Char } from './chars.ts';
 import type { Fight, Fighter } from './sim.ts';
 
@@ -98,27 +101,19 @@ function suit(c: Char, tint: THREE.Color) {
 }
 
 const v = (p: P3) => new THREE.Vector3(...p);
-const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
-/** Up fast, then down again: 0 → 1 → 0. */
-const pulse = (t: number, a: number, b: number, c: number) => (t < a ? t / a : t < b ? 1 : Math.max(0, 1 - (t - b) / c));
 
-/** Drawn a little larger than they are, so that one sees them from the sofa. */
-const LARGE = 1.18;
-
-/** A fighter as one sees it: a skin on joints that are pulled towards a pose by springs. */
+/** A fighter as one sees it: a skin over the body that the rules move about. */
 export class Figure {
   group = new THREE.Group();
   private c: Char;
   private rest: Record<Bone, [P3, P3]>;
   private bones = BONES.map(() => new THREE.Bone());
-  private at: Record<Joint, { p: THREE.Vector3; v: THREE.Vector3; goal: THREE.Vector3 }>;
+  private headAt = new THREE.Vector3();
   private face: ReturnType<typeof face>;
   private head = new THREE.Group();
   private trunk = new THREE.Group();
   private stars = new THREE.Group();
   private tongue: THREE.Group;
-  private walk = 0;
-  private fresh = true;
   private scale = LARGE;
   private flash = 0;
   private body: THREE.SkinnedMesh;
@@ -152,7 +147,6 @@ export class Figure {
     part(this.tongue, new THREE.CylinderGeometry(0.075, 0.1, 1, 12).rotateZ(-Math.PI / 2).translate(0.5, 0, 0), pink, [0, 0, 0], 1);
     part(this.tongue, sphere, pink, [1, 0, 0], 0.17);
     this.group.add(this.tongue);
-    this.at = Object.fromEntries(JOINTS.map((j) => [j, { p: new THREE.Vector3(), v: new THREE.Vector3(), goal: new THREE.Vector3() }])) as typeof this.at;
   }
 
   /** Where the mouth is, or the end of the trunk. */
@@ -164,272 +158,35 @@ export class Figure {
     this.flash = 0.12;
   }
   top(out: THREE.Vector3) {
-    return out.copy(this.at.head.p).setY(this.at.head.p.y + (sizes(this.c).radius * ANIMALS[this.c.id]!.tall + 0.18) * this.scale);
+    return out.copy(this.headAt).setY(this.headAt.y + (sizes(this.c).radius * ANIMALS[this.c.id]!.tall + 0.18) * this.scale);
   }
 
-  /** The pose the body would like to be in: forward, up, right of the feet. */
-  private pose(f: Fighter, dt: number, time: number, cheer: boolean): { pose: Pose; pitch: number; spin: number; lift: number; firm: number } {
-    const s = sizes(this.c);
-    const speed = Math.hypot(f.vx, f.vz);
-    const a = f.act;
-    let [pitch, spin, lift, firm] = [0, 0, 0, 1];
-    if (f.ground) this.walk += Math.min(speed, 8) * dt * 2.1;
-    const w = this.walk;
-    const go = f.ground ? Math.min(1, speed / 4) : 0;
-    const breath = Math.sin(time * 3 + f.who.id) * 0.015;
-    const bob = Math.abs(Math.sin(w)) * 0.06 * go;
-    const sway = Math.sin(w) * 0.05 * go;
-    const pose: Pose = {
-      hip: [0, s.hip + bob, sway],
-      chest: [0.05 * go, s.chest + bob + breath, sway * 0.5],
-      head: [0.1 * go + 0.03, s.crown + bob * 0.8 + breath, -sway],
-      elbowL: [-0.02 + Math.sin(w) * 0.2 * go, s.chest - 0.2, -s.shoulder - 0.17],
-      handL: [0.2 + Math.sin(w) * 0.3 * go, s.chest - 0.3, -s.shoulder - 0.14],
-      elbowR: [-0.02 - Math.sin(w) * 0.2 * go, s.chest - 0.2, s.shoulder + 0.17],
-      handR: [0.2 - Math.sin(w) * 0.3 * go, s.chest - 0.3, s.shoulder + 0.14],
-      kneeL: [0.05 - Math.sin(w) * 0.18 * go, s.hip - s.thigh + 0.02, -s.leg * 1.2],
-      footL: [-Math.sin(w) * 0.36 * go, 0.08 + Math.max(0, -Math.cos(w)) * 0.2 * go, -s.leg * 1.3],
-      kneeR: [0.05 + Math.sin(w) * 0.18 * go, s.hip - s.thigh + 0.02, s.leg * 1.2],
-      footR: [Math.sin(w) * 0.36 * go, 0.08 + Math.max(0, Math.cos(w)) * 0.2 * go, s.leg * 1.3],
-    };
-    const arms = (hand: P3, elbow: P3 = [hand[0] * 0.45, lerp(s.chest, hand[1], 0.5), hand[2] + 0.12]) => {
-      Object.assign(pose, { handR: hand, handL: [hand[0], hand[1], -hand[2]], elbowR: elbow, elbowL: [elbow[0], elbow[1], -elbow[2]] });
-    };
-    const flail = (n: number) => Math.sin(time * 19 + n * 2) * 0.16;
-
-    if (f.state === 'ledge') {
-      arms([0.36, 1.55, 0.22], [0.12, 1.3, 0.26]);
-      pose.footL = [flail(1), 0.05, -0.14];
-      pose.footR = [flail(3), 0.05, 0.14];
-      return { pose, pitch, spin, lift, firm };
-    }
-    if (f.state === 'held') {
-      arms([flail(1), s.chest - 0.1, 0.62]);
-      pose.footL = [flail(2), 0.05, -0.2];
-      pose.footR = [flail(4), 0.05, 0.2];
-      return { pose, pitch: 1.5, spin: -Math.PI / 2, lift: -s.hip + 0.15, firm: 0.6 };
-    }
-    if (f.state === 'ko' || f.state === 'down') {
-      arms([0, s.chest + 0.15, 0.62]);
-      pose.footL = [0.05, 0.08, -0.3];
-      pose.footR = [-0.05, 0.08, 0.3];
-      const up = f.state === 'down' && f.ground && f.t < 0.3;
-      return { pose, pitch: up ? -0.7 : f.ground ? -1.5 : -1.5 - f.air * 6, spin, lift: up ? -0.2 : f.ground ? -s.hip + 0.24 * s.g : 0, firm: 0.3 };
-    }
-    if (!f.ground && f.air > 0.05 && !a) {
-      arms([0.1 + flail(1), s.crown + 0.15 + flail(2), 0.5]);
-      Object.assign(pose, { kneeL: [0.22, s.hip - 0.12, -0.18], kneeR: [0.16, s.hip - 0.2, 0.18], footL: [0.05, s.hip - 0.4, -0.2], footR: [-0.12, s.hip - 0.45, 0.2] });
-    }
-    if (f.holding) arms([0.12, s.crown + 0.28, 0.3], [0.05, s.crown - 0.12, 0.44]);
-    if (f.item && !a) Object.assign(pose, { handR: [0.4, s.chest - 0.02, s.shoulder + 0.12], elbowR: [0.12, s.chest - 0.16, s.shoulder + 0.2] });
-    if (cheer) {
-      const k = Math.abs(Math.sin(time * 6));
-      arms([0.05, s.crown + 0.35 + k * 0.2, 0.42]);
-      lift = k * 0.35;
-      return { pose, pitch, spin, lift, firm };
-    }
-    if (!a) return { pose, pitch, spin, lift, firm };
-
-    const t = a.t;
-    const lean = (x: number) => {
-      pose.chest[0] += x * 0.5;
-      pose.head[0] += x;
-    };
-    switch (a.move) {
-      case 'punch': {
-        const k = pulse(t, 0.07, 0.15, 0.12);
-        const left = f.chain % 2 === 1;
-        const reach: P3 = [lerp(0.1, 1.02, k), s.chest + 0.12, left ? -0.08 : 0.08];
-        const mid: P3 = [lerp(0, 0.5, k), s.chest + 0.05, left ? -0.24 : 0.24];
-        if (left) Object.assign(pose, { handL: reach, elbowL: mid });
-        else Object.assign(pose, { handR: reach, elbowR: mid });
-        lean(0.24 * k);
-        firm = 2.2;
-        break;
-      }
-      case 'uppercut': {
-        const k = lerp(0, 1, (t - 0.05) / 0.12);
-        Object.assign(pose, { handR: [lerp(0.35, 0.5, k), lerp(0.4, s.crown + 0.65, k), 0.12], elbowR: [0.3, lerp(0.6, s.crown + 0.1, k), 0.22] });
-        lift = 0.25 * pulse(t, 0.17, 0.25, 0.2);
-        spin = -0.6 * k;
-        firm = 2.4;
-        break;
-      }
-      case 'suplex': {
-        const k = pulse(t, 0.18, 0.4, 0.2);
-        arms([lerp(0.6, -0.5, k), lerp(s.chest, s.crown + 0.4, k), 0.24]);
-        lean(-0.75 * k);
-        pose.head[1] -= 0.25 * k;
-        firm = 2;
-        break;
-      }
-      case 'kick':
-        arms([-0.3, s.crown, 0.5]);
-        pose.footR = [0.3, 0.05, 0.1];
-        pitch = -t * 11;
-        lift = 0.3;
-        firm = 1.6;
-        break;
-      case 'elbow':
-        Object.assign(pose, { elbowR: [0.5, s.chest, 0.2], handR: [0.25, s.crown - 0.1, 0.1] });
-        pitch = lerp(0, 1.35, t / 0.15);
-        lift = f.ground ? -s.hip + 0.25 : 0.1;
-        firm = 1.6;
-        break;
-      case 'dive':
-        arms([0.12, s.crown + 0.6, 0.16]);
-        pose.footL = [0, 0, -0.1];
-        pose.footR = [0, 0, 0.1];
-        pitch = 1.4;
-        lift = f.ground ? -s.hip + 0.25 : 0;
-        firm = 1.5;
-        break;
-      case 'grab': {
-        const k = pulse(t, 0.08, 0.2, 0.2);
-        arms([lerp(0.2, 0.85, k), s.chest + 0.05, lerp(0.3, 0.14, k)]);
-        lean(0.3 * k);
-        firm = 1.8;
-        break;
-      }
-      case 'throw': {
-        const k = lerp(0, 1, t / 0.12);
-        arms([lerp(-0.1, 0.8, k), lerp(s.crown + 0.3, s.chest + 0.1, k), 0.25]);
-        lean(lerp(-0.2, 0.45, k));
-        firm = 1.8;
-        break;
-      }
-      case 'butt':
-        lean(0.7 * pulse(t, 0.1, 0.14, 0.15));
-        firm = 2;
-        break;
-      case 'slam':
-        arms([0.35, s.crown + 0.2, 0.3]);
-        lean(0.2);
-        pose.footL = [-0.2, 0.25, -0.2];
-        break;
-      case 'swing':
-      case 'smash': {
-        const at = a.move === 'smash' ? 0.2 : 0.1;
-        const k = lerp(0, 1, (t - at * 0.5) / (at * 0.7));
-        if (a.move === 'smash') arms([lerp(-0.45, 0.95, k), lerp(s.crown + 0.5, s.chest - 0.3, k), 0.16]);
-        else Object.assign(pose, { handR: [lerp(-0.4, 0.95, k), s.chest + 0.1, lerp(0.85, -0.2, k)], elbowR: [lerp(-0.2, 0.5, k), s.chest, 0.4] });
-        lean(lerp(-0.2, 0.35, k));
-        firm = 2;
-        break;
-      }
-      case 'zunge':
-        lean(t < 0.1 ? -0.2 : 0.3);
-        arms([-0.1, s.chest - 0.3, 0.45]);
-        firm = 2;
-        break;
-      case 'sturm':
-        // Horn down, and off.
-        pitch = 0.45;
-        lean(0.25);
-        pose.head[1] -= 0.22;
-        arms([-0.35, s.chest - 0.1, 0.4]);
-        firm = 2;
-        break;
-      case 'rutschen':
-        pitch = 1.5;
-        arms([-0.05, s.hip + 0.1, 0.62]);
-        pose.footL = [-0.12, 0, -0.14];
-        pose.footR = [-0.12, 0, 0.14];
-        // The nose looks ahead, not at the floor.
-        pose.head = [-0.42, s.crown - 0.2, 0];
-        lift = -s.hip + 0.34 * s.g;
-        firm = 2;
-        break;
-      case 'list':
-        lean(0.35);
-        arms([0.75, s.chest, 0.2]);
-        firm = 3;
-        break;
-      case 'tauchen':
-        if (t < 1.3) {
-          // Only the fin on the back stays above.
-          arms([0, s.crown + 0.4, 0.2]);
-          pitch = 1.5;
-          lift = -s.hip - lerp(0, 0.42, t / 0.12);
-          firm = 2.5;
-        } else {
-          arms([0.3, s.crown + 0.3, 0.5]);
-          pitch = -0.3;
-          firm = 2.5;
-        }
-        break;
-      case 'dusche':
-        lean(-0.12 + Math.sin(t * 40) * 0.03);
-        arms([0.25, s.chest - 0.2, 0.55]);
-        firm = 1.5;
-        break;
-      case 'pups':
-        lean(0.8);
-        pose.head[1] -= 0.45;
-        pose.hip[0] -= 0.25;
-        arms([0.3, 0.4, 0.3]);
-        break;
-      case 'flatter':
-        arms([0, s.chest + 0.1 + Math.sin(t * 60) * 0.5, 0.85]);
-        firm = 3;
-        break;
-    }
-    if (f.glide && !f.ground) arms([0, s.chest + 0.1 + Math.sin(time * 40) * 0.5, 0.85]);
-    return { pose, pitch, spin, lift, firm };
-  }
-
-  update(f: Fighter, fight: Fight, dt: number, time: number) {
-    const out = f.state === 'out';
-    this.group.visible = !out || f.y > fight.arena.deep - 6;
+  /** Puts the skin on the body. `part` is how far the picture is between the last two steps. */
+  update(f: Fighter, fight: Fight, dt: number, time: number, part = 1) {
+    const { body } = f;
+    this.group.visible = body.at('hipL')[1] > fight.arena.deep - 6;
     if (!this.group.visible) return;
-    this.scale += ((f.giant ? 1.6 : LARGE) - this.scale) * Math.min(1, dt * 8);
-    const s = this.scale;
-    const { pose, pitch, spin, lift, firm } = this.pose(f, dt, time, fight.over && fight.winner === f);
-    const yaw = f.heading + spin;
-    const [cy, sy] = [Math.cos(yaw), Math.sin(yaw)];
-    const [cp, sp] = [Math.cos(pitch), Math.sin(pitch)];
-    const mid = sizes(this.c).hip;
+    const s = (this.scale = body.size);
+    const at = body.p.map((x, i) => body.was[i]! + (x - body.was[i]!) * part);
+    const { hip, chest, up, right, front } = frameOf(at);
+    const point = (n: Point) => new THREE.Vector3().fromArray(at, P[n] * 3);
+    this.headAt.copy(point('head'));
+    const breast = v(chest).addScaledVector(v(up), -0.06 * s);
+    const now: Record<Bone, [THREE.Vector3, THREE.Vector3]> = {
+      belly: [v(hip), breast],
+      neck: [breast, this.headAt],
+      skull: [this.headAt, this.headAt.clone().multiplyScalar(2).sub(breast)],
+      armL: [point('shoulderL'), point('elbowL')], fistL: [point('elbowL'), point('handL')],
+      armR: [point('shoulderR'), point('elbowR')], fistR: [point('elbowR'), point('handR')],
+      thighL: [point('hipL'), point('kneeL')], shinL: [point('kneeL'), point('footL')],
+      thighR: [point('hipR'), point('kneeR')], shinR: [point('kneeR'), point('footR')],
+    };
 
-    // Springs. A knocked-out body has slack ones.
-    const steps = 2;
-    const h = Math.min(dt, 0.034) / steps;
-    const k = 230 * firm;
-    const d = 2 * Math.sqrt(k) * (firm < 0.5 ? 0.75 : 0.5);
-    for (const j of JOINTS) {
-      const q = this.at[j];
-      const [fx, up, rt] = pose[j];
-      const y0 = up - mid;
-      const fwd = fx * cp + y0 * sp;
-      const y = mid + lift + y0 * cp - fx * sp;
-      const goal = new THREE.Vector3(f.x + (fwd * cy - rt * sy) * s, f.y + y * s, f.z + (fwd * sy + rt * cy) * s);
-      if (this.fresh || goal.distanceToSquared(q.p) > 36) {
-        q.p.copy(goal);
-        q.v.set(0, 0, 0);
-        q.goal.copy(goal);
-      }
-      const move = goal.clone().sub(q.goal).divideScalar(Math.max(dt, 0.001)).multiplyScalar(0.8);
-      for (let n = 0; n < steps; n++) {
-        const at = q.goal.clone().lerp(goal, (n + 1) / steps);
-        q.v.addScaledVector(at.sub(q.p), k * h).addScaledVector(move.clone().sub(q.v), Math.min(1, d * h));
-        q.p.addScaledVector(q.v, h);
-      }
-      q.goal.copy(goal);
-      if (f.ground && !fight.under(f)) {
-        const low = f.ground.top + (j === 'head' ? 0.26 : j === 'chest' || j === 'hip' ? 0.2 : 0.07) * s;
-        if (q.p.y < low) {
-          q.p.y = low;
-          q.v.y = Math.max(0, q.v.y);
-        }
-      }
-    }
-    this.fresh = false;
-
-    // Bones from joint to joint, stretched where the joints are further apart than at rest.
-    const now = bones(this.c, Object.fromEntries(JOINTS.map((j) => [j, this.at[j].p.toArray()])) as Pose, [-sy * s, 0, cy * s]);
-    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+    // Bones from joint to joint, turned with the torso, stretched where the joints are further apart than at rest.
+    const turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(v(front), v(up), v(right)));
     BONES.forEach((n, i) => {
       const rest = v(this.rest[n][1]).sub(v(this.rest[n][0]));
-      const dir = v(now[n][1]).sub(v(now[n][0]));
+      const dir = now[n][1].clone().sub(now[n][0]);
       const long = n === 'skull' ? 1 : Math.max(0.55, dir.length() / (rest.length() * s || 1));
       const r = rest.clone().normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(r.clone().applyQuaternion(turn), dir.normalize()).multiply(turn);
@@ -443,10 +200,10 @@ export class Figure {
         s * x * r.y * r.x, s * (g(1, 1) + x * r.y * r.y), s * x * r.y * r.z, 0,
         s * x * r.z * r.x, s * x * r.z * r.y, s * (g(2, 2) + x * r.z * r.z), 0, 0, 0, 0, 1);
       const b = this.bones[i]!;
-      b.matrix.makeRotationFromQuaternion(q).multiply(m).setPosition(...now[n][0]);
+      b.matrix.makeRotationFromQuaternion(q).multiply(m).setPosition(now[n][0]);
       b.matrixWorldNeedsUpdate = true;
       if (n === 'fistR') {
-        this.hand.position.set(...now[n][1]);
+        this.hand.position.copy(now[n][1]);
         this.hand.quaternion.copy(turn);
         this.hand.scale.setScalar(s);
       }

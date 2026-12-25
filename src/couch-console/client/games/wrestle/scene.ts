@@ -265,7 +265,8 @@ export class Scene {
     this.sun.target.position.set(0, 0, 0);
   }
 
-  render(dt: number) {
+  /** `part`: how far this picture is between the last two steps of the fight. */
+  render(dt: number, part = 1) {
     const { fight: f, renderer } = this;
     const w = this.el.clientWidth;
     const hh = this.el.clientHeight;
@@ -292,7 +293,7 @@ export class Scene {
 
     f.fighters.forEach((p, i) => {
       const fig = this.figures[i]!;
-      fig.update(p, f, dt, this.time);
+      fig.update(p, f, dt, this.time, part);
       const kind = p.state === 'out' ? undefined : p.item?.kind;
       const now = this.held[i];
       if (now?.kind !== kind) {

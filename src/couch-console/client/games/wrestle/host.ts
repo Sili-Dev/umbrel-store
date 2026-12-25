@@ -168,15 +168,19 @@ export default function create(ctx: HostCtx): HostGame {
     frame = requestAnimationFrame(loop);
     const dt = Math.min(0.1, (t - last) / 1000 || 0);
     last = t;
-    if (phase !== 'lobby') {
+    if (phase === 'lobby') {
+      for (rest += dt; rest >= DT; rest -= DT) fight.idle(DT);
+    } else {
       // Once only computers are left, nobody wants to wait for them.
       const fast = phase === 'fight' && fight.countdown <= 0 && !fight.fighters.some((f) => f.who.human && f.state !== 'out') ? 3 : 1;
       // The last blow in slow motion.
       rest += dt * (phase === 'after' && after < 1.2 ? 0.35 : fast);
       while (rest >= DT) {
         rest -= DT;
-        // Afterwards the winner must not slip away any more.
-        if (phase === 'fight' || after < 1.6) fight.step(DT, fight.fighters.map(read));
+        // Afterwards the winner must not slip away any more, but whoever is in the air comes down.
+        const w = fight.winner;
+        if (phase === 'fight' || after < 1.6 || (w && w.state !== 'out' && !w.ground)) fight.step(DT, fight.fighters.map(read));
+        else fight.idle(DT);
         if (phase === 'fight' && fight.over) endRound();
       }
       if (phase === 'after' && (after += dt) > 4.5) {
@@ -184,7 +188,7 @@ export default function create(ctx: HostCtx): HostGame {
         else nextRound();
       }
     }
-    scene.render(dt);
+    scene.render(dt, rest / DT);
     if (phase === 'fight') {
       const c = fight.countdown;
       const text = c > 3 ? fight.arena.name : c > 0 ? String(Math.ceil(c)) : fight.clock < 0.8 ? 'Los!' : '';

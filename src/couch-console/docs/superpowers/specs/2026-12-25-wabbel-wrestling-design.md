@@ -22,6 +22,19 @@ wer runterfällt ist raus. Von Gang Beasts kommt nur das Spielgefühl; Figuren, 
   Frosch Zunge · Nashorn Rammstoß · Fuchs schleicht und klaut · Hai taucht ab · Stinktier Wolke · Elefant
   Wasserstrahl · Huhn flattert · Pinguin rutscht auf dem Bauch.
 
+## Körperphysik (aktive Ragdolls)
+
+Jedes Tier ist ein Körper aus 13 schweren Punkten mit Knochen dazwischen (`ragdoll.ts`), der in jedem Schritt der
+Regeln mitgerechnet wird. Muskeln ziehen ihn zur gewünschten Pose (`poses.ts`), so stark wie `tone` sagt.
+
+- **Wach:** Die Regeln führen, der Körper folgt mit Gleichgewicht. Treffer stoßen Kopf und Schultern und nehmen
+  kurz Kraft weg. Kombos und Reichweiten bleiben dadurch berechenbar.
+- **Umgehauen oder k. o.:** Der Körper führt, die Regeln lesen ab, wo er liegt. Stöße der Regeln wirken auf ihn.
+- **Gehalten und an der Kante:** Der Körper hängt an den Händen.
+
+Erwogen: eine Physik-Bibliothek (Rapier, 1–2 MB WASM, ein zweites Modell für Böden und Seile) und Ragdolls nur im
+Bild (dann läge der Körper woanders als die Figur der Regeln). Beides verworfen.
+
 ## Ansätze
 1. **Eigene Kampfregeln, Wabbeln nur in der Darstellung (gewählt):** Treffer sind verlässlich und testbar,
    Figuren sind weiche Körper an Federn und hinken der Bewegung hinterher.
