@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.2.0"
+version: "0.2.1"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -24,8 +24,10 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  New game: Wabbel-Wrestling, a 3D brawl for up to 8 players. Pick one of eight
-  animals, each with its own special move, and throw the others off five maps.
+  Phones now have a full screen button at the top, so the browser bar no
+  longer takes space from the controls. On an iPhone it explains how to open
+  Couch Console from the home screen instead. Pinching and double tapping no
+  longer zoom the controls.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

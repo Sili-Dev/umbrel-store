@@ -4,9 +4,12 @@ import '../style.css';
 import { NAME_MAX, type PlayerInfo, type ToClient } from '../../shared/protocol.ts';
 import { blocked, GAMES } from '../games/registry.ts';
 import type { PhoneGame, ShellInput, ShellView } from '../games/types.ts';
-import { h, pawn, pawnHex, PAWNS } from '../lib/dom.ts';
+import { h, pawn, pawnHex, PAWNS, svg } from '../lib/dom.ts';
 import { connect } from '../lib/net.ts';
 import { local, token } from '../lib/store.ts';
+
+// Pinching, in Safari's own events; the rest is touch-action in style.css.
+for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
 
 const app = document.getElementById('app')!;
 let me: PlayerInfo | null = null;
@@ -97,7 +100,33 @@ function renderJoin(free: number[], full: boolean) {
 }
 
 function top(title: string) {
-  return h('header.top', null, pawn(me!.color), h('b', null, title), h('button.more', { onclick: openMenu, 'aria-label': 'Menü' }, h('i')));
+  return h('header.top', null, pawn(me!.color), h('b', null, title), fullButton(), h('button.more', { onclick: openMenu, 'aria-label': 'Menü' }, h('i')));
+}
+// Opened from the home screen there is no browser bar to get rid of.
+const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+function fullButton() {
+  if (standalone) return null;
+  const on = !!document.fullscreenElement;
+  return h('button.full', { onclick: toggleFull, 'aria-label': on ? 'Vollbild verlassen' : 'Vollbild' },
+    svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: on ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6' })));
+}
+function toggleFull() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else if (document.fullscreenEnabled) void document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  else homeScreenHelp();
+}
+document.addEventListener('fullscreenchange', () => document.querySelector('.full')?.replaceWith(fullButton()!));
+
+/** Safari on the iPhone has no full screen for pages, only for what is on the home screen. */
+function homeScreenHelp() {
+  if (document.querySelector('dialog')) return;
+  const d = h('dialog.ask', null, h('h2', null, 'Vollbild'),
+    h('p', null, 'Dieser Browser kann das nur über den Home-Bildschirm: Tippe auf „Teilen“, dann auf „Zum Home-Bildschirm“, und öffne Couch Console von dort.'),
+    h('p', null, 'Beim ersten Mal gibst du dort deinen Namen noch einmal ein.'),
+    h('button.slab.go', { onclick: () => d.close() }, 'Alles klar'));
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d);
+  d.showModal();
 }
 function renderWait(text: string) {
   app.replaceChildren(top(me!.name), h('main.page', null, h('div.bob', null, pawn(me!.color)), h('p.big', null, text)));
@@ -144,10 +173,6 @@ function openMenu() {
   const act = (label: string, run: () => void) => h('button.slab', { onclick: () => { d.close(); run(); } }, label);
   const d = h('dialog.ask', null, h('h2', null, me!.name),
     view?.s === 'game' && view.leader && act('Spiel für alle beenden', () => send({ s: 'quit' })),
-    document.fullscreenEnabled && act(document.fullscreenElement ? 'Vollbild verlassen' : 'Vollbild', () => {
-      if (document.fullscreenElement) void document.exitFullscreen();
-      else void document.documentElement.requestFullscreen().catch(() => {});
-    }),
     act('Platz aufgeben', () => net.send({ t: 'leave' })),
     h('button.slab.go', { onclick: () => d.close() }, 'Weiterspielen'));
   d.addEventListener('close', () => d.remove());
