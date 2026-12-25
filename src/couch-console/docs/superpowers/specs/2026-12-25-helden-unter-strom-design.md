@@ -59,7 +59,7 @@ Jeden gibt es nur einmal pro Kampf. 100 Leben, Gammageddon 130, Black Venom und 
   unsichtbar. Danach springt alles auf einmal wieder an.
 
 ## Dynamische Map: Kreuzung am Broadway
-Etwa 44 × 32 m: Straßenkreuz, vier begehbare Dächer (4 bis 8 m hoch), hinten Kulisse. Feuerleitern und Markisen bringen
+Fest 44 × 32 m, unabhängig von der Spielerzahl (so entschieden): Straßenkreuz, vier begehbare Dächer (4 bis 8 m hoch), hinten Kulisse. Feuerleitern und Markisen bringen
 jeden Helden nach oben. **Eine gemeinsame Kamera** hält alle im Bild; verdeckt ein Haus jemanden, wird es durchsichtig.
 
 Ereignisse, 3 s vorher angekündigt, immer nur eines:
