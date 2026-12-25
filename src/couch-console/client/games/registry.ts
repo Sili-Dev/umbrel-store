@@ -1,0 +1,34 @@
+import type { GameInfo } from './types.ts';
+import drawCover from './draw/cover.svg';
+import kartCover from './kart/cover.svg';
+
+export const GAMES: GameInfo[] = [
+  {
+    id: 'draw',
+    name: 'Stille Kritzelpost',
+    tagline: 'Schreiben, malen, raten. Und am Ende stimmt nichts mehr.',
+    min: 3,
+    max: 8,
+    cover: drawCover,
+    host: () => import('./draw/host.ts'),
+    phone: () => import('./draw/phone.ts'),
+  },
+  {
+    id: 'kart',
+    name: 'Seifenkisten-Cup',
+    tagline: 'Drei Runden, sechs Karts, viele fiese Tricks.',
+    min: 1,
+    max: 8,
+    cover: kartCover,
+    host: () => import('./kart/host.ts'),
+    phone: () => import('./kart/phone.ts'),
+  },
+];
+
+/** Why this many people cannot start it, or null if they can. */
+export function blocked(g: GameInfo, count: number) {
+  if (count < g.min) return g.min - count === 1 ? 'Noch 1 Person fehlt' : `Noch ${g.min - count} Personen fehlen`;
+  if (count > g.max) return `Höchstens ${g.max} Personen`;
+  return null;
+}
+export const crowd = (g: GameInfo) => (g.min === g.max ? `${g.min} Personen` : `${g.min} bis ${g.max} Personen`);

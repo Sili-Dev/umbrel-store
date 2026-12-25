@@ -1,0 +1,10 @@
+# Couch Console without Umbrel: `docker compose up -d --build`, then open port 4774.
+services:
+  couch-console:
+    build: .
+    image: ghcr.io/sili-dev/umbrel-store/couch-console:latest
+    restart: unless-stopped
+    init: true
+    read_only: true
+    ports:
+      - "4774:3000"

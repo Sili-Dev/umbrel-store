@@ -1,0 +1,120 @@
+/* The living-room game table: green felt, cream paper, painted wooden pawns. */
+:root {
+  --felt: #1d5b45;
+  --felt-dark: #174a38;
+  --ink: #13271f;
+  --paper: #fffdf6;
+  --cream: #f6ecd2;
+  --sun: #ffc928;
+  --title: 'Lilita One', 'Arial Rounded MT Bold', sans-serif;
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body, #app { height: 100%; }
+body {
+  background: var(--felt) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='%23205f49'%3E%3Cg id='p'%3E%3Ccircle cx='36' cy='26' r='13'/%3E%3Cpath d='M16 72c0-6 5-8 8-13 5-7 6-14 6-20h12c0 6 1 13 6 20 3 5 8 7 8 13z'/%3E%3C/g%3E%3Cuse href='%23p' x='80' y='80'/%3E%3C/g%3E%3C/svg%3E");
+  overflow: hidden;
+}
+h1, h2, .slab, .cover b { font-family: var(--title); font-weight: 400; line-height: 1.05; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 4px solid var(--sun); outline-offset: 3px; }
+a { color: inherit; }
+.row { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+/* A thick wooden tile to press. */
+.slab {
+  display: inline-block; padding: .7em 1.1em .75em; border: 3px solid var(--ink); border-radius: .6em; text-align: center; text-decoration: none;
+  background: var(--paper); font-size: 1.25rem; box-shadow: 0 .28em 0 var(--ink); transition: transform .06s, box-shadow .06s;
+}
+.slab.go { background: var(--sun); }
+.slab:active { transform: translateY(.22em); box-shadow: 0 .06em 0 var(--ink); }
+.slab:disabled { background: #d9d3c1; color: #5d6761; cursor: default; }
+.pawn { display: block; overflow: visible; fill: var(--pawn); stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
+.pawn.free { fill: none; stroke: #ffffff40; stroke-dasharray: 4 4; }
+
+dialog.ask {
+  margin: auto; width: min(30rem, calc(100vw - 2rem)); padding: 1.6rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--cream); color: var(--ink);
+}
+dialog.ask::backdrop { background: #0b1d16b0; }
+dialog.ask, dialog.ask form { gap: 1rem; }
+dialog.ask[open], dialog.ask form { display: grid; }
+dialog.ask h2 { font-size: 1.7rem; }
+input, textarea { width: 100%; padding: .75em .9em; border: 3px solid var(--ink); border-radius: .6em; background: var(--paper); font-size: 1.15rem; font-weight: 600; }
+.toast, .banner {
+  position: fixed; z-index: 20; left: 50%; bottom: 1.2rem; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem);
+  padding: .7em 1.1em; border-radius: .7em; background: var(--ink); color: var(--paper); font-weight: 600; text-align: center;
+}
+
+/* ---------- Big screen: sizes follow the screen, it is read from the sofa ---------- */
+.host { font-size: clamp(14px, 1.95vmin, 40px); }
+.host .slab { font-size: 1.5em; }
+.home {
+  height: 100%; padding: 3.5vmin; display: grid; gap: 3vmin 4vw;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 27vw) minmax(0, 1fr);
+  grid-template-areas: 'join shelf' 'players players';
+}
+.join { grid-area: join; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2em; min-height: 0; }
+.join h1 { color: var(--paper); font-size: 3.6em; text-align: center; }
+.ticket { background: var(--paper); border: 4px solid var(--ink); border-radius: 1.6em; padding: 1.2em 1.4em; text-align: center; box-shadow: 0 .5em 0 var(--felt-dark); min-height: 0; }
+.qr { display: block; width: min(23vw, 42vmin); height: auto; margin: auto; }
+.ticket p { font-weight: 700; font-size: 1.15em; margin: .5em 0 .2em; }
+.ticket code { font: 600 1.05em 'Figtree Variable', sans-serif; overflow-wrap: anywhere; }
+.link { color: #cfe5da; text-decoration: underline; text-underline-offset: .2em; font-size: 1.05em; padding: .3em; }
+.shelf { grid-area: shelf; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2.6em; min-height: 0; }
+.covers { display: flex; justify-content: center; gap: 3vw; }
+.cover { position: relative; width: min(24vw, 44vmin); aspect-ratio: 5 / 6; border: 4px solid var(--ink); border-radius: 1.6em; overflow: hidden; transition: transform .18s; padding: 0; transform: scale(.88); box-shadow: 0 .5em 0 var(--felt-dark); }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover b { position: absolute; inset: .55em .3em auto; font-size: 2.7em; color: var(--paper); -webkit-text-stroke: .2em var(--ink); paint-order: stroke fill; }
+.cover span { position: absolute; left: 50%; bottom: 1em; transform: translateX(-50%); white-space: nowrap; background: var(--ink); color: var(--paper); padding: .3em .9em; border-radius: 2em; font-weight: 700; }
+.cover.on { transform: scale(1) rotate(-1.5deg); outline: .5em solid var(--sun); outline-offset: -2px; }
+.tagline { color: var(--paper); font-size: 1.6em; font-weight: 600; text-align: center; }
+.players { grid-area: players; display: flex; flex-direction: column; align-items: center; gap: .6em; color: #cfe5da; font-size: 1.1em; position: relative; }
+.players .link { position: absolute; right: 0; bottom: -.3em; font-size: .95em; }
+.players ol { list-style: none; padding: 0; display: flex; justify-content: center; gap: 1.6vw; }
+.place { position: relative; width: 8.5vw; display: flex; flex-direction: column; align-items: center; gap: .35em; }
+.place .pawn { height: 10vmin; }
+.place .name { color: var(--paper); font-weight: 700; font-size: 1.25em; white-space: nowrap; }
+.place.away { opacity: .4; }
+.place .crown { position: absolute; top: -1.05em; z-index: 1; width: 2.2em; height: 1.25em; background: var(--sun); clip-path: polygon(0 0, 25% 50%, 50% 0, 75% 50%, 100% 0, 92% 100%, 8% 100%); }
+.kick { position: absolute; top: 0; right: 10%; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--ink); color: var(--paper); opacity: 0; line-height: 1; }
+.place:hover .kick, .kick:focus-visible { opacity: 1; }
+.notice { height: 100%; display: grid; place-content: center; justify-items: center; gap: 1.5em; color: var(--paper); text-align: center; padding: 2em; }
+.notice h1 { font-size: 3.4em; } .notice p { font-size: 1.5em; } .notice .slab { color: var(--ink); } .notice .row { justify-content: center; }
+.stage { height: 100%; position: relative; }
+.leave { position: fixed; z-index: 10; top: 1em; right: 1em; background: var(--ink); color: var(--paper); padding: .4em 1em; border-radius: 2em; font-weight: 700; opacity: 0; transition: opacity .2s; }
+.mouse .leave, .leave:focus-visible { opacity: 1; }
+.host .offline::after { content: 'Verbindung zum Umbrel weg. Ich versuche es weiter …'; position: fixed; z-index: 20; bottom: 1em; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: .6em 1.2em; border-radius: .7em; font-weight: 600; }
+
+/* ---------- Phone: painted in the colour of your pawn ---------- */
+.phone { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; position: fixed; inset: 0; }
+.phone input, .phone textarea { user-select: text; -webkit-user-select: text; }
+.phone.seated { background: var(--me); }
+.phone #app { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.top { display: flex; align-items: center; gap: .6rem; padding: .5rem .8rem; flex: none; }
+.top .pawn { height: 1.9rem; } .top b { flex: 1; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more { width: 44px; height: 44px; display: grid; place-items: center; margin: -.3rem; }
+.more i { width: 22px; height: 16px; border-block: 3px solid; position: relative; } .more i::after { content: ''; position: absolute; inset: 3.5px 0 auto; border-top: 3px solid; }
+.page { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 1.1rem; padding: 1.2rem; text-align: center; }
+.page h1 { font-size: 2.2rem; } .phone:not(.seated) .page { color: var(--paper); } .page p { font-size: 1.1rem; font-weight: 600; max-width: 26rem; } .page .big { font-size: 1.4rem; font-weight: 700; }
+.page > .slab, .joinform .slab { width: 100%; max-width: 24rem; color: var(--ink); font-size: 1.5rem; }
+.choice .pawn { height: 7.5rem; }
+.joinform { width: 100%; max-width: 24rem; display: grid; gap: 1.1rem; } .joinform input { color: var(--ink); text-align: center; font-size: 1.4rem; }
+.swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: .45rem; }
+.swatches button { aspect-ratio: 1; border-radius: 50%; background: var(--pawn); border: 3px solid var(--ink); }
+.swatches button[aria-checked='true'] { outline: 4px solid var(--paper); outline-offset: 1px; } .swatches button:disabled { opacity: .18; }
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; width: 100%; max-width: 24rem; }
+.games button { position: relative; aspect-ratio: 5 / 6; border: 3px solid var(--ink); border-radius: 1rem; overflow: hidden; padding: 0; opacity: .6; }
+.games button[aria-pressed='true'] { outline: 5px solid var(--paper); opacity: 1; }
+.games img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.games b { position: absolute; inset: .5rem .2rem auto; font: 400 1.4rem/1.05 var(--title); color: var(--paper); -webkit-text-stroke: .2em var(--ink); paint-order: stroke fill; }
+.bob .pawn { height: 9rem; animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-14px); } }
+.play { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.phone .ask .slab { width: 100%; } .banner { bottom: auto; top: calc(env(safe-area-inset-top) + .5rem); }
+@media (prefers-reduced-motion: reduce) { *, ::after { animation: none !important; transition: none !important; } }
+/* Your pawn has the colour of the whole phone, so it stands on a cream disc. */
+.seated .top .pawn { height: 2.2rem; width: 2.2rem; padding: .3rem; border-radius: 50%; background: var(--paper); }
+.seated .bob { width: 11rem; height: 11rem; border-radius: 50%; background: var(--paper); display: grid; place-items: center; } .seated .bob .pawn { height: 7.5rem; }
+@media (hover: none) { .kick { opacity: 1; } }

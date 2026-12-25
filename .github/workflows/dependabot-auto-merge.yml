@@ -53,7 +53,7 @@ jobs:
         if: env.SKIP_BUILD != '1'
         run: |
           files=$(gh pr view "$PR" --json files --jq '.files[].path')
-          for app in score-splitter xtream-downloader; do
+          for app in score-splitter xtream-downloader couch-console; do
             if echo "$files" | grep -qE "^(src/$app/|\.github/workflows/$app\.yml$)"; then
               echo "Building $app"
               gh workflow run "$app.yml" --ref main

@@ -1,0 +1,17 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: sile-store-couch-console_web_1
+      APP_PORT: 3000
+      # Disabled so guests can join by scanning the QR code, without the Umbrel
+      # password. The app holds no personal data and stores nothing.
+      PROXY_AUTH_ADD: "false"
+
+  web:
+    # Built from src/couch-console by .github/workflows/couch-console.yml.
+    image: ghcr.io/sili-dev/umbrel-store/couch-console:latest
+    restart: on-failure
+    init: true
+    read_only: true

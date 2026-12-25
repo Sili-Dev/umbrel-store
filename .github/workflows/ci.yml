@@ -17,6 +17,7 @@ jobs:
     outputs:
       score-splitter: ${{ steps.filter.outputs.score-splitter }}
       xtream-downloader: ${{ steps.filter.outputs.xtream-downloader }}
+      couch-console: ${{ steps.filter.outputs.couch-console }}
       happier: ${{ steps.filter.outputs.happier }}
     steps:
       - uses: actions/checkout@v7
@@ -29,6 +30,9 @@ jobs:
               - ".github/workflows/**"
             xtream-downloader:
               - "src/xtream-downloader/**"
+              - ".github/workflows/**"
+            couch-console:
+              - "src/couch-console/**"
               - ".github/workflows/**"
             happier:
               - "sile-store-happier/**"
@@ -116,6 +120,54 @@ jobs:
           for i in $(seq 1 30); do curl -fs http://localhost:8080/api/config > /dev/null && exit 0; sleep 1; done
           docker logs xd; exit 1
 
+  couch-console-test:
+    needs: changes
+    if: needs.changes.outputs.couch-console == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/couch-console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/couch-console/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: couch-console-traces
+          path: src/couch-console/test-results
+
+  # The image as it ships: read-only, non-root, both pages and the WebSocket answer.
+  couch-console-smoke:
+    needs: changes
+    if: needs.changes.outputs.couch-console == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t couch-console:smoke src/couch-console
+      - run: docker run -d --name cc --init --read-only -p 3000:3000 couch-console:smoke
+      - name: Wait until it answers
+        run: |
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/health > /dev/null && exit 0; sleep 1; done
+          docker logs cc; exit 1
+      - name: Pages, WebSocket and user
+        run: |
+          curl -fs http://localhost:3000/ | grep -q 'class="host"'
+          curl -fs http://localhost:3000/join | grep -q 'class="phone"'
+          curl -si --max-time 2 -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' http://localhost:3000/ws > ws.txt || true
+          grep -a '101 Switching Protocols' ws.txt
+          test "$(docker exec cc id -u)" != 0
+
   # Pull the pinned Happier image and verify /ready, /health, /v1/features, Web UI, and non-root UID.
   happier-smoke:
     needs: changes
@@ -163,7 +215,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, score-splitter-test, score-splitter-smoke, xtream-downloader-smoke, happier-smoke]
+    needs: [changes, score-splitter-test, score-splitter-smoke, xtream-downloader-smoke, couch-console-test, couch-console-smoke, happier-smoke]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
