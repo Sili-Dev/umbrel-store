@@ -1,5 +1,6 @@
 import './wrestle.css';
 import { h, pawn } from '../../lib/dom.ts';
+import { joystick, pad } from '../../lib/stick.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { ARENAS } from './arenas.ts';
 import { CHARS, COMBOS } from './chars.ts';
@@ -9,8 +10,6 @@ import { wonRounds, type WrestleView } from './view.ts';
 
 const MAPS = import.meta.glob<string>('./art/map-*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** How far the thumb moves for full speed. */
-const REACH = 54;
 const HINTS: Partial<Record<State, string>> = {
   ko: 'K. o.! Drück schnell, um aufzuwachen!',
   held: 'Drück schnell, um dich loszureißen!',
@@ -37,61 +36,12 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   const fast = setInterval(() => fighting && push(), 25);
   const slow = setInterval(() => fighting && push(true), 500);
   const release = () => {
-    stick = { x: 0, z: 0 };
+    Object.assign(stick, { x: 0, z: 0 });
     if (fighting) push();
   };
   window.addEventListener('blur', release);
 
-  function joystick() {
-    const knob = h('i.thumb');
-    const ring = h('div.ring', null, knob);
-    const pad = h('div.stick', { role: 'application', 'aria-label': 'Laufen' }, ring, h('span', null, 'Laufen'));
-    let finger = -1;
-    let origin = { x: 0, y: 0 };
-    const show = (x: number, y: number) => {
-      knob.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
-    };
-    pad.onpointerdown = (e) => {
-      if (finger >= 0) return;
-      finger = e.pointerId;
-      pad.setPointerCapture(finger);
-      origin = { x: e.clientX, y: e.clientY };
-      // The stick comes to the thumb.
-      const b = pad.getBoundingClientRect();
-      ring.style.left = `${e.clientX - b.left}px`;
-      ring.style.top = `${e.clientY - b.top}px`;
-      pad.classList.add('used');
-    };
-    pad.onpointermove = (e) => {
-      if (e.pointerId !== finger) return;
-      let [dx, dy] = [e.clientX - origin.x, e.clientY - origin.y];
-      const l = Math.hypot(dx, dy);
-      if (l > REACH) [dx, dy] = [(dx / l) * REACH, (dy / l) * REACH];
-      show(dx, dy);
-      const r = (v: number) => Math.round((v / REACH) * 50) / 50;
-      stick = l < 8 ? { x: 0, z: 0 } : { x: r(dx), z: r(dy) };
-    };
-    pad.onpointerup = pad.onpointercancel = (e) => {
-      if (e.pointerId !== finger) return;
-      finger = -1;
-      show(0, 0);
-      stick = { x: 0, z: 0 };
-      push();
-    };
-    return pad;
-  }
-  function button(cls: string, b: string, label: string) {
-    const text = h('b', null, label);
-    const el = h(`button.${cls}`, null, text);
-    el.onpointerdown = () => {
-      ctx.send({ t: 'tap', b });
-      el.classList.add('down');
-      navigator.vibrate?.(12);
-    };
-    el.onpointerup = el.onpointercancel = el.onpointerleave = () => el.classList.remove('down');
-    el.oncontextmenu = (e) => e.preventDefault();
-    return { el, set: (t: string) => text.textContent !== t && (text.textContent = t) };
-  }
+  const button = (cls: string, b: string, label: string) => pad(cls, label, () => ctx.send({ t: 'tap', b }));
 
   function ring(v: Extract<WrestleView, { phase: 'fight' }>) {
     const c = CHARS[v.char]!;
@@ -101,8 +51,10 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const special = button('special', 'special', c.specialName);
     special.el.prepend(face(v.char));
     special.el.style.setProperty('--cool', `${c.cool}s`);
+    const left = joystick('Laufen', () => push());
+    stick = left.at;
     const hint = h('p.hint', { 'aria-live': 'polite' });
-    ctx.root.replaceChildren(h('div.gloves', null, joystick(), h('div.keys', null, special.el, jump.el, grab.el, punch.el), hint));
+    ctx.root.replaceChildren(h('div.gloves', null, left.el, h('div.keys', null, special.el, jump.el, grab.el, punch.el), hint));
     return (v: Extract<WrestleView, { phase: 'fight' }>) => {
       punch.set(v.holding ? 'Kopfnuss' : v.item === 'bomb' || v.item === 'banana' ? 'Werfen' : v.item ? 'Zuhauen' : 'Schlag');
       grab.set(v.holding ? 'Wurf' : v.item ? 'Werfen' : 'Greifen');
