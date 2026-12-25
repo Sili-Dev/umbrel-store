@@ -11,6 +11,7 @@ import { connect } from '../lib/net.ts';
 // From the start, so that a click in the menu counts for the games.
 import '../lib/sound.ts';
 import { local, tab, token } from '../lib/store.ts';
+import { keepAwake } from './awake.ts';
 
 const app = document.getElementById('app')!;
 let players: PlayerInfo[] = [];
@@ -41,6 +42,7 @@ function message(m: ToClient) {
       app.classList.remove('offline');
       const first = state !== 'ok';
       state = 'ok';
+      keepAwake(true);
       if (first && !running) {
         const saved = JSON.parse(tab.get('cc-game') ?? 'null') as { id: string; state: unknown } | null;
         // The list of players comes right after this message.
@@ -58,6 +60,7 @@ function message(m: ToClient) {
       break;
     case 'host-lost':
       state = 'lost';
+      keepAwake(false);
       stop(false);
       renderNotice('Ein anderer Bildschirm hat übernommen', 'Die Konsole läuft jetzt dort.', [
         h('button.slab.go', { onclick: () => { state = 'connecting'; takeBack = true; net.restart(); } }, 'Hierher zurückholen'),

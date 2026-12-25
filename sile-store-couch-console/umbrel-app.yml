@@ -28,6 +28,11 @@ releaseNotes: >-
   and effects for punches, items and special moves. Browsers only allow
   sound after a click or a key press on the big screen. The M key switches it
   off and on.
+
+
+  The big screen no longer goes to sleep while Couch Console is open. This
+  works in Chrome, Edge and Firefox. Safari does not allow it, so change the
+  energy settings of the device there.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []
