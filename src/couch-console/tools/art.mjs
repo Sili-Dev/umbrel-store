@@ -34,7 +34,7 @@ async function picture(name, w, h, query, small = 1, quality = 0.86) {
 const only = process.argv.slice(2);
 const jobs = [
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((c) => [`crew-${c}`, 2048, 256, `color=${c}`]),
-  ...['dach', 'laster', 'wurst', 'eis', 'karussell'].map((id, i) => [`map-${id}`, 480, 300, `map=${i}&plain&t=3`, 0.75, 0.8]),
+  ...['dach', 'laster', 'wurst', 'eis', 'karussell', 'schiff', 'torte', 'baum', 'flipper'].map((id, i) => [`map-${id}`, 480, 300, `map=${i}&plain&n=${id === 'baum' ? 8 : 4}&t=3`, 0.75, 0.8]),
   ['cover', 600, 720, 'cover', 1, 0.85],
 ].filter(([n]) => !only.length || only.some((o) => n.startsWith(o)));
 // A few at a time.

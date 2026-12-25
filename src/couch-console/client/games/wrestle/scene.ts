@@ -76,7 +76,7 @@ export class Scene {
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.03;
-    Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 60 });
+    sun.shadow.camera.near = 1;
     scene.add(sun, sun.target, this.air);
     this.dust = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.6 }), MANY);
     this.dust.frustumCulled = false;
@@ -95,9 +95,13 @@ export class Scene {
     this.scene.add(this.world.group);
     const { look } = this.world;
     this.sun.color.set(look.sun);
-    this.sun.position.set(...look.from).multiplyScalar(1.5);
+    const g = fight.grow;
+    this.sun.position.set(...look.from).multiplyScalar(1.5 * g);
+    const reach = (fight.arena.size + 4) * g;
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, far: 60 * g });
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.air.groundColor.set(look.ground);
-    this.scene.fog = new THREE.Fog(look.sky[1], 60, 190);
+    this.scene.fog = new THREE.Fog(look.sky[1], 60 * g, 190 * g);
     this.figures = fight.fighters.map((f) => new Figure(f.char, f.who.color));
     this.scene.add(...this.figures.map((f) => f.group));
     this.held = fight.fighters.map(() => null);
@@ -178,6 +182,11 @@ export class Scene {
         this.burst(x, y + 0.1, z, 26, '#c9a878', 8, 0.16);
         this.shake = 0.7;
         break;
+      case 'bump':
+        this.ring(x, y, z, 2, '#ffe14a');
+        this.burst(x, y, z, 10, '#ffe14a', 7, 0.1);
+        this.shake = Math.max(this.shake, 0.25);
+        break;
       case 'press':
         this.ring(x, y, z, 4, '#fffdf6');
         this.burst(x, y + 0.2, z, 20, '#fffdf6', 8, 0.14);
@@ -231,7 +240,7 @@ export class Scene {
   private frame(dt: number) {
     const f = this.fight;
     const seen = f.fighters.filter((p) => p.state !== 'out' && p.y > f.arena.deep);
-    const s = f.arena.size;
+    const s = f.arena.size * f.grow;
     const r = this.lobby ? s * 0.72 : s * 0.95;
     let [x0, x1, y0, y1, z0, z1] = [-r, r, 0, 1, -r * 0.5, r * 0.5];
     if (!this.lobby && seen.length && f.countdown < 1.6) {
@@ -262,6 +271,8 @@ export class Scene {
     const q = this.shake ** 2 * 0.6;
     this.cam.position.set(l.x + Math.sin(swing) * l.d * Math.cos(pitch) + (Math.random() - 0.5) * q, l.y + Math.sin(pitch) * l.d + (Math.random() - 0.5) * q, l.z + Math.cos(swing) * l.d * Math.cos(pitch));
     this.cam.lookAt(l.x, l.y, l.z);
+    // A ship rolls: the picture tilts with the way everything slides.
+    this.cam.rotateZ((f.blocks[0]?.look === 'deck' ? f.blocks[0].slide![0] : 0) * 0.045);
     this.sun.target.position.set(0, 0, 0);
   }
 

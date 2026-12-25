@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.3.0"
+version: "0.4.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -16,7 +16,7 @@ description: >-
   sentence, draw it, guess what the drawing was, and watch the stories fall
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with computer opponents, items and drifting. Wabbel-Wrestling
-  (1 to 8 players): a 3D brawl of wobbly animals on five maps, with combos,
+  (1 to 8 players): a 3D brawl of wobbly animals on nine maps, with combos,
   items and a special move for each animal.
 
 
@@ -24,10 +24,11 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Wabbel-Wrestling now has real body physics. Animals stagger when they are hit,
-  go limp when they are knocked out, tumble over edges and dangle from ledges
-  by their hands. Phones have a full screen button, and the controls
-  no longer zoom.
+  Wabbel-Wrestling has bigger maps that grow with the number of fighters, so
+  nobody falls off after three seconds. Four maps are new: a pirate ship, a
+  giant cake, a tree house and a pinball table. Holding on to a ledge a second
+  time works reliably now, and computer opponents no longer throw out people
+  who have only just started.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

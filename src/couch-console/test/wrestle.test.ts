@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARENAS } from '../client/games/wrestle/arenas.ts';
+import { ARENAS, grow } from '../client/games/wrestle/arenas.ts';
 import { brain } from '../client/games/wrestle/bots.ts';
 import { CHARS } from '../client/games/wrestle/chars.ts';
 import { cleanStick, Fight, REST, type Fighter, type Input, type ItemKind, type Who } from '../client/games/wrestle/sim.ts';
@@ -193,6 +193,17 @@ describe('falling', () => {
     expect(a.state).toBe('free');
     expect(a.y).toBe(0);
   });
+  it('a second time at the edge holds too, also after a rest in between', () => {
+    const f = setup();
+    const a = f.fighters[0]!;
+    put(a, 29.5, 0); put(f.fighters[1]!, -20, 0);
+    // One earlier time, half forgotten.
+    a.clings = 0.5;
+    run(f, 0.9, (_, i) => (i ? {} : { mx: 1 }));
+    expect(a.state).toBe('ledge');
+    run(f, 0.6);
+    expect(a.state).toBe('ledge');
+  });
   it('nobody hangs there for ever', () => {
     const f = setup();
     put(f.fighters[0]!, 29.5, 0); put(f.fighters[1]!, -20, 0);
@@ -245,6 +256,15 @@ describe('specials', () => {
     expect(a.item?.kind).toBe('chair');
     expect(b.item).toBeNull();
     expect(b.vx).toBeLessThan(0);
+  });
+  it('fox: never appears inside a post', () => {
+    const f = setup(['fiete', 'paul'], 'schiff');
+    const [a, b] = f.fighters as [Fighter, Fighter];
+    const mast = f.blocks.find((q) => q.look === 'mast')!;
+    put(a, mast.x + 6, 0); put(b, mast.x + 1.2, 0);
+    press(f, 'x', 0.15);
+    expect(Math.hypot(a.x - mast.x, a.z)).toBeGreaterThan(mast.hx + 0.3);
+    expect(Math.hypot(a.x - a.body.mid('hip')[0], a.z - a.body.mid('hip')[2])).toBeLessThan(0.6);
   });
   it('shark: cannot be hit below, then bites from below', () => {
     const f = setup(['haihold', 'paul']);
@@ -356,7 +376,7 @@ describe('items', () => {
 describe('maps', () => {
   for (const a of ARENAS)
     it(`${a.name}: everyone starts on the floor and apart`, () => {
-      for (let n = 2; n <= 8; n++) {
+      for (let n = 1; n <= 8; n++) {
         const f = new Fight(a, people(...Array(n).fill('kalle')), seeded());
         f.countdown = 0; f.nextItem = 1e9;
         run(f, 0.5);
@@ -364,25 +384,124 @@ describe('maps', () => {
         for (const p of f.fighters) for (const q of f.fighters) if (p !== q) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(1);
       }
     });
+  for (const a of ARENAS)
+    it(`${a.name}: grows with the number of fighters, and all stand on a floor in the lobby`, () => {
+      const area = (n: number) => {
+        const f = new Fight(a, people(...Array(n).fill('kalle')), seeded());
+        let m = 0;
+        for (let x = -32; x < 32; x += 0.5) for (let z = -32; z < 32; z += 0.5) if (f.floor(x, z, 9)) m += 0.25;
+        const rows = a.rows?.(f.grow, n) ?? [-1.7, 1.7];
+        for (const z of n > 4 ? rows : [rows[1]]) for (let i = 0; i < 4; i++) for (const o of [0, 0.7]) {
+          const b = f.floor((i - 1.5) * 2.7 + o, z, 9);
+          expect(b && !b.thin, `${n} ${z}`).toBe(true);
+        }
+        return m;
+      };
+      const [two, four, six, eight] = [2, 4, 6, 8].map(area) as [number, number, number, number];
+      expect(two).toBe(four);
+      expect(six).toBeGreaterThan(four * 1.15);
+      expect(eight).toBeGreaterThan(four * 1.55);
+    });
+  it('the factor is 1.35 for up to four and 1.8 for eight', () => {
+    expect([1, 4, 6, 8, 9].map((n) => Number(grow(n).toFixed(3)))).toEqual([1.35, 1.35, 1.575, 1.8, 1.8]);
+  });
+  it('a third lorry comes from six on, and the sign hits any of them', () => {
+    const lorries = (n: number) => new Fight(arena('laster'), people(...Array(n).fill('kalle')), seeded()).blocks.filter((b) => b.look === 'truck').length;
+    expect([2, 5, 6, 8].map(lorries)).toEqual([2, 2, 3, 3]);
+    const f = new Fight(arena('laster'), people(...Array(6).fill('kalle')), seeded());
+    f.countdown = 0; f.nextItem = 1e9;
+    for (const p of f.fighters) p.safe = 0;
+    Object.assign(f.hazards[0]!, { z: 0, at: 30, wait: 0 });
+    let hit: Fighter[] = [];
+    run(f, 2, undefined, () => (hit = f.fighters.filter((p) => p.daze > 20)));
+    expect(hit.length).toBe(2);
+    expect(hit.every((p) => f.fighters.indexOf(p) % 3 === 1)).toBe(true);
+  });
+  /** Two on a map without its own surprises. */
+  const quiet = (id: string) => {
+    const f = new Fight(arena(id), people('kalle', 'kalle'), seeded());
+    f.countdown = 0; f.nextItem = 1e9;
+    run(f, DT);
+    for (const p of f.fighters) p.safe = 0;
+    return f;
+  };
+  it('a rail stops walkers and those who are knocked down', () => {
+    const f = quiet('schiff');
+    const [a, b] = f.fighters as [Fighter, Fighter];
+    const rail = f.blocks.find((q) => q.look === 'rail' && q.z > 0)!;
+    put(a, rail.x, 4); put(b, rail.x + 1.5, rail.z - 1.5);
+    Object.assign(b, { state: 'ko', t: 9, daze: 100, vz: 7 });
+    run(f, 2, (_, i) => (i ? {} : { mz: 1 }));
+    expect(a.z).toBeLessThan(rail.z);
+    expect(b.z).toBeLessThan(rail.z + 0.3);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+  });
+  it('the deck rolls, the cannonball hits who stands in its way', () => {
+    const f = quiet('schiff');
+    const [a, b] = f.fighters as [Fighter, Fighter];
+    put(a, -3, 0); put(b, 6, 0);
+    run(f, 1.5);
+    expect(a.x).toBeGreaterThan(-2.7);
+    Object.assign(f.hazards[0]!, { x: b.x, at: -20, wait: 0.2 });
+    run(f, 1.2);
+    expect(b.daze).toBeGreaterThan(20);
+    expect(b.z).toBeGreaterThan(1.5);
+    expect(a.daze).toBe(0);
+  });
+  it('one can jump from tier to tier of the cake', () => {
+    const f = quiet('torte');
+    const a = f.fighters[0]!;
+    put(a, 12, 0); put(f.fighters[1]!, 0, -12);
+    let t = 0;
+    run(f, 4, (_, i) => (i ? {} : { mx: -Math.min(1, a.x / 3), jump: a.y < 2.6 && t++ % 20 === 0 }));
+    run(f, 1);
+    expect(a.y).toBe(2.6);
+  });
+  it('the bridges lead from platform to platform', () => {
+    const f = quiet('baum');
+    const a = f.fighters[0]!;
+    const z = f.blocks.find((b) => b.look === 'bridge' && b.z > 0)!.z;
+    put(a, 0, z); put(f.fighters[1]!, -16, 0);
+    run(f, 3.2, (_, i) => (i ? {} : { mx: 1 }));
+    expect(a.x).toBeGreaterThan(14);
+    expect(a.y).toBe(0);
+  });
+  it('bumpers throw off, flippers throw back', () => {
+    const f = quiet('flipper');
+    const [a, b] = f.fighters as [Fighter, Fighter];
+    const h = f.hazards.find((q) => q.kind === 'bumper')!;
+    if (h.kind !== 'bumper') return;
+    put(a, h.x + h.r + 0.4, h.z); put(b, 0, 7);
+    run(f, 0.6);
+    expect(a.x).toBeGreaterThan(h.x + h.r + 1.5);
+    expect(a.daze).toBeGreaterThan(0);
+    const flip = f.hazards.find((q) => q.kind === 'flip')!;
+    if (flip.kind !== 'flip') return;
+    put(b, 0, 7); b.safe = 0;
+    flip.t = 3.45;
+    run(f, 0.6);
+    expect(b.z).toBeLessThan(5);
+  });
   it('ropes bounce, but one can jump out', () => {
     const f = new Fight(arena('dach'), people('kalle', 'kalle'), seeded());
     f.countdown = 0; f.nextItem = 1e9;
     const a = f.fighters[0]!;
-    put(a, 5, 0, 0, 0.9); put(f.fighters[1]!, -5, 0, 0, 0.9);
+    const edge = f.ropes!.hx;
+    put(a, edge - 2, 0, 0, 0.9); put(f.fighters[1]!, -5, 0, 0, 0.9);
     let most = 0;
     run(f, 1, (_, i) => (i ? {} : { mx: 1 }), () => (most = Math.max(most, a.x)));
-    expect(most).toBeLessThan(7.3);
-    put(a, 6, 0, 0, 0.9);
+    expect(most).toBeLessThan(edge + 0.3);
+    put(a, edge - 1, 0, 0, 0.9);
     press(f, 'j', 0);
     run(f, 0.8, (_, i) => (i ? {} : { mx: 1 }));
-    expect(a.x).toBeGreaterThan(7.3);
+    expect(a.x).toBeGreaterThan(edge + 0.3);
   });
   it('belts carry, the ice slides, the ice breaks', () => {
     const w = new Fight(arena('wurst'), people('kalle', 'kalle'), seeded());
     w.countdown = 0; w.nextItem = 1e9;
-    put(w.fighters[0]!, 7, 4);
+    put(w.fighters[0]!, 8, 5.4);
     run(w, 1);
-    expect(w.fighters[0]!.x).toBeGreaterThan(8.5);
+    expect(w.fighters[0]!.x).toBeGreaterThan(9.5);
     const e = new Fight(arena('eis'), people('kalle', 'kalle'), seeded());
     e.countdown = 0; e.nextItem = 1e9;
     put(e.fighters[0]!, -4, 0); e.fighters[0]!.vx = 6;
@@ -424,6 +543,22 @@ describe('bots', () => {
       }
       expect(clumsy / outs).toBeLessThan(0.4);
     });
+});
+
+describe('time to fight', () => {
+  // How the maps were measured: nobody should be out before they have done anything.
+  for (const a of ARENAS)
+    it(`${a.name}: the first one is out after about ten seconds, not three`, () => {
+      const first: number[] = [];
+      for (let s = 1; s <= 15; s++) {
+        const rng = seeded(s * 7919);
+        const f = new Fight(a, people(...CHARS.map((_, i) => CHARS[(i + s) % 8]!.id)).slice(0, s % 2 ? 8 : 4), rng);
+        const minds = f.fighters.map(() => brain(rng));
+        while (!f.over && f.alive.length === f.fighters.length) f.step(DT, f.fighters.map((p, i) => minds[i]!(f, p, DT)));
+        first.push(f.clock);
+      }
+      expect(first.sort((x, y) => x - y)[7]).toBeGreaterThan(7);
+    }, 60_000);
 });
 
 describe('match', () => {
