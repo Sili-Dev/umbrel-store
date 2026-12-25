@@ -8,6 +8,8 @@ import { blocked, crowd, GAMES } from '../games/registry.ts';
 import type { HostGame, ShellInput, ShellView } from '../games/types.ts';
 import { h, pawn } from '../lib/dom.ts';
 import { connect } from '../lib/net.ts';
+// From the start, so that a click in the menu counts for the games.
+import '../lib/sound.ts';
 import { local, tab, token } from '../lib/store.ts';
 import { keepAwake } from './awake.ts';
 
