@@ -27,6 +27,7 @@ releaseNotes: >-
   Open pages now notice an update and load the new version by themselves:
   phones at once, the big screen as soon as no game is running. Pages that are
   open during this update need to be reloaded by hand one last time.
+  The Escape key on the big screen asks again whether to end the game.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

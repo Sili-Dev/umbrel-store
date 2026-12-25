@@ -240,7 +240,10 @@ function fullscreen() {
 addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || document.querySelector('dialog')) return;
   if (e.key === 'f') fullscreen();
-  if (e.key === 'Escape') askQuit();
+  if (e.key === 'Escape' && running) {
+    e.preventDefault(); // Otherwise the same key press closes the dialog again.
+    askQuit();
+  }
   if (running || state !== 'ok') return;
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') select((selected + (e.key === 'ArrowRight' ? 1 : -1) + GAMES.length) % GAMES.length);
   if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) tryStart();
