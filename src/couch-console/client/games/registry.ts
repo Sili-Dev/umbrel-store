@@ -1,6 +1,7 @@
 import type { GameInfo } from './types.ts';
 import drawCover from './draw/cover.svg';
 import kartCover from './kart/cover.svg';
+import wrestleCover from './wrestle/art/cover.webp';
 
 export const GAMES: GameInfo[] = [
   {
@@ -22,6 +23,16 @@ export const GAMES: GameInfo[] = [
     cover: kartCover,
     host: () => import('./kart/host.ts'),
     phone: () => import('./kart/phone.ts'),
+  },
+  {
+    id: 'wrestle',
+    name: 'Wabbel-Wrestling',
+    tagline: 'Acht Wackelkämpfer, fünf Maps. Wer oben bleibt, gewinnt.',
+    min: 1,
+    max: 8,
+    cover: wrestleCover,
+    host: () => import('./wrestle/host.ts'),
+    phone: () => import('./wrestle/phone.ts'),
   },
 ];
 
