@@ -1,5 +1,5 @@
 import { Kit } from './sounds.ts';
-import { JINGLES, score, SONGS, tune, type Hit, type JingleName, type Song, type SongName, type VoiceName } from './songs.ts';
+import { JINGLES, score, tune, type Hit, type JingleName, type Song, type SongName, type VoiceName } from './songs.ts';
 
 interface Instrument {
   wave: OscillatorType;
@@ -66,18 +66,22 @@ function strike(ctx: BaseAudioContext, out: AudioNode, hit: Hit, t: number, step
 const AHEAD = 0.4;
 
 /** Plays one song at a time. Call `tick` with every picture. */
-export class Band {
-  private name: SongName | null = null;
+export class Band<N extends string = SongName> {
+  private songs: Record<N, Song>;
+  private name: N | null = null;
   private steps: Hit[][] = [];
   private i = 0;
   private next = 0;
   private bus: GainNode | null = null;
   private jingles: GainNode | null = null;
 
-  song(name: SongName | null) {
+  constructor(songs: Record<N, Song>) {
+    this.songs = songs;
+  }
+  song(name: N | null) {
     if (name === this.name) return;
     this.name = name;
-    this.steps = name ? score(SONGS[name]) : [];
+    this.steps = name ? score(this.songs[name]) : [];
     this.i = 0;
     this.next = 0;
     this.hush('bus');
@@ -97,7 +101,7 @@ export class Band {
     }
     // At the start, and after the page was in the background.
     if (this.next < ctx.currentTime) this.next = ctx.currentTime + 0.05;
-    const song: Song = SONGS[this.name];
+    const song: Song = this.songs[this.name];
     const step = 15 / song.bpm / pace;
     for (; this.next < ctx.currentTime + AHEAD; this.next += step) {
       const late = this.i % 2 ? (song.swing ?? 0) * step : 0;

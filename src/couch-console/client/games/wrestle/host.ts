@@ -11,7 +11,7 @@ import { Match } from './match.ts';
 import { Band } from './music.ts';
 import { Scene } from './scene.ts';
 import { cleanStick, Fight, REST, type Fighter, type Input, type Who } from './sim.ts';
-import type { JingleName, SongName } from './songs.ts';
+import { SONGS, type JingleName, type SongName } from './songs.ts';
 import { Speaker } from './sounds.ts';
 import { wonRounds, type WrestleView } from './view.ts';
 
@@ -52,7 +52,7 @@ export default function create(ctx: HostCtx): HostGame {
   ctx.root.append(scene.el, panel, count, hint, mute);
 
   const speaker = new Speaker();
-  const band = new Band();
+  const band = new Band(SONGS);
   let ears: Ears;
   const play = (cue: Cue) => sound.desk && speaker.play(sound.desk, cue);
   const say = (name: 'count' | 'gong' | 'final') => play({ name, x: 0, size: 1 });

@@ -1,4 +1,6 @@
 <!doctype html>
 <meta charset="utf-8" />
 <style>body { margin: 0; background: transparent; } canvas { display: block; }</style>
-<script type="module" src="./games/wrestle/art.ts"></script>
+<script type="module">
+  await (new URLSearchParams(location.search).has("heroes") ? import("./games/heroes/art.ts") : import("./games/wrestle/art.ts"));
+</script>

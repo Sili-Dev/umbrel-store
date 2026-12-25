@@ -1,0 +1,12 @@
+import type { State } from './sim.ts';
+
+export type Mode = 'ffa' | 'boss';
+/** What a phone shows. */
+export type HeroesView =
+  | { phase: 'lobby'; hero: number; taken: number[]; mode: Mode; villain: 'cpu' | 'human'; want: boolean }
+  | { phase: 'watch' }
+  | { phase: 'fight'; hero: number; state: State; ult: number; ready: boolean; carry: boolean; lost: string | null; light: boolean; combo: string | null; help: boolean; wait: number }
+  | { phase: 'magna'; act: number; ult: number; ready: boolean; light: boolean }
+  | { phase: 'results'; title: string; text: string };
+
+export const kos = (n: number) => (n === 1 ? '1 K. o.' : `${n} K. o.`);
