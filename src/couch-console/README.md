@@ -7,6 +7,7 @@ controllers: scan the QR code, pick a name and a colour, play. Nothing to instal
 |------|---------|--|
 | Stille Kritzelpost | 3–8 | Write, draw, guess, and watch the stories fall apart |
 | Seifenkisten-Cup | 1–8, four at a time | 3D kart race on a split screen with bots, items and drifting |
+| Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, five maps, a special for each animal |
 
 ## How it works
 
@@ -21,7 +22,7 @@ Each game runs in the browser of the big screen and tells every phone what to sh
 ## Add a game
 
 1. Make `client/games/<id>/` with a `host.ts` (state and picture), a `phone.ts`
-   (controls) and a `cover.svg`. The interfaces are in `client/games/types.ts`.
+   (controls) and a cover, 5:6. The interfaces are in `client/games/types.ts`.
 2. List it in `client/games/registry.ts`.
 
 Keep the rules in a file of their own without any DOM, like `draw/logic.ts` or
@@ -40,4 +41,5 @@ npm start      # server on port 3000
 npm run dev    # pages with live reload in front of it (phones: /join.html)
 npm test
 npm run build && npm run e2e
+node tools/art.mjs    # redraws the pictures of Wabbel-Wrestling from its 3D models
 ```
