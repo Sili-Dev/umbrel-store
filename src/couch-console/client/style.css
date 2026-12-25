@@ -88,7 +88,8 @@ input, textarea { width: 100%; padding: .75em .9em; border: 3px solid var(--ink)
 .host .offline::after { content: 'Verbindung zum Umbrel weg. Ich versuche es weiter …'; position: fixed; z-index: 20; bottom: 1em; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: .6em 1.2em; border-radius: .7em; font-weight: 600; }
 
 /* ---------- Phone: painted in the colour of your pawn ---------- */
-.phone { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; position: fixed; inset: 0; }
+/* Scrolling yes, zooming no: Safari ignores user-scalable=no. */
+.phone { touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; position: fixed; inset: 0; }
 .phone input, .phone textarea { user-select: text; -webkit-user-select: text; }
 .phone.seated { background: var(--me); }
 .phone #app { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }

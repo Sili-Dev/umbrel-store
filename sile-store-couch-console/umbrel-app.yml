@@ -26,7 +26,8 @@ description: >-
 releaseNotes: >-
   Phones now have a full screen button at the top, so the browser bar no
   longer takes space from the controls. On an iPhone it explains how to open
-  Couch Console from the home screen instead.
+  Couch Console from the home screen instead. Pinching and double tapping no
+  longer zoom the controls.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

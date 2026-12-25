@@ -8,6 +8,9 @@ import { h, pawn, pawnHex, PAWNS, svg } from '../lib/dom.ts';
 import { connect } from '../lib/net.ts';
 import { local, token } from '../lib/store.ts';
 
+// Pinching, in Safari's own events; the rest is touch-action in style.css.
+for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+
 const app = document.getElementById('app')!;
 let me: PlayerInfo | null = null;
 let hostOnline = true;
