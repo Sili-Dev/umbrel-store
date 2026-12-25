@@ -16,4 +16,4 @@
 - [x] 2. Engine: `Block.slide`, `Block.thin` (rails), hazards `bumper`, `ball`, `flip`. Tests for each.
 - [x] 3. Arenas `schiff`, `torte`, `baum`, `flipper`; bots find bridges, climb, dodge. Tests: rounds end, first out ≥ 10 s.
 - [x] 4. Pictures, camera and light for all sizes; thumbnails; look at every map with 4 and 8.
-- [x] 5. Texts ("neun Maps"), version 0.4.0, build, e2e.
+- [x] 5. Texts ("neun Maps"), version 0.5.0, build, e2e.

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.4.0"
+version: "0.5.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -17,7 +17,7 @@ description: >-
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with computer opponents, items and drifting. Wabbel-Wrestling
   (1 to 8 players): a 3D brawl of wobbly animals on nine maps, with combos,
-  items and a special move for each animal.
+  items, a special move for each animal, music and sound.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your

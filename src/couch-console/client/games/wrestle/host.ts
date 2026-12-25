@@ -1,13 +1,18 @@
 import './wrestle.css';
 import { h, pawnHex, PAWNS } from '../../lib/dom.ts';
+import { sound } from '../../lib/sound.ts';
 import type { HostCtx, HostGame } from '../types.ts';
 import { ARENAS } from './arenas.ts';
 import { brain } from './bots.ts';
 import { CHARS } from './chars.ts';
+import { Ears, type Cue } from './ears.ts';
 import { portrait } from './faces.ts';
 import { Match } from './match.ts';
+import { Band } from './music.ts';
 import { Scene } from './scene.ts';
 import { cleanStick, Fight, REST, type Fighter, type Input, type Who } from './sim.ts';
+import type { JingleName, SongName } from './songs.ts';
+import { Speaker } from './sounds.ts';
 import { wonRounds, type WrestleView } from './view.ts';
 
 const DT = 1 / 60;
@@ -42,7 +47,29 @@ export default function create(ctx: HostCtx): HostGame {
   let rest = 0;
   const count = h('div.count', { 'aria-live': 'assertive' });
   const panel = h('div.panel');
-  ctx.root.append(scene.el, panel, count);
+  const hint = h('p.unheard', null, 'Für Ton: einmal klicken oder eine Taste drücken');
+  const mute = h('button.mute', { onclick: () => sound.toggle(), title: 'Ton an oder aus (M)' });
+  ctx.root.append(scene.el, panel, count, hint, mute);
+
+  const speaker = new Speaker();
+  const band = new Band();
+  let ears: Ears;
+  const play = (cue: Cue) => sound.desk && speaker.play(sound.desk, cue);
+  const say = (name: 'count' | 'gong' | 'final') => play({ name, x: 0, size: 1 });
+  const jingle = (name: JingleName) => sound.desk && band.jingle(sound.desk, name);
+  function showSound() {
+    hint.hidden = sound.state !== 'locked';
+    mute.hidden = sound.state === 'locked' || sound.state === 'none';
+    mute.textContent = sound.state === 'muted' ? 'Ton an' : 'Ton aus';
+  }
+  const unwatch = sound.watch(showSound);
+  const onKey = (e: KeyboardEvent) => {
+    // The very first key only wakes the sound.
+    if (e.key.toLowerCase() === 'm' && !e.repeat && sound.desk && !document.querySelector('dialog')) sound.toggle();
+  };
+  addEventListener('keydown', onKey);
+  sound.wake();
+  showSound();
 
   const here = () => ctx.players().filter((p) => p.connected).slice(0, MAX);
   /** Newcomers get someone nobody has yet. */
@@ -59,6 +86,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   function toLobby() {
     phase = 'lobby';
+    band.song('lobby');
     lineup = '';
     count.textContent = '';
     showLobby();
@@ -123,6 +151,8 @@ export default function create(ctx: HostCtx): HostGame {
     for (const p of pads.values()) p.taps = [];
     scene.lobby = false;
     scene.load(fight);
+    ears = new Ears(fight);
+    band.song(null);
     phase = 'fight';
     after = 0;
     panel.className = 'panel round';
@@ -133,6 +163,10 @@ export default function create(ctx: HostCtx): HostGame {
   function endRound() {
     phase = 'after';
     const w = fight.winner;
+    band.song(null);
+    say('final');
+    jingle(w ? 'round' : 'draw');
+    if (w) play({ cry: w.who.char, mood: 'win', x: w.x });
     match.round(w?.who.id ?? null, new Map(fight.fighters.map((f) => [f.who.id, f.kos])));
     const best = [...fight.fighters].sort((a, b) => b.kos - a.kos)[0]!;
     panel.className = 'panel after';
@@ -145,6 +179,8 @@ export default function create(ctx: HostCtx): HostGame {
 
   function showResults() {
     phase = 'results';
+    band.song('lobby');
+    jingle('champion');
     const rows = match.table().map((r) => ({ ...r, w: who.find((w) => w.id === r.id)! }));
     panel.className = 'panel results';
     panel.replaceChildren(h('h1', null, `${rows[0]!.w.name} ist Champion!`), h('ol', null, rows.map((r, i) => h('li', { style: { '--pawn': pawnHex(r.w.color), 'animation-delay': `${i * 90}ms` } },
@@ -163,6 +199,10 @@ export default function create(ctx: HostCtx): HostGame {
     return { mx: p.x, mz: p.z, punch: tap === 'punch', grab: tap === 'grab', jump: tap === 'jump', special: tap === 'special' };
   }
 
+  /** The music hurries once the hits get harder, and when only computers are left. */
+  const hasty = () => phase === 'fight' && fight.countdown <= 0 && !fight.fighters.some((f) => f.who.human && f.state !== 'out');
+  const pace = () => (phase !== 'fight' ? 1 : hasty() ? 1.4 : Math.min(1.25, 1 + (fight.heat - 1) * 0.25));
+
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
     const dt = Math.min(0.1, (t - last) / 1000 || 0);
@@ -171,7 +211,7 @@ export default function create(ctx: HostCtx): HostGame {
       for (rest += dt; rest >= DT; rest -= DT) fight.idle(DT);
     } else {
       // Once only computers are left, nobody wants to wait for them.
-      const fast = phase === 'fight' && fight.countdown <= 0 && !fight.fighters.some((f) => f.who.human && f.state !== 'out') ? 3 : 1;
+      const fast = hasty() ? 3 : 1;
       // The last blow in slow motion.
       rest += dt * (phase === 'after' && after < 1.2 ? 0.35 : fast);
       while (rest >= DT) {
@@ -187,11 +227,20 @@ export default function create(ctx: HostCtx): HostGame {
         else nextRound();
       }
     }
+    if (phase === 'fight' || phase === 'after') for (const cue of ears.listen()) play(cue);
+    if (sound.desk) band.tick(sound.desk, pace());
     scene.render(dt, rest / DT);
     if (phase === 'fight') {
       const c = fight.countdown;
       const text = c > 3 ? fight.arena.name : c > 0 ? String(Math.ceil(c)) : fight.clock < 0.8 ? 'Los!' : '';
-      if (count.textContent !== text) count.textContent = text;
+      if (count.textContent !== text) {
+        count.textContent = text;
+        if (c > 0 && c <= 3) say('count');
+        if (text === 'Los!') {
+          say('gong');
+          band.song(fight.arena.id as SongName);
+        }
+      }
       count.classList.toggle('long', c > 3);
     } else if (count.textContent) count.textContent = '';
     // Phones hear about changes only, not 60 times a second.
@@ -232,6 +281,7 @@ export default function create(ctx: HostCtx): HostGame {
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
         if (m.t === 'char' && Number.isInteger(m.i) && CHARS[m.i as number]) {
+          if (chosen.get(id) !== m.i) play({ cry: m.i as number, mood: 'win', x: 0 });
           chosen.set(id, m.i as number);
           showLobby();
           ctx.refresh(id);
@@ -271,6 +321,9 @@ export default function create(ctx: HostCtx): HostGame {
     view: viewFor,
     destroy() {
       cancelAnimationFrame(frame);
+      band.stop();
+      unwatch();
+      removeEventListener('keydown', onKey);
       scene.destroy();
     },
   };

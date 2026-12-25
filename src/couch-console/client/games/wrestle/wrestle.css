@@ -36,6 +36,11 @@
 .panel.results b { font: 400 1.3em var(--title); } .panel.results em { font-style: normal; } .panel.results strong { text-align: right; } .panel.results li .face { width: 2.1em; border-radius: 50%; background-color: var(--paper); border: 2px solid var(--ink); } .panel.results li small { display: inline; margin-left: .7em; font-weight: 600; }
 @keyframes slidein { from { transform: translateX(-4em); opacity: 0; } }
 
+.unheard { position: absolute; z-index: 1; top: 2.8em; right: .8em; background: var(--sun); color: var(--ink); border: 3px solid var(--ink); border-radius: 2em; padding: .3em 1.1em; font-size: 1.3em; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.mute { position: fixed; z-index: 10; top: 1em; right: 8em; background: var(--ink); color: var(--paper); padding: .4em 1em; border-radius: 2em; font-weight: 700; opacity: 0; transition: opacity .2s; }
+.mouse .mute, .mute:focus-visible { opacity: 1; }
+.unheard[hidden], .mute[hidden] { display: none; }
+
 /* Phone: choosing */
 .face { display: block; aspect-ratio: 1; background-size: 800% 100%; background-position: calc(var(--n) / 7 * 100%) 0; }
 .closet { flex: 1; min-height: 0; overflow-y: auto; padding: .4rem 1rem 1rem; display: flex; flex-direction: column; gap: .8rem; }

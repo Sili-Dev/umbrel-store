@@ -1,9 +1,10 @@
 import { devices, expect, type Browser, type Page } from '@playwright/test';
 
-export async function openHost(browser: Browser) {
+export async function openHost(browser: Browser, prepare?: (p: Page) => Promise<unknown>) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { throw e; });
+  await prepare?.(page);
   await page.goto('/');
   // The server keeps seats between tests; start with an empty room.
   await expect(page.locator('.home')).toBeVisible();

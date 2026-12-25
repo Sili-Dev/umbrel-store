@@ -12,7 +12,7 @@
   Reicht die Größe nicht, bekommen die schlimmsten Kanten ein Geländer mit Lücken.
 - **Vier neue Maps:** Piratenschiff (Reling mit Lücken, Schaukeln, Kanonenkugeln) · Tortenschlacht (drei Stockwerke) ·
   Baumhaus (drei Plattformen, Hängebrücken) · Flipper (Bumper, hohe Banden, wenige Ausgänge).
-- Vorschaubilder, Tests mit 2 bis 8 Kämpfern, Version 0.4.0.
+- Vorschaubilder, Tests mit 2 bis 8 Kämpfern, Version 0.5.0.
 
 ## Ansätze
 1. **Größe aus der Zahl der Kämpfer (gewählt):** gleich viel Platz pro Kopf, eine Kamera reicht.
