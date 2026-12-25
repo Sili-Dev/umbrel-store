@@ -29,7 +29,8 @@ Keep the rules in a file of their own without any DOM, like `draw/logic.ts` or
 `kart/sim.ts`, so they can be tested. Two things to know:
 
 - Phones reach the app over plain HTTP. Motion sensors, wake lock and
-  `crypto.randomUUID` do not work there.
+  `crypto.randomUUID` do not work there. The big screen stays on with a silent video
+  instead (`client/host/awake.ts`); Safari ignores that.
 - Phones lock and drop out. `view(id)` must describe the whole phone screen, because
   it is sent again whenever a phone comes back.
 
