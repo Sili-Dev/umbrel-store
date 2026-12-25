@@ -35,7 +35,8 @@ async function map() {
   if (!scene.lobby) f.countdown = 0;
   for (let t = 0; t < until && !f.over; t += 1 / 60) {
     if (!scene.lobby) f.step(1 / 60, f.fighters.map((p, i) => minds[i]!(f, p, 1 / 60)));
-    // Drawing every step would take too long; the springs need only the last ones.
+    // Drawing every step would take too long; only the last ones matter.
+    if (scene.lobby) f.idle(1 / 60);
     if (t > until - 0.9) scene.render(1 / 60);
     if (Math.round(t * 60) % 10 === 0) await new Promise((r) => setTimeout(r));
   }
@@ -56,7 +57,10 @@ function cover() {
   Object.assign(b!, { x: 1.35, z: 4.2, y: 0.5, ground: null, air: 1, heading: 2.4, state: 'free' });
   Object.assign(c!, { x: 0.3, z: 6.45, y: -1.5, ground: null, heading: -Math.PI / 2, state: 'ledge', t: 9 });
   Object.assign(d!, { x: 0.2, z: 2, y: 0, ground: top, heading: 1.2, act: { move: 'grab', t: 0.12, long: 9, done: true, hit: new Set() } });
-  for (let i = 0; i < 50; i++) scene.render(1 / 60);
+  for (let i = 0; i < 50; i++) {
+    f.idle(1 / 60);
+    scene.render(1 / 60);
+  }
   scene.close(0, 1.5, 4.2, 13);
 }
 
@@ -79,12 +83,14 @@ function crew() {
     sun.position.set(-3, 6, 6);
     scene.add(sun);
     const fight = new Fight(ARENAS[0]!, [{ id: 1, name: '', color: q.has('mix') ? i : color, human: false, char: i }]);
+    fight.blocks.length = 1;
     const f = Object.assign(fight.fighters[0]!, { x: 0, y: 0, z: 0, heading: Math.PI / 2 - side, ground: { ...fight.blocks[0]!, top: 0 } });
-    if (pose === 'ko') Object.assign(f, { state: 'ko' });
+    if (pose === 'ko') Object.assign(f, { state: 'ko', t: 99 });
     const figure = new Figure(c, q.has('mix') ? i : color);
     scene.add(figure.group);
     for (let k = 0; k < 90; k++) {
       if (pose && pose !== 'ko') f.act = { move: pose as 'punch', t: Number(q.get('t') ?? 0.12), long: 1, done: true, hit: new Set() };
+      fight.idle(1 / 60);
       figure.update(f, fight, 1 / 60, k / 60 + 1);
     }
     const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
