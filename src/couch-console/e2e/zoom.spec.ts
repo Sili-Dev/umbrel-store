@@ -1,12 +1,10 @@
 import { devices, expect, test } from '@playwright/test';
-import { openHost } from './helpers.ts';
 
 test.afterEach(async ({ browser }) => {
   for (const c of browser.contexts()) await c.close();
 });
 
 test('two fingers do not zoom the phone, even where user-scalable is ignored', async ({ browser }) => {
-  await openHost(browser);
   const ctx = await browser.newContext({ ...devices['Pixel 7 landscape'] });
   const phone = await ctx.newPage();
   // Like Safari, which does not care about user-scalable=no.
@@ -15,7 +13,8 @@ test('two fingers do not zoom the phone, even where user-scalable is ignored', a
     await r.fulfill({ contentType: 'text/html', body: html.replace(/, maximum-scale=1, user-scalable=no/, '') });
   });
   await phone.goto('/join');
-  await expect(phone.getByPlaceholder('Dein Name')).toBeVisible();
+  // A page that was swapped gets no connection from Chromium; the page itself is enough here.
+  await expect(phone.locator('body')).toHaveCSS('touch-action', 'pan-x pan-y');
   const cdp = await ctx.newCDPSession(phone);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', d = 0) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: d ? [{ x: 400 - d, y: 200, id: 0 }, { x: 400 + d, y: 200, id: 1 }] : [] });
