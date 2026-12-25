@@ -15,6 +15,17 @@ updates:
       score-splitter-npm:
         update-types: [minor, patch]
 
+  - package-ecosystem: npm
+    directory: /src/couch-console
+    schedule: { interval: weekly, day: monday }
+    ignore:
+      # Keep the types on the Node line the image runs (see the docker entry).
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+    groups:
+      couch-console-npm:
+        update-types: [minor, patch]
+
   - package-ecosystem: pip
     directory: /src/xtream-downloader
     schedule: { interval: weekly, day: monday }
@@ -23,7 +34,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: docker
-    directories: [/src/score-splitter, /src/xtream-downloader]
+    directories: [/src/score-splitter, /src/xtream-downloader, /src/couch-console]
     schedule: { interval: weekly, day: monday }
     ignore:
       # Stay on Node 22 LTS; move to the next LTS by hand.

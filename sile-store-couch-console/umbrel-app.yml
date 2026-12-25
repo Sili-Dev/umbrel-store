@@ -1,0 +1,36 @@
+manifestVersion: 1
+id: sile-store-couch-console
+category: media
+name: Couch Console
+version: "0.1.0"
+tagline: A party console for your living room, with phones as controllers
+icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
+description: >-
+  Open Couch Console on a laptop or any other device with a browser and a big
+  screen. Everyone scans the QR code with their phone, picks a name and a
+  colour, and the phone becomes their controller. Nobody has to install
+  anything.
+
+
+  Two games are included. Stille Kritzelpost (3 to 8 players): write a
+  sentence, draw it, guess what the drawing was, and watch the stories fall
+  apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
+  a split screen with computer opponents, items and drifting.
+
+
+  The app is in German. It asks for no Umbrel password, so everyone in your
+  home network can join. If a phone cannot find the page, enter the IP address
+  of your Umbrel below the QR code.
+releaseNotes: ""
+developer: Sili-Dev
+website: https://github.com/Sili-Dev/umbrel-store
+dependencies: []
+repo: https://github.com/Sili-Dev/umbrel-store/tree/main/src/couch-console
+support: https://github.com/Sili-Dev/umbrel-store/issues
+port: 4774
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: Sile Store
+submission: ""
