@@ -26,7 +26,8 @@ description: >-
 releaseNotes: >-
   Wabbel-Wrestling now has real body physics. Animals stagger when they are hit,
   go limp when they are knocked out, tumble over edges and dangle from ledges
-  by their hands.
+  by their hands. Phones have a full screen button, and the controls
+  no longer zoom.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []
