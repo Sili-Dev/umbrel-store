@@ -1,5 +1,7 @@
 import type { Arena, Block, Hazard, Ropes } from './arenas.ts';
 import { CHARS, type Char, type SpecialId } from './chars.ts';
+import { aim } from './poses.ts';
+import { LARGE, Ragdoll, type Drive } from './ragdoll.ts';
 
 // Rules of the fight. +x is right and +z is towards the camera. Knows nothing of pictures.
 
@@ -75,6 +77,7 @@ export interface Fighter {
   by: { who: Fighter; t: number } | null;
   kos: number;
   outAt: number | null;
+  body: Ragdoll;
 }
 export interface Item {
   kind: ItemKind;
@@ -111,6 +114,8 @@ export function cleanStick(raw: unknown): [number, number] | null {
   return [d.x / l, d.z / l];
 }
 
+/** Has no say in where its body goes. */
+const slack = (f: Fighter) => f.state === 'down' || f.state === 'ko';
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const LONG: Record<Move, number> = {
   punch: 0.28, uppercut: 0.5, suplex: 0.6, kick: 0.6, elbow: 1.2, dive: 0.9, grab: 0.4, throw: 0.35, butt: 0.3, slam: 1.4, swing: 0.36, smash: 0.55,
@@ -128,6 +133,8 @@ export class Fight {
   log: Shout[] = [];
   countdown = COUNTDOWN;
   clock = 0;
+  /** Runs before and after the fight too. */
+  time = 0;
   nextItem = 5;
   over = false;
   winner: Fighter | null = null;
@@ -144,11 +151,13 @@ export class Fight {
     this.hazards = made.hazards;
     this.fighters = who.map((w, i) => {
       const [x, z] = arena.spawn(i, who.length);
+      const char = CHARS[w.char] ?? CHARS[0]!;
       return {
-        who: w, char: CHARS[w.char] ?? CHARS[0]!, x, y: this.floor(x, z, 9)?.top ?? 0, z, vx: 0, vy: 0, vz: 0, heading: Math.atan2(-z, -x), state: 'free', t: 0, ground: null, air: 0,
+        who: w, char, body: new Ragdoll(char), x, y: this.floor(x, z, 9)?.top ?? 0, z, vx: 0, vy: 0, vz: 0, heading: Math.atan2(-z, -x), state: 'free', t: 0, ground: null, air: 0,
         daze: 0, calm: 9, safe: 1.5, act: null, chain: 0, chainT: 0, holding: null, heldBy: null, item: null, cool: 0, giant: 0, stink: 0, glide: 0, ledge: null, clings: 0, want: null, by: null, kos: 0, outAt: null,
       };
     });
+    this.flesh(0);
   }
 
   get heat() {
@@ -175,6 +184,7 @@ export class Fight {
   step(dt: number, inputs: Input[]) {
     if (this.countdown > 0) {
       this.countdown = Math.max(0, this.countdown - dt);
+      this.flesh(dt);
       return;
     }
     this.clock += dt;
@@ -185,9 +195,13 @@ export class Fight {
       this.control(f, inputs[i] ?? REST, dt);
       this.act(f, dt);
     });
-    for (const f of this.fighters) if (f.state !== 'out' && f.state !== 'held' && f.state !== 'ledge') this.move(f, dt);
+    for (const f of this.fighters) {
+      if (slack(f)) this.tumble(f, dt);
+      else if (f.state === 'free') this.move(f, dt);
+    }
     this.apart();
     for (const f of this.fighters) if (f.state === 'held') this.carry(f);
+    this.flesh(dt);
     this.stuff(dt);
     this.fog(dt);
     this.end();
@@ -602,6 +616,9 @@ export class Fight {
       this.shout('ko', o.x, o.y + 2, o.z, 'K. o.', 1.5);
     } else if (!asleep && down) Object.assign(o, { state: 'down', t: down, act: null });
     if ((o.state === 'ko' || down > 0.6) && o.item) this.lose(o);
+    // The blow goes through the body, and the knees get weak.
+    o.body.jolt(dx, dz, Math.min(8, 2.5 + dmg * 0.22));
+    o.body.tone = Math.min(o.body.tone, Math.max(0.15, 0.8 - dmg * 0.035));
     this.shout('bang', o.x, o.y + 1.1, o.z, '', Math.min(2, dmg / 14));
     return true;
   }
@@ -679,24 +696,116 @@ export class Fight {
 
   // ---- Physics
 
+  /** The floor takes along whoever is on it. */
+  private ride(f: Fighter, dt: number) {
+    const g = f.ground;
+    if (!g) return;
+    if (g.spin) {
+      const a = g.spin * dt;
+      const [x, z] = [f.x - g.x, f.z - g.z];
+      f.x = g.x + x * Math.cos(a) - z * Math.sin(a);
+      f.z = g.z + x * Math.sin(a) + z * Math.cos(a);
+      f.heading += a;
+    }
+    f.x += g.dx + (g.belt ?? 0) * dt;
+    f.z += g.dz;
+  }
+
+  /** Knocked down: here the body decides where the fighter is, not the other way round. */
+  private tumble(f: Fighter, dt: number) {
+    const { body } = f;
+    this.ride(f, dt);
+    this.shoved(f);
+    body.tone = f.state === 'ko' ? 0.03 : 0.1;
+    body.step(dt, f, { aim: aim(f, this.time, false), tone: body.tone, hold: 0, blocks: this.blocks, grip: f.ground?.ice ? 0.7 : 5 });
+    const at = body.read();
+    const [vx, vy, vz] = body.speed();
+    const under = this.floor(at.x, at.z, body.mid('hip')[1]);
+    const lies = under && vy < 2 && at.y < under.top + 0.25 ? under : null;
+    if (lies && !f.ground && f.vy < -9) this.shout('land', at.x, lies.top, at.z);
+    Object.assign(f, { ...at, y: lies ? lies.top : at.y, vx, vy: lies ? 0 : vy, vz, ground: lies, air: lies ? 0 : f.air + dt });
+    this.mirror(f, vx, f.vy, vz);
+    this.fence(f);
+    if (!lies) this.hook(f);
+    if (f.y < this.arena.deep) this.out(f);
+  }
+  /** Whatever the rules did to a fighter since the last step happens to the body. */
+  private shoved(f: Fighter) {
+    const m = f.body.mirror;
+    f.body.shift(f.x - m.x, f.y - m.y, f.z - m.z);
+    f.body.shove(f.vx - m.vx, f.vy - m.vy, f.vz - m.vz);
+  }
+  private mirror(f: Fighter, vx: number, vy: number, vz: number) {
+    Object.assign(f.body.mirror, { x: f.x, y: f.y, z: f.z, vx, vy, vz });
+  }
+
+  /** After the fight the rules rest, but bodies do not. */
+  private still = false;
+  idle(dt: number) {
+    this.still = true;
+    this.flesh(dt);
+    this.still = false;
+  }
+
+  /** Moves the bodies of all who are not knocked down, and lets bodies touch. */
+  private flesh(dt: number) {
+    this.time += dt;
+    for (const f of this.fighters) {
+      const { body } = f;
+      const size = f.giant ? 1.6 : LARGE;
+      body.size += (size - body.size) * Math.min(1, dt * 8);
+      if (slack(f)) {
+        // `tumble` has moved it. After the fight only this runs.
+        if (this.still || body.fresh) this.tumble(f, dt);
+        continue;
+      }
+      if (f.state === 'out') {
+        // Falls on, out of sight.
+        if (body.at('hipL')[1] > this.arena.deep - 9) body.step(dt, f, { aim: aim(f, this.time, false), tone: 0.05, hold: 0, blocks: null, grip: 0 });
+        continue;
+      }
+      if (f.ground) body.walk += Math.min(Math.hypot(f.vx, f.vz), 8) * dt * 2.1;
+      const m = body.mirror;
+      // Someone who vanishes takes the body along.
+      if (Math.hypot(f.x - m.x, f.y - m.y, f.z - m.z) > 1) body.shift(f.x - m.x, f.y - m.y, f.z - m.z);
+      body.tone = Math.min(1, body.tone + dt * 2.2);
+      body.step(dt, f, this.drive(f));
+      this.mirror(f, ...body.speed());
+    }
+    if (!dt) return;
+    const solid = this.fighters.filter((f) => f.state !== 'out' && !this.under(f));
+    for (let i = 0; i < solid.length; i++)
+      for (let j = i + 1; j < solid.length; j++) {
+        const [a, b] = [solid[i]!, solid[j]!];
+        if (a.holding !== b && b.holding !== a) Ragdoll.bump(a.body, b.body, a.char.weight, b.char.weight);
+      }
+  }
+  private drive(f: Fighter): Drive {
+    const { tone } = f.body;
+    const all = { aim: aim(f, this.time, this.over && this.winner === f), tone, hold: 1, blocks: this.under(f) ? null : this.blocks, grip: 0 };
+    if (f.state === 'held') {
+      // Hangs in the hands of the other; whoever is awake kicks about.
+      return { ...all, tone: f.daze >= 100 ? 0.12 : 0.6, hold: 0.8, blocks: null };
+    }
+    if (f.state === 'ledge' && f.ledge) {
+      const [c, s] = [Math.cos(f.heading), Math.sin(f.heading)];
+      const hand = (k: number): [number, number, number] => [f.x + c * 0.5 - s * k, f.ledge!.block.top + 0.09, f.z + s * 0.5 + c * k];
+      return { ...all, tone: 0.3, hold: 0.08, pins: [['handL', hand(-0.24)], ['handR', hand(0.24)]] };
+    }
+    if (f.holding) {
+      const o = f.holding.body;
+      const [hip, chest] = [o.mid('hip'), o.mid('shoulder')];
+      const left = f.body.at('shoulderL');
+      const near = (p: number[]) => Math.hypot(p[0]! - left[0], p[2]! - left[2]);
+      const low = (p: [number, number, number]): [number, number, number] => [p[0], p[1] - 0.2, p[2]];
+      return { ...all, reach: near(hip) < near(chest) ? [['handL', low(hip)], ['handR', low(chest)]] : [['handL', low(chest)], ['handR', low(hip)]] };
+    }
+    return all;
+  }
+
   private move(f: Fighter, dt: number) {
     const g = f.ground;
-    if (g) {
-      if (g.spin) {
-        const a = g.spin * dt;
-        const [x, z] = [f.x - g.x, f.z - g.z];
-        f.x = g.x + x * Math.cos(a) - z * Math.sin(a);
-        f.z = g.z + x * Math.sin(a) + z * Math.cos(a);
-        f.heading += a;
-      }
-      f.x += g.dx + (g.belt ?? 0) * dt;
-      f.z += g.dz;
-    }
-    if (f.state !== 'free' && f.ground) {
-      const k = Math.max(0, 1 - dt * (g?.ice ? 0.7 : 4.5));
-      f.vx *= k;
-      f.vz *= k;
-    }
+    this.ride(f, dt);
     const was = f.y;
     f.vy -= GRAVITY * dt * (f.glide && f.vy < 0 ? 0.3 : 1);
     f.x += f.vx * dt;
@@ -706,7 +815,10 @@ export class Fight {
     this.fence(f);
     const b = this.floor(f.x, f.z, was + 0.3);
     if (b && f.vy <= 0 && f.y <= b.top + (g ? 0.05 : 0)) {
-      if (!g && f.vy < -9) this.shout('land', f.x, b.top, f.z);
+      if (!g && f.vy < -9) {
+        this.shout('land', f.x, b.top, f.z);
+        f.body.tone = Math.min(f.body.tone, 0.5);
+      }
       f.y = b.top;
       f.vy = 0;
       f.ground = b;
@@ -791,6 +903,8 @@ export class Fight {
   private out(f: Fighter) {
     this.release(f);
     Object.assign(f, { state: 'out', outAt: this.clock, act: null, item: null, ledge: null });
+    // Who has won already may fall as deep as they like.
+    if (this.over && this.winner === f) return this.shout('out', f.x, this.arena.deep, f.z);
     if (f.by && f.by.who !== f) f.by.who.kos++;
     this.shout('out', f.x, this.arena.deep, f.z, `${f.who.name} ist raus`, 1.2);
   }
