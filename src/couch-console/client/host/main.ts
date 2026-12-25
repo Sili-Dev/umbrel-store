@@ -7,6 +7,7 @@ import { MAX_PLAYERS } from '../../shared/protocol.ts';
 import { blocked, crowd, GAMES } from '../games/registry.ts';
 import type { HostGame, ShellInput, ShellView } from '../games/types.ts';
 import { h, pawn } from '../lib/dom.ts';
+import { outdated, renew } from '../lib/fresh.ts';
 import { connect } from '../lib/net.ts';
 // From the start, so that a click in the menu counts for the games.
 import '../lib/sound.ts';
@@ -20,6 +21,8 @@ let state: 'connecting' | 'taken' | 'lost' | 'ok' = 'connecting';
 /** A game that was running before this page was reloaded. */
 let pending: { id: string; state: unknown } | null = null;
 let takeBack = false;
+/** The build to change to as soon as no game is running. */
+let newer: string | null = null;
 let running: { id: string; game: HostGame | null; root: HTMLElement } | null = null;
 
 const net = connect({
@@ -38,6 +41,10 @@ const leader = () => players.find((p) => p.connected) ?? null;
 
 function message(m: ToClient) {
   switch (m.t) {
+    case 'build':
+      newer = outdated(m.id) ? m.id : null;
+      if (newer && !running) renew(newer);
+      break;
     case 'host-ok': {
       app.classList.remove('offline');
       const first = state !== 'ok';
@@ -148,7 +155,7 @@ function stop(home = true) {
   running?.game?.destroy();
   running = null;
   tab.set('cc-game', null);
-  if (!home) return;
+  if (!home || (newer && renew(newer))) return;
   renderHome();
   sendViews();
 }
