@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test';
+import { join, openHost, shot } from './helpers.ts';
+
+test.afterEach(async ({ browser }) => {
+  for (const c of browser.contexts()) await c.close();
+});
+
+async function open(anna: Page) {
+  await anna.getByRole('button', { name: 'Helden unter Strom' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+}
+const press = (p: Page, name: string) => p.getByRole('button', { name }).first().dispatchEvent('pointerdown');
+
+test('two phones choose heroes and fight each other', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+
+  // Nobody shares a hero.
+  await anna.getByRole('button', { name: 'Gammageddon' }).click();
+  await expect(anna.getByRole('heading', { name: 'Gammageddon', exact: true })).toBeVisible();
+  await expect(ben.getByRole('button', { name: 'Gammageddon' })).toBeDisabled();
+  await ben.getByRole('button', { name: 'Webstrike' }).click();
+  await expect(host.locator('.arena .name')).toHaveText([/Anna.*Gammageddon/, /Ben.*Webstrike/]);
+  // Only the leader chooses the mode.
+  await expect(ben.getByRole('button', { name: 'Gegen Magna Carta' })).toHaveCount(0);
+  await expect(host.locator('.how')).toContainText('2 Computer machen mit');
+  await shot(host, 'heroes-lobby'); await shot(anna, 'phone-heroes-lobby'); await shot(ben, 'phone-heroes-lobby-portrait');
+  await anna.getByRole('button', { name: 'Kampf starten' }).click();
+
+  await expect(host.locator('.card')).toHaveCount(4);
+  await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
+  await press(anna, 'Heben');
+  // Whatever is near, he lifts it; the same button throws it, and then has to recharge.
+  await expect(anna.locator('.power')).toHaveText('Werfen', { timeout: 30_000 });
+  await press(anna, 'Werfen');
+  await expect(anna.locator('.power')).toHaveClass(/wait/, { timeout: 30_000 });
+  await shot(host, 'heroes-fight'); await shot(anna, 'phone-heroes'); await shot(ben, 'phone-heroes-portrait');
+
+  // The stick moves Ben's hero.
+  const at = () => host.locator('.arena .name', { hasText: 'Ben' }).evaluate((e) => (e as HTMLElement).style.transform);
+  const before = await at();
+  const b = (await ben.locator('.stick').boundingBox())!;
+  await ben.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await ben.mouse.down();
+  await ben.mouse.move(b.x + b.width / 2 - 50, b.y + b.height / 2, { steps: 3 });
+  await expect.poll(at).not.toBe(before);
+  await ben.mouse.up();
+
+  await anna.getByRole('button', { name: 'Menü' }).click();
+  await anna.getByRole('button', { name: 'Spiel für alle beenden' }).click();
+  await expect(host.locator('.home')).toBeVisible();
+});
+
+test('one volunteers as Magna Carta, and a phone that leaves is taken over', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await anna.getByRole('button', { name: 'Gegen Magna Carta' }).click();
+  await expect(host.locator('.where')).toContainText('Den Bösewicht spielt der Computer');
+  await anna.getByRole('button', { name: 'Jemand von uns' }).click();
+  await ben.getByRole('button', { name: 'Ich will der Bösewicht sein' }).click();
+  await expect(host.locator('.where')).toContainText('Bösewicht wird: Ben');
+  await shot(anna, 'phone-heroes-boss-lobby');
+  await anna.getByRole('button', { name: 'Kampf starten' }).click();
+
+  await expect(host.locator('.bossbar')).toContainText('Magna Carta (Ben)');
+  await expect(host.locator('.card')).toHaveCount(4);
+  await expect(ben.getByRole('button', { name: 'Arie' })).toBeVisible();
+  await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
+  await shot(ben, 'phone-magna'); await shot(host, 'heroes-boss');
+  await ben.context().close();
+  await expect(host.locator('.bossbar span')).toHaveText(/^Magna Carta · Akt/, { timeout: 30_000 });
+});

@@ -1,12 +1,13 @@
-// Draws the pictures of Wabbel-Wrestling anew: `node tools/art.mjs` in src/couch-console.
+// Draws the pictures of Wabbel-Wrestling and Helden unter Strom anew: `node tools/art.mjs` in src/couch-console.
+// One game only: `node tools/art.mjs heroes`.
 // Needed after a change to the figures or the maps.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
-const out = fileURLToPath(new URL('../client/games/wrestle/art/', import.meta.url));
-mkdirSync(out, { recursive: true });
+const games = fileURLToPath(new URL('../client/games/', import.meta.url));
+for (const g of ['wrestle', 'heroes']) mkdirSync(`${games}${g}/art`, { recursive: true });
 const server = await createServer({ server: { port: 5198, strictPort: true }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -26,7 +27,8 @@ async function picture(name, w, h, query, small = 1, quality = 0.86) {
     x.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL('image/webp', q);
   }, [`data:image/png;base64,${png.toString('base64')}`, small, quality]);
-  writeFileSync(`${out}${name}.webp`, Buffer.from(data.split(',')[1], 'base64'));
+  const [game, file] = name.includes('/') ? name.split('/') : ['wrestle', name];
+  writeFileSync(`${games}${game}/art/${file}.webp`, Buffer.from(data.split(',')[1], 'base64'));
   await page.close();
   console.log(name);
 }
@@ -36,6 +38,8 @@ const jobs = [
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((c) => [`crew-${c}`, 2048, 256, `color=${c}`]),
   ...['dach', 'laster', 'wurst', 'eis', 'karussell', 'schiff', 'torte', 'baum', 'flipper'].map((id, i) => [`map-${id}`, 480, 300, `map=${i}&plain&n=${id === 'baum' ? 8 : 4}&t=3`, 0.75, 0.8]),
   ['cover', 600, 720, 'cover', 1, 0.85],
+  ['heroes/crew', 2048, 256, 'heroes&crew', 1, 0.88],
+  ['heroes/cover', 600, 720, 'heroes&cover', 1, 0.85],
 ].filter(([n]) => !only.length || only.some((o) => n.startsWith(o)));
 // A few at a time.
 const queue = [...jobs];

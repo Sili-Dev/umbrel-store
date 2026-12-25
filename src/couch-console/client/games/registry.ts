@@ -1,5 +1,6 @@
 import type { GameInfo } from './types.ts';
 import drawCover from './draw/cover.svg';
+import heroesCover from './heroes/art/cover.webp';
 import kartCover from './kart/cover.svg';
 import wrestleCover from './wrestle/art/cover.webp';
 
@@ -33,6 +34,16 @@ export const GAMES: GameInfo[] = [
     cover: wrestleCover,
     host: () => import('./wrestle/host.ts'),
     phone: () => import('./wrestle/phone.ts'),
+  },
+  {
+    id: 'heroes',
+    name: 'Helden unter Strom',
+    tagline: 'Acht Superhelden, eine Stadt voller Neon. Gegeneinander oder zusammen gegen Magna Carta.',
+    min: 1,
+    max: 8,
+    cover: heroesCover,
+    host: () => import('./heroes/host.ts'),
+    phone: () => import('./heroes/phone.ts'),
   },
 ];
 
