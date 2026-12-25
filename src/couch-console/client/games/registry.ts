@@ -27,7 +27,7 @@ export const GAMES: GameInfo[] = [
   {
     id: 'wrestle',
     name: 'Wabbel-Wrestling',
-    tagline: 'Acht Wackelkämpfer, fünf Maps. Wer oben bleibt, gewinnt.',
+    tagline: 'Acht Wackelkämpfer, neun Maps. Wer oben bleibt, gewinnt.',
     min: 1,
     max: 8,
     cover: wrestleCover,

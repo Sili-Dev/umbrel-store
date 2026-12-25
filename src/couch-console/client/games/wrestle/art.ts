@@ -45,6 +45,8 @@ async function map() {
 /** Three of them on the lorry: one hangs, one swings a chicken, one flies. */
 function cover() {
   const f = new Fight(ARENAS[1]!, [[0, 0], [3, 1], [6, 2], [1, 5]].map(([char, color], i) => ({ id: i, name: '', color: color!, human: false, char: char! })));
+  // The boards would hide the one who hangs.
+  f.blocks = f.blocks.filter((b) => b.look !== 'board');
   const scene = new Scene();
   Object.assign(document.body.style, { width: `${w}px`, height: `${h}px`, position: 'relative' });
   document.body.append(scene.el);
@@ -53,15 +55,16 @@ function cover() {
   scene.el.querySelector('.over')!.remove();
   const [a, b, c, d] = f.fighters;
   const top = f.blocks[2]!;
-  Object.assign(a!, { x: -1.3, z: 4.4, y: 0, ground: top, heading: 0.25, item: { kind: 'chicken', uses: 5 }, act: { move: 'swing', t: 0.12, long: 9, done: true, hit: new Set() } });
-  Object.assign(b!, { x: 1.35, z: 4.2, y: 0.5, ground: null, air: 1, heading: 2.4, state: 'free' });
-  Object.assign(c!, { x: 0.3, z: 6.45, y: -1.5, ground: null, heading: -Math.PI / 2, state: 'ledge', t: 9 });
-  Object.assign(d!, { x: 0.2, z: 2, y: 0, ground: top, heading: 1.2, act: { move: 'grab', t: 0.12, long: 9, done: true, hit: new Set() } });
+  const edge = top.z + top.hz;
+  Object.assign(a!, { x: -1.3, z: edge - 1.7, y: 0, ground: top, heading: 0.25, item: { kind: 'chicken', uses: 5 }, act: { move: 'swing', t: 0.12, long: 9, done: true, hit: new Set() } });
+  Object.assign(b!, { x: 1.35, z: edge - 1.9, y: 0.5, ground: null, air: 1, heading: 2.4, state: 'free' });
+  Object.assign(c!, { x: 0.3, z: edge + 0.35, y: -1.5, ground: null, heading: -Math.PI / 2, state: 'ledge', t: 9 });
+  Object.assign(d!, { x: 0.2, z: edge - 4.1, y: 0, ground: top, heading: 1.2, act: { move: 'grab', t: 0.12, long: 9, done: true, hit: new Set() } });
   for (let i = 0; i < 50; i++) {
     f.idle(1 / 60);
     scene.render(1 / 60);
   }
-  scene.close(0, 1.5, 4.2, 13);
+  scene.close(0, 1.5, edge - 1.9, 13);
 }
 
 /** All characters side by side in one colour, or one of them in a pose. */

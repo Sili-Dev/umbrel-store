@@ -7,7 +7,7 @@ controllers: scan the QR code, pick a name and a colour, play. Nothing to instal
 |------|---------|--|
 | Stille Kritzelpost | 3–8 | Write, draw, guess, and watch the stories fall apart |
 | Seifenkisten-Cup | 1–8, four at a time | 3D kart race on a split screen with bots, items and drifting |
-| Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, five maps, a special for each animal, music and sound |
+| Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, nine maps that grow with the crowd, a special for each animal, music and sound |
 
 ## How it works
 

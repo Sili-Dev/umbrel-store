@@ -70,6 +70,34 @@ export const SONGS = {
     a: { chords: 'Dm Dm Gm Gm A A Dm Dm', tune: 'a4.4 d5.4 f5.4 | a5.8 f5.4 | g5.4 f5.4 d5.4 | bb4.8 d5.4 | c#5.4 e5.4 g5.4 | bb5.8 a5.4 | f5.4 e5.4 d5.4 | d5.8 -.4' },
     b: { chords: 'F F C C Gm A Dm Dm', tune: 'c5.4 f5.4 a5.4 | c6.8 a5.4 | g5.4 e5.4 c5.4 | e5.8 g5.4 | bb5.4 a5.4 g5.4 | e5.4 g5.4 c#5.4 | d5.4 f5.4 a5.4 | d5.8 -.4' },
   },
+  // A shanty, in six eight.
+  schiff: {
+    bpm: 150, lead: 'accordion', second: 'fiddle', comp: 'guitar', low: 'tuba',
+    compBar: '....x.....x.', lowBar: '1.....5.....', kick: 'x.....x.....', snare: '....x.....xx', hat: '..x...x...x.',
+    a: { chords: 'Em D Em Bm', tune: 'e4.4 g4.2 b4.4 a4.2 | a4.4 f#4.2 d4.4 f#4.2 | g4.4 b4.2 e5.4 d5.2 | b4.4 a4.2 f#4.6' },
+    b: { chords: 'G D C Bm', tune: 'd5.4 b4.2 g4.4 b4.2 | a4.4 d5.2 f#5.6 | e5.4 d5.2 c5.4 e5.2 | d5.4 b4.2 f#4.6' },
+  },
+  // Sweet and bouncy.
+  torte: {
+    bpm: 128, swing: 0.3, lead: 'chime', second: 'accordion', comp: 'pluck', low: 'tuba',
+    compBar: '..x...x...x...x.', lowBar: '1...5...1...5...', kick: 'x.......x.......', snare: '....x.......x...', hat: '..x...x...x...x.',
+    a: { chords: 'F Dm Bb C', tune: 'c5.2 a4.2 c5.2 f5.2 e5.2 f5.2 a5.4 | f5.2 d5.2 a4.4 d5.4 f5.4 | d5.2 bb4.2 d5.2 f5.2 g5.4 f5.4 | e5.2 g5.2 e5.2 d5.2 c5.6 -.2' },
+    b: { chords: 'Bb F G C', tune: 'bb5.4 f5.4 d5.4 f5.4 | a5.4 f5.4 c5.6 -.2 | b4.2 d5.2 g5.4 f5.4 d5.4 | e5.4 g5.4 c5.6 -.2' },
+  },
+  // Drums in the woods.
+  baum: {
+    bpm: 118, lead: 'pluck', second: 'banjo', comp: 'pluck', low: 'bass',
+    compBar: '..5..8....5..8..', lowBar: '1..1....5..1....', kick: 'x..x..x...x.x...', snare: '....x..x....x.x.', hat: 'x.xxx.xxx.xxx.xx',
+    a: { chords: 'Am G Am Em', tune: 'a4.2 c5.1 d5.3 e5.2 d5.2 c5.2 a4.4 | g4.2 b4.1 d5.3 g5.2 d5.4 b4.4 | a4.2 c5.1 d5.3 e5.2 g5.4 e5.4 | d5.3 b4.3 g4.2 e4.6 -.2' },
+    b: { chords: 'F G C Am', tune: 'a5.3 f5.3 c5.2 f5.4 a5.4 | g5.3 d5.3 b4.2 d5.6 -.2 | e5.3 g5.3 c5.2 e5.4 g5.4 | a5.4 e5.2 c5.2 a4.6 -.2' },
+  },
+  // An arcade machine.
+  flipper: {
+    bpm: 156, lead: 'lead', second: 'organ', comp: 'pluck', low: 'bass',
+    compBar: '1.3.5.8.5.3.5.8.', lowBar: '1.1.8.1.1.1.8.1.', kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.',
+    a: { chords: 'Am F C G', tune: 'a4.2 e5.2 a5.2 e5.2 c5.2 e5.2 a5.4 | f4.2 c5.2 f5.2 c5.2 a4.2 c5.2 f5.4 | g4.2 e5.2 g5.2 e5.2 c5.2 e5.2 g5.4 | b4.2 d5.2 g5.2 d5.2 b4.4 -.4' },
+    b: { chords: 'Dm Am E Am', tune: 'd5.4 f5.4 a5.4 f5.4 | e5.4 c5.4 a4.6 -.2 | g#4.4 b4.4 e5.4 g#5.4 | a5.6 e5.2 a4.6 -.2' },
+  },
 } satisfies Record<string, Song>;
 export type SongName = keyof typeof SONGS;
 

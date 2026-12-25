@@ -14,7 +14,7 @@ wer runterfällt ist raus. Von Gang Beasts kommt nur das Spielgefühl; Figuren, 
 - **Steuerung:** Stick, Schlag, Greifen, Springen, Spezial. An Kanten hält man sich fest.
 - **Kombos:** Schlag-Schlag-Schlag Kinnhaken · Schlag-Schlag-Greifen Suplex · Schlag-Schlag-Springen Salto-Kick ·
   Springen-Schlag Ellbogen-Bombe · Springen-Greifen Flugangriff · beim Festhalten: Schlag Kopfnuss, Greifen Wurf, Springen Rammbock.
-- **8 Charaktere, 6 Items, 5 Maps:** siehe `chars.ts`, `sim.ts`, `arenas.ts`.
+- **8 Charaktere, 6 Items, 9 Maps:** siehe `chars.ts`, `sim.ts`, `arenas.ts`.
 - **Eine gemeinsame Kamera** statt geteiltem Bild: bei 8 Leuten sonst zu klein.
 
 - **Echte Tiere, keine Kostüme** (Wunsch nach dem ersten Entwurf, der dem Vorbild zu ähnlich sah): Körperform,

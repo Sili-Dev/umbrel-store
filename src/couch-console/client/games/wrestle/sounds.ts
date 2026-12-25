@@ -226,6 +226,23 @@ const SOUNDS = {
     k.tone({ wave: 'sawtooth', from: 72, to: 58, long: 1, vol: 0.9, shake: [19, 26], mouth: 300 });
     k.noise({ from: 900, to: 300, q: 5, long: 0.9, vol: 0.5 });
   },
+  cannon: (k) => {
+    k.tone({ from: 140, to: 30, long: 0.7, vol: 1 });
+    k.noise({ from: 2600, to: 90, long: 0.6, vol: 0.9 });
+  },
+  bumper: (k) => {
+    k.tone({ wave: 'square', from: 880, to: 1320, long: 0.12, vol: 0.22 });
+    k.tone({ wave: 'triangle', from: 1760, at: 0.03, long: 0.3, vol: 0.3, attack: 0.002 });
+    k.tone({ from: 190, to: 70, long: 0.12, vol: 0.6 });
+  },
+  flip: (k) => {
+    k.tone({ from: 260, to: 80, long: 0.09, vol: 0.7 });
+    k.noise({ type: 'bandpass', from: 1500, to: 600, q: 2, long: 0.07, vol: 0.9 });
+  },
+  /** The ball is lost. */
+  drain: (k) => {
+    for (const [i, f] of [660, 520, 390, 260].entries()) k.tone({ wave: 'square', from: f, to: f * 0.94, at: i * 0.13, long: 0.14, vol: 0.2 });
+  },
   crash: (k) => {
     k.tone({ from: 95, to: 35, at: 0.35, long: 0.4, vol: 0.7 });
     for (const at of [0.35, 0.44, 0.58]) k.noise({ type: 'bandpass', from: 1600, to: 600, q: 2, at, long: 0.13, vol: 0.5 });

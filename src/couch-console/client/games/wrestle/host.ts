@@ -105,8 +105,7 @@ export default function create(ctx: HostCtx): HostGame {
       const per = Math.ceil(people.length / rows);
       const row = Math.floor(i / per);
       const inRow = row ? people.length - per : per;
-      // Where the rows are: on both lorries, or in front of the pillar.
-      const [back, front] = fight.arena.id === 'laster' ? [-3.5, 3.5] : fight.arena.id === 'karussell' ? [2, 4] : [-1.7, 1.7];
+      const [back, front] = fight.arena.rows?.(fight.grow, people.length) ?? [-1.7, 1.7];
       const x = ((i % per) - (inRow - 1) / 2) * 2.7 + (rows > 1 && !row ? 0.7 : 0);
       const z = rows === 1 || row ? front : back;
       const at = fight.floor(x, z, 9);

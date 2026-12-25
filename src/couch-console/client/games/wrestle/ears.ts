@@ -1,4 +1,4 @@
-import { PRESS_EVERY } from './arenas.ts';
+import { BALL_WARN, PRESS_EVERY } from './arenas.ts';
 import type { Fight, Fighter, Item, Move, State } from './sim.ts';
 import type { SoundName } from './sounds.ts';
 
@@ -7,7 +7,7 @@ export type Cue = { name: SoundName; x: number; size: number } | { cry: number; 
 
 const SHOUTS: Record<string, SoundName> = {
   hit: 'smack', bang: 'thud', miss: 'swish', hop: 'hop', boom: 'boom', grab: 'grab', break: 'break', puff: 'puff', dig: 'dig', ko: 'stars',
-  flat: 'squash', land: 'land', rope: 'rope', press: 'press', take: 'take', yum: 'munch', slip: 'slip', blast: 'blast',
+  flat: 'squash', land: 'land', rope: 'rope', press: 'press', take: 'take', yum: 'munch', slip: 'slip', blast: 'blast', bump: 'bumper',
 };
 const WORDS: Record<string, SoundName> = { Klonk: 'clonk', Quietsch: 'squeak', Bonk: 'clonk', 'Riesig!': 'grow' };
 const MOVES: Partial<Record<Move, SoundName>> = {
@@ -15,7 +15,7 @@ const MOVES: Partial<Record<Move, SoundName>> = {
   zunge: 'tongue', sturm: 'stampede', pups: 'fart', dusche: 'water', flatter: 'flap', rutschen: 'slide',
 };
 /** What waits below. */
-const DEEP: Record<string, SoundName> = { eis: 'splash', karussell: 'sizzle', wurst: 'grinder', dach: 'crash', laster: 'crash' };
+const DEEP: Record<string, SoundName> = { eis: 'splash', karussell: 'sizzle', wurst: 'grinder', dach: 'crash', laster: 'crash', schiff: 'splash', torte: 'splash', baum: 'crash', flipper: 'drain' };
 
 /** Turns what happens in a fight into cues. The rules know nothing of it, like of the picture. */
 export class Ears {
@@ -26,6 +26,8 @@ export class Ears {
   private cracks = 0;
   private sign = Infinity;
   private press = 0;
+  private ball = { at: Infinity, wait: 0 };
+  private flip = 0;
 
   constructor(fight: Fight) {
     this.fight = fight;
@@ -74,6 +76,17 @@ export class Ears {
       if (z.kind === 'press') {
         if (z.t > PRESS_EVERY - 1.2 && this.press <= PRESS_EVERY - 1.2) add('hiss', 0);
         this.press = z.t;
+      }
+      if (z.kind === 'ball') {
+        // The fuse while one can still step aside, the shot, then the wind of it.
+        if (z.wait < BALL_WARN && this.ball.wait >= BALL_WARN) add('hiss', z.x);
+        if (z.wait <= 0 && this.ball.wait > 0) add('cannon', z.x);
+        if (z.at > -25 && this.ball.at <= -25) add('zoom', z.x);
+        this.ball = { at: z.at, wait: z.wait };
+      }
+      if (z.kind === 'flip') {
+        if (z.t < this.flip) add('flip', 0);
+        this.flip = z.t;
       }
     }
     return cues;

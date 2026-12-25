@@ -62,6 +62,21 @@ describe('what is heard', () => {
     expect(press.indexOf('hiss')).toBeGreaterThanOrEqual(0);
     expect(press.indexOf('press')).toBeGreaterThan(press.indexOf('hiss'));
   });
+  it('the cannon and the flippers announce themselves', () => {
+    const ship = names(hear(setup(['kalle', 'inge'], 'schiff'), 11));
+    const at = ['hiss', 'cannon', 'zoom'].map((n) => ship.indexOf(n as 'hiss'));
+    expect(at[0]).toBeGreaterThanOrEqual(0);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(names(hear(setup(['kalle', 'inge'], 'flipper'), 4))).toContain('flip');
+  });
+  it('every map has a sound for those who fall', () => {
+    for (const a of ARENAS) {
+      const f = setup(['kalle', 'inge'], a.id);
+      const ears = new Ears(f);
+      f.shout('out', 0, 0, 0);
+      expect(ears.listen(), a.id).toHaveLength(1);
+    }
+  });
   it.each(ARENAS.map((a, i) => [a.id, a, i] as const))('knows a sound for all that happens in a real fight: %s', (_, arena, i) => {
     const rng = seeded(i + 5);
     const f = new Fight(arena, CHARS.map((c, n) => ({ id: n, name: c.name, color: n, human: false, char: n })), rng);

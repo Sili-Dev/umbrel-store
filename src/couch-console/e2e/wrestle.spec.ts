@@ -36,11 +36,11 @@ test('two phones choose, fight a round and leave', async ({ browser }) => {
   await expect(anna.locator('.special')).toHaveClass(/wait/, { timeout: 30_000 });
   await shot(host, 'wrestle-fight');
 
-  // Anna keeps running to the front, off the lorry. She hangs there, then she is out.
+  // Anna keeps running to the front and past the boards, off the lorry. She hangs there, then she is out.
   const b = (await anna.locator('.stick').boundingBox())!;
   await anna.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await anna.mouse.down();
-  await anna.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 60, { steps: 3 });
+  await anna.mouse.move(b.x + b.width / 2 - 40, b.y + b.height / 2 + 45, { steps: 3 });
   await expect(anna.locator('.hint')).toHaveText(/Du bist raus/, { timeout: 90_000 });
   await anna.mouse.up();
 

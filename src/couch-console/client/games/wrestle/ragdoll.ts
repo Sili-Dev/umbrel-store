@@ -121,7 +121,7 @@ export class Ragdoll {
 
   /** All of it moves over there. */
   shift(x: number, y: number, z: number) {
-    for (const a of [this.p, this.was]) for (let i = 0; i < N * 3; i += 3) [a[i], a[i + 1], a[i + 2]] = [a[i]! + x, a[i + 1]! + y, a[i + 2]! + z];
+    for (const a of [this.p, this.was, this.goal]) for (let i = 0; i < N * 3; i += 3) [a[i], a[i + 1], a[i + 2]] = [a[i]! + x, a[i + 1]! + y, a[i + 2]! + z];
   }
   shove(x: number, y: number, z: number) {
     for (let i = 0; i < N * 3; i += 3) [this.v[i], this.v[i + 1], this.v[i + 2]] = [this.v[i]! + x, this.v[i + 1]! + y, this.v[i + 2]! + z];

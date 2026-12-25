@@ -1,4 +1,4 @@
-import type { Arena, Block, Hazard, Ropes } from './arenas.ts';
+import { grow, type Arena, type Block, type Hazard, type Ropes } from './arenas.ts';
 import { CHARS, type Char, type SpecialId } from './chars.ts';
 import { aim } from './poses.ts';
 import { LARGE, Ragdoll, type Drive } from './ragdoll.ts';
@@ -139,18 +139,21 @@ export class Fight {
   over = false;
   winner: Fighter | null = null;
   arena: Arena;
+  /** How much the map has grown for so many fighters. */
+  grow: number;
   rng: () => number;
 
   constructor(arena: Arena, who: Who[], rng: () => number = Math.random) {
     this.arena = arena;
     this.rng = rng;
     Object.assign(this, { blocks: [], hazards: [] });
-    const made = arena.make();
+    this.grow = grow(who.length);
+    const made = arena.make(this.grow, who.length);
     this.blocks = made.blocks;
     this.ropes = made.ropes;
     this.hazards = made.hazards;
     this.fighters = who.map((w, i) => {
-      const [x, z] = arena.spawn(i, who.length);
+      const [x, z] = arena.spawn(i, who.length, this.grow);
       const char = CHARS[w.char] ?? CHARS[0]!;
       return {
         who: w, char, body: new Ragdoll(char), x, y: this.floor(x, z, 9)?.top ?? 0, z, vx: 0, vy: 0, vz: 0, heading: Math.atan2(-z, -x), state: 'free', t: 0, ground: null, air: 0,
@@ -519,8 +522,9 @@ export class Fight {
           if (!o) break;
           // Behind the back, or beside if there is no floor.
           const at = [Math.PI, Math.PI / 2, -Math.PI / 2, 0].map((w) => [o.x + Math.cos(o.heading + w) * 1.15, o.z + Math.sin(o.heading + w) * 1.15] as const).find(([x, z]) => {
-            const b = this.floor(x, z, o.y + 0.4);
-            return b && b.top > o.y - 1;
+            // The highest one, so as not to end up inside a wall or a post.
+            const b = this.floor(x, z, Infinity);
+            return b && b.top > o.y - 1 && b.top < o.y + 0.4;
           });
           if (!at) break;
           Object.assign(f, { x: at[0], z: at[1], y: o.y, heading: Math.atan2(o.z - at[1], o.x - at[0]), vx: 0, vz: 0 });
@@ -690,7 +694,7 @@ export class Fight {
     const [nx, nz] = this.normal(b, f.x, f.z);
     const edge = b.round ? { x: b.x + nx * (b.hx + 0.35), z: b.z + nz * (b.hx + 0.35) } : { x: nx ? b.x + nx * (b.hx + 0.35) : f.x, z: nz ? b.z + nz * (b.hz + 0.35) : f.z };
     f.clings++;
-    Object.assign(f, { ...edge, y: b.top - 1.5, vx: 0, vy: 0, vz: 0, state: 'ledge', t: [2.6, 1.6, 0.9][f.clings - 1], act: null, heading: Math.atan2(-nz, -nx), ledge: { block: b, ox: edge.x - b.x, oz: edge.z - b.z } });
+    Object.assign(f, { ...edge, y: b.top - 1.5, vx: 0, vy: 0, vz: 0, state: 'ledge', t: [2.6, 1.6, 0.9][Math.min(3, Math.ceil(f.clings)) - 1], act: null, heading: Math.atan2(-nz, -nx), ledge: { block: b, ox: edge.x - b.x, oz: edge.z - b.z } });
     if (f.item) this.lose(f);
   }
 
@@ -707,8 +711,8 @@ export class Fight {
       f.z = g.z + x * Math.sin(a) + z * Math.cos(a);
       f.heading += a;
     }
-    f.x += g.dx + (g.belt ?? 0) * dt;
-    f.z += g.dz;
+    f.x += g.dx + ((g.belt ?? 0) + (g.slide?.[0] ?? 0)) * dt;
+    f.z += g.dz + (g.slide?.[1] ?? 0) * dt;
   }
 
   /** Knocked down: here the body decides where the fighter is, not the other way round. */
@@ -935,7 +939,7 @@ export class Fight {
     this.nextItem -= dt;
     if (this.nextItem <= 0 && this.items.length < 5) {
       this.nextItem = 5 + this.rng() * 4;
-      const firm = this.blocks.filter((b) => !b.gone && b.crack === undefined && b.hx > 2);
+      const firm = this.blocks.filter((b) => !b.gone && b.crack === undefined && !b.thin && b.hx > 2);
       const b = firm[Math.floor(this.rng() * firm.length)];
       if (b) {
         const a = this.rng() * Math.PI * 2;
@@ -958,7 +962,8 @@ export class Fight {
         i.x = g.x + x * Math.cos(a) - z * Math.sin(a);
         i.z = g.z + x * Math.sin(a) + z * Math.cos(a);
       }
-      i.x += g.dx + (g.belt ?? 0) * dt;
+      i.x += g.dx + ((g.belt ?? 0) + (g.slide?.[0] ?? 0)) * dt;
+      i.z += g.dz + (g.slide?.[1] ?? 0) * dt;
       const k = Math.max(0, 1 - dt * 6);
       i.vx *= k;
       i.vz *= k;
