@@ -94,8 +94,9 @@ input, textarea { width: 100%; padding: .75em .9em; border: 3px solid var(--ink)
 .phone #app { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .top { display: flex; align-items: center; gap: .6rem; padding: .5rem .8rem; flex: none; }
 .top .pawn { height: 1.9rem; } .top b { flex: 1; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.more { width: 44px; height: 44px; display: grid; place-items: center; margin: -.3rem; }
+.more, .full { width: 44px; height: 44px; display: grid; place-items: center; margin: -.3rem; }
 .more i { width: 22px; height: 16px; border-block: 3px solid; position: relative; } .more i::after { content: ''; position: absolute; inset: 3.5px 0 auto; border-top: 3px solid; }
+.full svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 3; }
 .page { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 1.1rem; padding: 1.2rem; text-align: center; }
 .page h1 { font-size: 2.2rem; } .phone:not(.seated) .page { color: var(--paper); } .page p { font-size: 1.1rem; font-weight: 600; max-width: 26rem; } .page .big { font-size: 1.4rem; font-weight: 700; }
 .page > .slab, .joinform .slab { width: 100%; max-width: 24rem; color: var(--ink); font-size: 1.5rem; }
