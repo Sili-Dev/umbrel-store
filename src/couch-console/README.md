@@ -7,7 +7,7 @@ controllers: scan the QR code, pick a name and a colour, play. Nothing to instal
 |------|---------|--|
 | Stille Kritzelpost | 3–8 | Write, draw, guess, and watch the stories fall apart |
 | Seifenkisten-Cup | 1–8, four at a time | 3D kart race on a split screen with bots, items and drifting |
-| Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, five maps, a special for each animal |
+| Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, five maps, a special for each animal, music and sound |
 
 ## How it works
 
@@ -26,10 +26,12 @@ Each game runs in the browser of the big screen and tells every phone what to sh
 2. List it in `client/games/registry.ts`.
 
 Keep the rules in a file of their own without any DOM, like `draw/logic.ts` or
-`kart/sim.ts`, so they can be tested. Two things to know:
+`kart/sim.ts`, so they can be tested. Three things to know:
 
 - Phones reach the app over plain HTTP. Motion sensors, wake lock and
   `crypto.randomUUID` do not work there.
+- The big screen is silent until someone clicks or presses a key on it. `lib/sound.ts`
+  takes care of that; play only while `sound.desk` is there.
 - Phones lock and drop out. `view(id)` must describe the whole phone screen, because
   it is sent again whenever a phone comes back.
 
