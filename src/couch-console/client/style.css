@@ -65,10 +65,10 @@ input, textarea { width: 100%; padding: .75em .9em; border: 3px solid var(--ink)
 .link { color: #cfe5da; text-decoration: underline; text-underline-offset: .2em; font-size: 1.05em; padding: .3em; }
 .shelf { grid-area: shelf; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2.6em; min-height: 0; }
 .covers { display: flex; justify-content: center; gap: 1vw; }
-.cover { position: relative; container-type: inline-size; width: min(11.7vw, 44vmin); aspect-ratio: 5 / 6; border: 4px solid var(--ink); border-radius: 1.6em; overflow: hidden; transition: transform .18s; padding: 0; transform: scale(.88); box-shadow: 0 .5em 0 var(--felt-dark); }
+.cover { position: relative; container-type: inline-size; width: min(9.5vw, 44vmin); aspect-ratio: 5 / 6; border: 4px solid var(--ink); border-radius: 1.6em; overflow: hidden; transition: transform .18s; padding: 0; transform: scale(.88); box-shadow: 0 .5em 0 var(--felt-dark); }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover b { position: absolute; inset: .55em .3em auto; font-size: 14.5cqw; color: var(--paper); -webkit-text-stroke: .2em var(--ink); paint-order: stroke fill; }
-.cover span { position: absolute; left: 50%; bottom: 1em; transform: translateX(-50%); white-space: nowrap; background: var(--ink); color: var(--paper); padding: .3em .9em; border-radius: 2em; font-weight: 700; }
+.cover span { position: absolute; left: 50%; bottom: 1em; transform: translateX(-50%); white-space: nowrap; background: var(--ink); color: var(--paper); padding: .3em .7em; border-radius: 2em; font-weight: 700; font-size: 8.6cqw; }
 .cover.on { transform: scale(1) rotate(-1.5deg); outline: .5em solid var(--sun); outline-offset: -2px; }
 .tagline { color: var(--paper); font-size: 1.6em; font-weight: 600; text-align: center; }
 .players { grid-area: players; display: flex; flex-direction: column; align-items: center; gap: .6em; color: #cfe5da; font-size: 1.1em; position: relative; }

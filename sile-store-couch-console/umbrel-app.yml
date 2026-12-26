@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.9.0"
+version: "0.10.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -12,7 +12,7 @@ description: >-
   anything.
 
 
-  Five games are included. Stille Kritzelpost (3 to 8 players): write a
+  Six games are included. Stille Kritzelpost (3 to 8 players): write a
   sentence, draw it, guess what the drawing was, and watch the stories fall
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with computer opponents, items and drifting. Wabbel-Wrestling
@@ -23,14 +23,27 @@ description: >-
   that combine and ultimates charged at the lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
   votes on the phone, every vote is a lot, and one lot is drawn: beach
-  volleyball, boxing or ice hockey.
+  volleyball, boxing or ice hockey. Kutter über Land (1 to 8 players, all
+  together): a crew of sea birds hauls an old fishing cutter on wheels across a
+  dune, with anchor winch, planks and a lot of pushing.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Two new sports in Wabbel-Spiele: boxing and ice hockey.
+  A new game for everyone together: Kutter über Land.
+
+
+  An old fishing cutter on wheels has to get back to the sea, and the first
+  stage leads across a dune. Nobody has a fixed job: jump on board and drive,
+  push from behind, carry the anchor up the hill and crank the winch, lay planks
+  over soft sand and the ditch, mend leaks, or throw a colleague. If the cutter
+  tips over, everybody lifts it up again. One or two players get some help, six
+  or more get a second anchor. In the end there is an award for everyone.
+
+
+  New in 0.9.0: two new sports in Wabbel-Spiele: boxing and ice hockey.
 
 
   Boxing is one against one, in up to four rings at the same time and with

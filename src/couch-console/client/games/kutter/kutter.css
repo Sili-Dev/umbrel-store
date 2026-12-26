@@ -1,0 +1,26 @@
+/* On top of what Wabbel-Wrestling has: picture, stick and buttons are the same. */
+
+/* Big screen */
+.kutter { position: absolute; inset: 0; background: linear-gradient(#6cc6d0, #ffe6b0 82%); }
+.kutter .arena .name.outside b { background: var(--pawn); color: var(--ink); -webkit-text-stroke: 0; border: 3px solid var(--ink); border-radius: 1em; padding: .15em .7em .2em; }
+.kutter .arena .name.asleep { opacity: .5; }
+.kutter .panel.way { position: absolute; inset: 1.2em 0 auto; display: grid; justify-items: center; gap: .8em; pointer-events: none; }
+.route { display: flex; align-items: center; gap: 1.2em; background: var(--paper); color: var(--ink); border: 4px solid var(--ink); border-radius: 1.2em; padding: .35em 1.3em .45em; }
+.route b { font: 400 1.8em/1 var(--title); font-variant-numeric: tabular-nums; }
+.route .line { position: relative; width: 34vw; height: .8em; border-radius: 1em; background: #d9d3c1; }
+.route .flag { position: absolute; top: -.7em; width: .3em; height: 2.2em; margin-left: -.15em; border-radius: 1em; background: var(--ink); }
+.route .boat { position: absolute; top: 50%; width: 2.6em; height: 1.5em; transform: translate(-50%, -60%); background: #e8452f; border: 3px solid var(--ink); border-radius: .2em .5em 1em 1em; }
+.route .boat::before { content: ''; position: absolute; left: .25em; bottom: 100%; width: .8em; height: .8em; background: var(--paper); border: 3px solid var(--ink); border-bottom: 0; }
+.kutter .tip { background: var(--ink); border-radius: 2em; padding: .35em 1.2em .4em; font-size: 1.6em; font-weight: 700; } .kutter .tip:empty { display: none; }
+.kutter .panel.results li { grid-template-columns: 2.6em 1fr 1.6fr 1.6fr; } .kutter .panel.results li .bird { width: 2.6em; } .kutter .panel.results li b { font-size: 1.1em; } .kutter .panel.results li small { margin: 0; opacity: 1; text-align: right; }
+
+/* Phone */
+.bird { display: block; overflow: visible; }
+.closet .bird.large { padding: .6rem; } .crew.birds { grid-template-columns: repeat(4, 1fr); } .crew.birds button { padding: .5rem; }
+.page .bird.medal { width: 10rem; background: var(--paper); border: 3px solid var(--ink); border-radius: 1.4rem; padding: .8rem; flex: none; }
+.in-kutter .top { padding-block: .15rem; }
+.in-kutter kbd { background: var(--sun); } .in-kutter .combos li { grid-template-columns: 1fr; }
+.helm .keys { grid-template: 1fr 1.35fr / 1fr; } .helm .keys.seated { grid-template: auto 1fr 1.35fr / 1fr; }
+.helm .keys .do { background: var(--sun); font-size: 1.8rem; overflow-wrap: anywhere; } .helm .keys .hop { background: #b5e354; font-size: 1.6rem; }
+.helm .keys .exit { background: var(--paper); font-size: 1.15rem; min-height: 3rem; } .helm .keys .exit[hidden] { display: none; }
+.helm .keys .idle { background: #fffdf659; }

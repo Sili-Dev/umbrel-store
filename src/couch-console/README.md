@@ -10,6 +10,7 @@ controllers: scan the QR code, pick a name and a colour, play. Nothing to instal
 | Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, nine maps that grow with the crowd, a special for each animal, music and sound |
 | Helden unter Strom | 1–8, computers fill up to four heroes | 3D superhero battle in a rainy neon city: everyone against everyone, or all heroes together against Magna Carta (computer or a person) in three acts. Eight heroes that each move and hit with their own weight, blows and powers that charge while the button is held, powers that combine, streets and houses that break, a villain with more attacks than the heroes, a podium with awards at the end, ultimates charged at the lights of the city, music and sound |
 | Wabbel-Spiele | 1–8, computers fill up both teams | Many sports in one game. Before each round everyone votes on the phone, every vote is a lot, and one lot is drawn. Beach volleyball and ice hockey, two against two up to four against four, and boxing, one against one in up to four rings at once. Mishaps such as gulls, bananas and a second puck can be switched off |
+| Kutter über Land | 1–8, all together | 3D co-op: a crew of sea birds hauls an old fishing cutter on wheels across a dune. Everyone walks about freely and drives, pushes, cranks the anchor winch, lays planks, mends leaks or throws a colleague. One stage so far, the dune; music and sound |
 
 ## How it works
 
