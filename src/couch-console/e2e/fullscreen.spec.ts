@@ -13,6 +13,7 @@ test('a phone goes full screen from the top bar and back', async ({ browser }) =
   // It lasts when a game starts.
   await anna.getByRole('button', { name: 'Seifenkisten-Cup' }).click();
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.getByRole('button', { name: 'Rennen starten' }).click();
   await expect(anna.locator('.steer')).toBeVisible();
   await anna.getByRole('button', { name: 'Vollbild verlassen' }).click();
   await expect.poll(() => anna.evaluate(() => !!document.fullscreenElement)).toBe(false);

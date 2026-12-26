@@ -181,7 +181,9 @@ export class Race {
 
   /** The further back, the better the odds for a turbo. */
   private roll(k: Kart): Item {
-    const back = this.karts.length < 2 ? 0.5 : this.ranking().indexOf(k) / (this.karts.length - 1);
+    // Alone there is nobody to hit and nobody to fear.
+    if (this.karts.length < 2) return 'turbo';
+    const back = this.ranking().indexOf(k) / (this.karts.length - 1);
     const odds: [Item, number][] = [['turbo', 0.15 + back * 0.6], ['ball', back ? 0.35 : 0.1], ['puddle', 0.4 - back * 0.3], ['shield', 0.35 - back * 0.2]];
     let r = this.rng() * odds.reduce((n, [, w]) => n + w, 0);
     for (const [item, w] of odds) if ((r -= w) <= 0) return item;

@@ -2,6 +2,7 @@ import '../wrestle/wrestle.css';
 import './kutter.css';
 import { h } from '../../lib/dom.ts';
 import { joystick, pad } from '../../lib/stick.ts';
+import { botsRow } from '../bots.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { CHARS } from './chars.ts';
 import { portrait } from './faces.ts';
@@ -75,6 +76,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const page = h('div.closet', null,
       h('section.me', null, portrait(ctx.me.color, v.char, 'large'), h('div', null, h('h1', null, c.name), h('p', null, c.about))),
       h('div.crew.birds', { role: 'group', 'aria-label': 'Vogel' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, portrait(ctx.me.color, i)))),
+      ...(leader ? botsRow(v.bots, ctx.send) : []),
       h('h2', null, 'So geht’s'),
       h('ul.combos', null, HOW.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))),
     );

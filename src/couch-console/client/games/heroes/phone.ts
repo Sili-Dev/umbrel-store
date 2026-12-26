@@ -2,6 +2,7 @@ import '../wrestle/wrestle.css';
 import './heroes.css';
 import { h, pawn } from '../../lib/dom.ts';
 import { joystick, pad } from '../../lib/stick.ts';
+import { botsRow } from '../bots.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { COMBOS, HEROES, KINDS, MOVES } from './cast.ts';
 import { portrait } from './faces.ts';
@@ -122,6 +123,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       leader ? h('div.two', { role: 'group', 'aria-label': 'Ort' }, PLACE_IDS.map((p) => choice(PLACES[p].name, v.place === p, { t: 'place', m: p }, v.mode === 'boss' ? `mit ${VILLAINS[PLACES[p].villain].name}` : PLACES[p].about)), choice('Zufall', v.place === 'random', { t: 'place', m: 'random' }, 'Jedes Mal eine Überraschung')) : null,
       leader && v.mode === 'boss' ? h('h2', null, `Wer spielt ${name}?`) : null,
       leader && v.mode === 'boss' ? h('div.two', { role: 'group', 'aria-label': 'Bösewicht' }, choice('Computer', v.villain === 'cpu', { t: 'villain', m: 'cpu' }), choice('Jemand von uns', v.villain === 'human', { t: 'villain', m: 'human' })) : null,
+      ...(leader ? botsRow(v.bots, ctx.send) : []),
       v.mode === 'boss' && v.villain === 'human' ? choice(v.want ? 'Du hast dich gemeldet' : 'Ich will der Bösewicht sein', v.want, { t: 'want' }) : null,
       h('h2', null, `Das kann ${c.name}`),
       h('ul.moves', null, move(c.air, c.id === 'web' ? 'Im Sprung noch einmal Sprung und halten. Loslassen fliegt weiter, bis zu fünfmal' : 'Sprung, dann noch einmal Sprung'), move(c.force, `Kraft, alle ${String(c.cool).replace('.', ',')} Sekunden`), move('Voll aufgeladen', c.full), move(c.finish, 'Schlag, Schlag, Kraft'), move(c.ult, 'Ultimate: an Lichtern und mit Treffern aufladen'), c.city ? move('Stadt als Waffe', c.city) : null),

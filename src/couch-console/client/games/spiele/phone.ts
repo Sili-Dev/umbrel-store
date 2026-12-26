@@ -2,6 +2,7 @@ import '../wrestle/wrestle.css';
 import './spiele.css';
 import { h, pawn } from '../../lib/dom.ts';
 import { joystick, pad } from '../../lib/stick.ts';
+import { botsRow } from '../bots.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { CHARS } from '../wrestle/chars.ts';
 import { portrait } from '../wrestle/faces.ts';
@@ -77,7 +78,8 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       h('div.crew', { role: 'group', 'aria-label': 'Figur' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, face(i)))),
       ...(leader ? [
         ...choice('Runden', ([3, 5, 7] as const).map((n) => [String(n), opts.rounds === n, { rounds: n }])),
-        ...choice('Computer', (['Gemütlich', 'Sportlich', 'Gnadenlos'] as const).map((n, i) => [n, opts.level === i, { level: i as 0 | 1 | 2 }])),
+        ...botsRow(v.bots, ctx.send),
+        ...choice('Stärke der Computer', (['Gemütlich', 'Sportlich', 'Gnadenlos'] as const).map((n, i) => [n, opts.level === i, { level: i as 0 | 1 | 2 }])),
         ...choice('Pannen', [['An', opts.mishaps, { mishaps: true }], ['Aus', !opts.mishaps, { mishaps: false }]]),
         ...(v.people > 1 && v.people <= 4 ? choice('Teams', [['Gegeneinander', !opts.together, { together: false }], ['Alle zusammen', opts.together, { together: true }]]) : []),
       ] : []),

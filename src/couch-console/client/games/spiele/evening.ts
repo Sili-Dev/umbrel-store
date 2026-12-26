@@ -31,6 +31,23 @@ export function mix(ids: readonly number[], points: ReadonlyMap<number, number>,
   return rng() < 0.5 ? teams : [teams[1], teams[0]];
 }
 
+/**
+ * How many are on each side. Each computer goes where fewer are; if people are all together, first to them.
+ * If a sport needs more than `bots`, the missing ones come on top; `extra` says how many.
+ */
+export function sides([a, b]: readonly [number, number], bots: number, { single, least = 1, even = false }: { single: boolean; least?: number; even?: boolean }, coop: boolean): { size: [number, number]; extra: number } {
+  const size: [number, number] = [a, b];
+  if (single && coop) size[1] += bots;
+  else for (let i = 0; i < bots; i++) size[size[1] < size[0] ? 1 : 0]++;
+  // One against one: together everybody needs a computer, otherwise nobody may be left over.
+  const need = even && coop ? a : single && !coop ? 0 : least;
+  const all = size[0] + size[1];
+  size[1] = Math.max(size[1], need);
+  if (!single) size[0] = Math.max(size[0], need);
+  if (even && !coop && (size[0] + size[1]) % 2) size[size[1] < size[0] ? 1 : 0]++;
+  return { size, extra: size[0] + size[1] - all };
+}
+
 export interface Row {
   id: number;
   points: number;

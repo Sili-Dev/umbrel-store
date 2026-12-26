@@ -11,6 +11,7 @@ test('two phones race, steer and leave', async ({ browser }) => {
   const ben = await join(browser, 'Ben');
   await anna.getByRole('button', { name: 'Seifenkisten-Cup' }).click();
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.getByRole('button', { name: 'Rennen starten' }).click();
   await expect(host.locator('.hud')).toHaveCount(2);
   await expect(anna.locator('.steer')).toBeVisible();
   await expect(host.locator('.count')).toHaveText('Los!', { timeout: 30_000 });

@@ -120,6 +120,13 @@ export class Trip {
     if (this.crew >= 6 && this.anchors.length < 2) this.anchors.push(this.newAnchor());
     return b;
   }
+  /** Makes room for somebody else. */
+  leave(id: number) {
+    const b = this.birds.find((x) => x.who.id === id);
+    if (!b) return;
+    this.letGo(b);
+    this.birds = this.birds.filter((x) => x !== b);
+  }
   sleep(id: number, asleep: boolean) {
     const b = this.birds.find((x) => x.who.id === id);
     if (!b || b.asleep === asleep) return;

@@ -73,3 +73,4 @@
 @media (orientation: landscape) { .moves, .mix { grid-template-columns: 1fr 1fr; } }
 @media (orientation: landscape) { .in-heroes .page:has(> .facts) { justify-content: start; gap: .7rem; display: grid; grid-template-columns: 1fr 1fr; align-content: safe center; justify-items: center; } .in-heroes .page:has(> .facts) > h1, .in-heroes .page:has(> .facts) > .big { font-size: 1.6rem; } .in-heroes .page > .award, .in-heroes .page:has(> .facts) > .facts { grid-column: 1 / -1; max-width: 42rem; } .in-heroes .page > .facts { grid-template-columns: repeat(4, 1fr); } }
 .in-heroes .keys .extra.now { background: #fff; outline: 4px solid var(--hero); animation: now .3s infinite alternate; } @keyframes now { to { transform: scale(1.05); } }
+.in-heroes .many button { border-color: #3b4178; background: #1a1e44; color: #fff; } .in-heroes .many [aria-pressed='true'] { background: #ff4fd8; border-color: #fff; color: #0a0c1e; }
