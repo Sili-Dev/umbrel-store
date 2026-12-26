@@ -7,8 +7,9 @@ import type { Athlete } from './play.ts';
 
 const OWN = ['dig', 'set', 'smash', 'block', 'dive', 'toss', 'miss', 'hook', 'upper', 'dodge', 'sweep', 'poke', 'check'] as const;
 type OwnMove = (typeof OWN)[number];
-/** What someone does all the time: arms up at the net, fists, gloves before the face, dizzy, a stick in both hands. */
-export type Stance = 'wall' | 'fists' | 'guard' | 'dizzy' | 'stick' | 'windup' | 'keeper';
+/** What someone does all the time: arms up at the net, fists, gloves before the face, dizzy, a stick in both hands,
+ * the ball above the head, dribbling, down in the snow, about to throw, a fist pulled back. */
+export type Stance = 'wall' | 'fists' | 'guard' | 'dizzy' | 'stick' | 'windup' | 'keeper' | 'lift' | 'dribble' | 'duck' | 'cock' | 'load';
 const isOwn = (m: string): m is OwnMove => (OWN as readonly string[]).includes(m);
 
 /** `ready`: the ball is on its way to this one. */
@@ -117,6 +118,12 @@ export function aim(p: Athlete, time: number, cheer: boolean, ready: boolean, st
         lean(0.08, 0.1);
         return { ...a, firm: 2 };
       }
+      if (stance === 'load') {
+        const w = Math.sin(time * 38) * 0.025;
+        Object.assign(pose, { handR: [-0.42 + w, s.chest + 0.02, 0.5 + w], elbowR: [-0.55, s.chest - 0.12, 0.42], handL: [0.45, s.crown - 0.15, -0.14], elbowL: [0.25, s.chest - 0.05, -0.32] });
+        lean(-0.1, 0.12);
+        return { ...a, firm: 2.2, spin: 0.4 };
+      }
       if (stance === 'dizzy') {
         const w = Math.sin(time * 7);
         arms([0.12, s.chest - 0.35, 0.4 + w * 0.08]);
@@ -136,6 +143,28 @@ export function aim(p: Athlete, time: number, cheer: boolean, ready: boolean, st
         lean(0.2, 0.14);
         return { ...a, firm: 1.8 };
       }
+      if (stance === 'lift') {
+        arms([0.22, s.crown + 0.35, 0.18], [0.25, s.crown - 0.1, 0.4]);
+        if (p.ground) lean(0, 0.1);
+        return { ...a, firm: 2 };
+      }
+      if (stance === 'dribble') {
+        const k = Math.abs(Math.sin(time * 8.5));
+        Object.assign(pose, { handR: [0.5, lerp(s.hip - 0.1, s.chest - 0.1, k), 0.4], elbowR: [0.15, s.chest - 0.25, 0.5], handL: [0.35, s.chest - 0.15, -0.45] });
+        lean(0.16, 0.1);
+        return a;
+      }
+      if (stance === 'duck') {
+        const w = Math.sin(time * 13) * 0.07;
+        arms([0.42 + w, 0.3 + w, 0.14], [0.3, 0.5, 0.36]);
+        lean(0.32, 0.42);
+        return { ...a, firm: 2 };
+      }
+      if (stance === 'cock') {
+        Object.assign(pose, { handR: [-0.35, s.crown + 0.25, 0.42], elbowR: [-0.25, s.chest + 0.2, 0.55], handL: [0.55, s.chest + 0.15, -0.2], elbowL: [0.28, s.chest, -0.36] });
+        lean(-0.14);
+        return { ...a, firm: 1.6 };
+      }
       if (!p.ground) {
         // Winding up; at the net both arms go up by themselves.
         if (stance === 'wall') arms([0.28, s.crown + 0.6, 0.24], [0.15, s.crown + 0.15, 0.3]);
@@ -146,4 +175,58 @@ export function aim(p: Athlete, time: number, cheer: boolean, ready: boolean, st
       }
   }
   return a;
+}
+
+/** On skis or on a bike. `load`: how far a blow is charged. */
+export function ride(p: Athlete & { steer: number; tuck: number; stunt: { t: number; n: number } | null; power: number | null; home: unknown }, time: number, kind: 'ski' | 'bike', cheer: boolean, load: number): Aim {
+  if (p.state === 'down' || cheer) return aim(p, time, cheer, false);
+  const own = p.act && (p.act.move === 'shove' || p.act.move === 'whack') ? p.act : null;
+  const a = fightAim({ ...p, vx: 0, vz: 0, air: 0, state: 'free', act: own || !p.act ? null : { ...p.act, move: p.act.move as 'punch', long: 9, done: true, hit: new Set() } }, time, false);
+  // The specials look the same everywhere.
+  if (p.act && !own && ['tauchen', 'flatter', 'rutschen', 'zunge'].includes(p.act.move)) return a;
+  const s = sizes(p.char);
+  const { pose } = a;
+  const bike = kind === 'bike';
+  const low = bike ? 0.1 + p.tuck * 0.12 : 0.16 + p.tuck * 0.16;
+  const fro = bike ? 0.24 + p.tuck * 0.12 : 0.16 + p.tuck * 0.26;
+  const jolt = p.ground ? Math.sin(time * 23 + p.who.id) * 0.012 : 0;
+  // Into the bend.
+  const side = p.steer * 0.2;
+  pose.hip = [bike ? -0.16 : -0.1, s.hip - low + jolt, -side * 0.4];
+  pose.chest = [fro * 0.6, s.chest - low * 1.2 + jolt, side * 0.5];
+  pose.head = [fro + 0.08, s.crown - low * 1.5 + jolt, side];
+  if (bike) {
+    const w = p.ground && p.tuck < 0.5 && !p.home ? time * 11 + p.who.id : 0;
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      const foot: P3 = [0.05 + Math.cos(w + (k > 0 ? Math.PI : 0)) * 0.14, 0.02 + Math.sin(w + (k > 0 ? Math.PI : 0)) * 0.14, k * 0.2];
+      pose[`foot${n}`] = foot;
+      pose[`knee${n}`] = [0.24, foot[1] + s.thigh + 0.06, k * 0.22];
+      pose[`hand${n}`] = [0.6, s.chest - 0.24, k * 0.34];
+      pose[`elbow${n}`] = [0.28, s.chest - 0.2, k * 0.46];
+    }
+  } else {
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      pose[`foot${n}`] = [0, 0.08, k * 0.2];
+      pose[`knee${n}`] = [0.2, s.hip - s.thigh - low * 0.3, k * 0.2];
+      pose[`hand${n}`] = p.tuck > 0.5 ? [0.45, s.chest - 0.3, k * 0.16] : [0.36, s.chest - 0.36, k * 0.42];
+      pose[`elbow${n}`] = [0.1, s.chest - 0.34, k * 0.42];
+    }
+  }
+  const lift = bike ? 0.44 : 0.05;
+  const [n, k] = p.chain % 2 === 1 ? (['L', -1] as const) : (['R', 1] as const);
+  if (own) {
+    const t = own.t / own.long;
+    const out = own.move === 'whack' ? lerp(0, 1, t / 0.3) : pulse(t, 0.25, 0.5, 0.5);
+    pose[`hand${n}`] = own.move === 'whack' ? [0.25, lerp(s.crown + 0.6, s.chest - 0.1, out), k * lerp(0.2, 1.05, out)] : [0.15, s.chest, k * lerp(0.3, 1.05, out)];
+    pose[`elbow${n}`] = [0.05, s.chest + 0.05, k * lerp(0.35, 0.6, out)];
+    pose.chest[2] += k * 0.15 * out;
+    pose.head[2] += k * 0.12 * out;
+    return { ...a, lift, firm: 2.4 };
+  }
+  if (load > 0) {
+    pose.handR = [-0.15 + Math.sin(time * 38) * 0.02, s.crown + 0.45 * load + 0.1, 0.42];
+    pose.elbowR = [-0.12, s.chest + 0.25, 0.5];
+  }
+  if (!p.ground && p.stunt?.t) return { ...a, lift, firm: 1.6, pitch: -Math.min(1, p.stunt.t / 0.62) * Math.PI * 2 };
+  return { ...a, lift, firm: 1.7 };
 }

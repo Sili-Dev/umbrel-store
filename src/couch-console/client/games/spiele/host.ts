@@ -200,7 +200,7 @@ export default function create(ctx: HostCtx): HostGame {
     coop = united(ids.length);
     const teams: [number[], number[]] = coop ? [ids, []] : mix(ids, table.points, Math.random);
     // On their own people only need someone if one is left over; together everyone meets several computers.
-    const size: [number, number] = s.single ? (coop ? [ids.length, Math.max(3, ids.length)] : [Math.ceil(ids.length / 2), Math.ceil(ids.length / 2)]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
+    const size: [number, number] = s.single ? (coop ? [ids.length, Math.max(3, ids.length, (s.field ?? 0) - ids.length)] : [0, 0].map(() => Math.ceil(Math.max(ids.length, s.field ?? 0) / 2)) as [number, number]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
     const colors = PAWNS.map((_, i) => i).filter((c) => !list.some((p) => p.color === c));
     const beasts = CHARS.map((_, i) => i).filter((c) => !ids.some((id) => charOf(id) === c)).sort(() => Math.random() - 0.5);
     let bots = 0;
@@ -255,7 +255,7 @@ export default function create(ctx: HostCtx): HostGame {
       gains = new Map(r.ranks.map(({ id, place }) => [id, Math.max(1, 4 - place)]));
       const first = r.ranks.filter((x) => x.place === 1).map((x) => person(x.id)?.name ?? '?');
       panel.replaceChildren(h('h1', { style: { color: 'var(--sun)' } }, `${first.join(' und ')} ${first.length > 1 ? 'gewinnen' : 'gewinnt'}!`),
-        h('p.ranks', null, r.ranks.map((x) => h('span', { style: { '--pawn': pawnHex(person(x.id)?.color ?? 0) } }, h('b', null, `${x.place}.`), ` ${person(x.id)?.name ?? '?'}: ${x.points}`))), ...shine);
+        h('p.ranks', null, r.ranks.map((x) => h('span', { style: { '--pawn': pawnHex(person(x.id)?.color ?? 0) } }, h('b', null, `${x.place}.`), ` ${person(x.id)?.name ?? '?'}: ${x.text ?? x.points}`))), ...shine);
     } else {
       const w = r.winner!;
       const ids = (k: 0 | 1) => game!.players.filter((p) => p.who.team === k && p.who.id > 0).map((p) => p.who.id);
@@ -405,7 +405,7 @@ export default function create(ctx: HostCtx): HostGame {
     if (phase === 'after') {
       const r = game.result();
       const mine = r.ranks?.find((x) => x.id === id);
-      return { phase, won: mine ? mine.place === 1 : r.winner === p.who.team, place: mine?.place ?? null, score: mine ? [mine.points, 0] : p.who.team ? [r.score[1], r.score[0]] : r.score, got: gains.get(id) ?? 0, star: star === id };
+      return { phase, won: mine ? mine.place === 1 : r.winner === p.who.team, place: mine?.place ?? null, score: mine ? [mine.points, 0] : p.who.team ? [r.score[1], r.score[0]] : r.score, got: gains.get(id) ?? 0, star: star === id, text: mine?.text ?? null };
     }
     return { phase: 'play', sport, char: p.who.char, team, says: game.says(p), charge: Math.floor(p.charge * 20) * 5, armed: !!p.armed };
   }

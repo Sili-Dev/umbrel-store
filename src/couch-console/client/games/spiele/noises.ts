@@ -88,6 +88,34 @@ export const NOISES = {
     whistle(k, 0, 0.25);
     crowd(k, 2.6, 0.8);
   },
+  bounce: (k) => {
+    k.tone({ from: 150, to: 80, long: 0.09, vol: 0.8 });
+    k.noise({ from: 900, to: 300, long: 0.04, vol: 0.3 });
+  },
+  rim: (k) => {
+    [523, 784].forEach((from) => k.tone({ wave: 'triangle', from, to: from * 0.98, long: 0.3, vol: 0.4 }));
+    k.tone({ from: 180, to: 110, long: 0.12, vol: 0.6 });
+  },
+  dunk: (k) => {
+    k.tone({ from: 260, to: 50, long: 0.3, vol: 1 });
+    [523, 784].forEach((from) => k.tone({ wave: 'triangle', from, at: 0.04, long: 0.5, vol: 0.4 }));
+    crowd(k, 2, 0.8);
+  },
+  moo: (k) => {
+    k.tone({ wave: 'sawtooth', from: 150, to: 175, long: 0.35, vol: 0.6, mouth: 500, attack: 0.05 });
+    k.tone({ wave: 'sawtooth', from: 175, to: 105, at: 0.33, long: 0.6, vol: 0.6, mouth: 700 });
+  },
+  boost: (k) => {
+    k.noise({ type: 'bandpass', from: 500, to: 2600, long: 0.35, vol: 0.5, attack: 0.05 });
+    [523, 784].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.06, long: 0.12, vol: 0.3 }));
+  },
+  throw: (k) => k.noise({ type: 'bandpass', from: 700, to: 1900, long: 0.13, vol: 0.35, attack: 0.03 }),
+  snow: (k) => k.noise({ from: 1400, to: 250, long: 0.14, vol: 0.8 }),
+  form: (k) => [0, 0.06].forEach((at) => k.noise({ type: 'bandpass', from: 1900, to: 1200, q: 2, at, long: 0.05, vol: 0.4 })),
+  freeze: (k) => {
+    [1568, 1319, 1047, 784].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.07, long: 0.3, vol: 0.3 }));
+    k.noise({ from: 1200, to: 150, long: 0.4, vol: 0.9 });
+  },
   horn: (k) => [233, 294, 349].forEach((from) => k.tone({ wave: 'sawtooth', from, long: 1.3, vol: 0.28, mouth: 1200, attack: 0.03 })),
   goal: (k) => {
     [233, 294, 349].forEach((from) => k.tone({ wave: 'sawtooth', from, long: 1.5, vol: 0.28, mouth: 1200, attack: 0.03 }));
@@ -102,8 +130,10 @@ export type NoiseName = keyof typeof NOISES;
 export const HEARD: Record<string, NoiseName | null> = {
   touch: 'touch', serve: 'touch', smash: 'smash', block: 'block', sand: 'sand', splat: 'splat', hop: 'hop', land: null, dig: 'dig', leap: 'dig', dive: 'touch', save: 'touch',
   net: 'net', full: 'full', arm: 'special', flutter: 'special', tongue: 'special', trunk: 'special', ram: 'special', fake: 'special', stink: 'special', mishap: 'mishap', gull: 'gull', drop: 'gull', topple: 'ouch', point: 'point', final: 'final',
-  bell: 'gong', dodge: 'swish', ropes: 'net', slip: 'ouch', puff: 'puff', swish: 'swish', whiff: null, parry: 'parry', guard: 'guard', crack: 'splat', hit: 'punch', wham: 'wham', down: 'wham', rise: 'rise', count: 'count', out: 'gong', spray: 'special', cloud: 'special', trick: 'special', puffcloud: 'puff',
+  bell: 'gong', dodge: 'swish', ropes: 'net', slip: 'ouch', puff: 'puff', swish: 'swish', whiff: null, parry: 'parry', loaded: 'tick', combo: 'point', stale: null, guard: 'guard', crack: 'splat', hit: 'punch', wham: 'wham', down: 'wham', rise: 'rise', count: 'count', out: 'gong', spray: 'special', cloud: 'special', trick: 'special', puffcloud: 'puff',
   whistle: 'whistle', horn: 'horn', bump: 'wham', boards: 'boards', rush: 'skate', pass: 'pass', direct: 'slap', slap: 'slap', steal: 'pass', check: 'wham', blocked: 'guard', post: 'post', goal: 'goal', taunt: 'taunt', brawl: 'brawl', bench: 'whistle',
+  moo: 'moo', gate: 'boost', crash: 'wham', stunt: 'rise', fly: 'swish', knock: 'point', home: 'point',
+  bounce: 'bounce', fence: 'net', rim: 'rim', dunk: 'dunk', shoot: 'throw', catch: 'pass', trip: 'ouch', hot: 'rise', throw: 'throw', empty: null, form: 'form', crumble: 'snow', snow: 'snow', freeze: 'freeze', thaw: 'rise',
 };
 
 export class Ears {

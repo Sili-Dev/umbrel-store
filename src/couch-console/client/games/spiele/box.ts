@@ -21,10 +21,19 @@ const BELL = 3.6;
 export type Punch = 'jab' | 'hook' | 'upper';
 /** wind: seconds until it hits. rest: until the next one. tired: what it costs. */
 export const PUNCHES: Record<Punch, { wind: number; rest: number; reach: number; hurt: number; tired: number; points: number }> = {
-  jab: { wind: 0.16, rest: 0.18, reach: 1.95, hurt: 5, tired: 0.09, points: 1 },
-  hook: { wind: 0.34, rest: 0.26, reach: 1.8, hurt: 9, tired: 0.15, points: 1 },
-  upper: { wind: 0.46, rest: 0.36, reach: 1.7, hurt: 13, tired: 0.2, points: 2 },
+  jab: { wind: 0.16, rest: 0.18, reach: 1.95, hurt: 5, tired: 0.12, points: 1 },
+  hook: { wind: 0.34, rest: 0.26, reach: 1.8, hurt: 9, tired: 0.18, points: 1 },
+  upper: { wind: 0.46, rest: 0.36, reach: 1.7, hurt: 13, tired: 0.24, points: 2 },
 };
+/** Held longer than this a punch is charged, for so many seconds until it is full. */
+export const PULL = 0.09;
+export const LOAD = 0.85;
+/** From here on it breaks a guard. */
+export const FULL = 0.95;
+/** Whoever is out of breath cannot punch until they have this much again. */
+export const AGAIN = 0.4;
+/** Seconds in which punches belong together. */
+const TOGETHER = 2.4;
 export const DOWN_POINTS = 5;
 export const OUT_POINTS = 5;
 export type Mishap = 'banana' | 'dark' | 'glove';
@@ -44,7 +53,12 @@ export interface Boxer extends Athlete {
   guardT: number;
   /** The guard went up again too soon to parry. */
   hasty: boolean;
-  punch: { kind: Punch; t: number; wind: number; rest: number; hit: boolean; weak: boolean; far: number } | null;
+  punch: { kind: Punch; t: number; wind: number; rest: number; hit: boolean; far: number; held: boolean; load: number } | null;
+  /** Out of breath: no punches for a moment. */
+  winded: boolean;
+  /** The same punch so many times in a row, and what has hit lately. */
+  same: { kind: Punch; n: number; at: number };
+  run: { kind: Punch; at: number }[];
   /** Seconds of not being able to do anything. */
   stun: number;
   /** Seconds in which the next hit counts double. */
@@ -103,7 +117,7 @@ export class Boxing implements Game {
     this.bodies = bodies;
     this.together = together;
     this.players = who.map((w) => ({
-      ...athlete(w), bout: null, foe: null, points: 0, chin: 100, breath: 1, shield: 1, guard: false, guardT: 9, hasty: false, punch: null, stun: 0, counter: 0, dodge: 0, dodgeLock: 0, out: 9, safe: 0, trick: null,
+      ...athlete(w), bout: null, foe: null, points: 0, chin: 100, breath: 1, shield: 1, guard: false, guardT: 9, hasty: false, punch: null, winded: false, same: { kind: 'jab', n: 0, at: -9 }, run: [], stun: 0, counter: 0, dodge: 0, dodgeLock: 0, out: 9, safe: 0, trick: null,
       confused: 0, giant: 0, count: 0, up: 0, beat: 0, slip: false, deeds: { hits: 0, parries: 0, downs: 0, wins: 0 },
     }));
     this.start();
@@ -131,7 +145,7 @@ export class Boxing implements Game {
       pair.forEach((p, k) => {
         Object.assign(p, {
           bout, foe: pair[k ? 0 : 1], x: bout.x + (k ? 1.9 : -1.9), z: bout.z, y: 0, vx: 0, vy: 0, vz: 0, heading: k ? Math.PI : 0, ground: FLOOR, air: 0, state: 'free', act: null,
-          chin: 100, breath: 1, shield: 1, guard: false, guardT: 9, punch: null, stun: 0, counter: 0, dodge: 0, safe: 0, trick: null, confused: 0, giant: 0, slip: false, armed: null, glide: 0, idle: 9,
+          chin: 100, breath: 1, shield: 1, guard: false, guardT: 9, punch: null, winded: false, same: { kind: 'jab', n: 0, at: -9 }, run: [], stun: 0, counter: 0, dodge: 0, safe: 0, trick: null, confused: 0, giant: 0, slip: false, armed: null, glide: 0, idle: 9,
         });
         p.body.fresh = true;
       });
@@ -204,6 +218,10 @@ export class Boxing implements Game {
   speed(p: Boxer) {
     return 3.5 * (0.7 + 0.3 * p.char.speed) * (p.guard ? 0.5 : 1) * (p.breath < 0.12 ? 0.75 : 1);
   }
+  /** How far a punch is charged, 0 to 1. */
+  load(p: Boxer) {
+    return p.punch ? Math.min(1, p.punch.load / LOAD) : 0;
+  }
   /** Can do something. */
   able(p: Boxer) {
     return this.phase === 'box' && p.state === 'free' && p.stun <= 0 && !p.trick;
@@ -215,7 +233,8 @@ export class Boxing implements Game {
     p.guardT += dt;
     if (p.act && (p.act.t += dt) > p.act.long) p.act = null;
     const calm = !p.punch && !p.guard;
-    p.breath = Math.min(1, p.breath + dt * (calm ? 0.27 : 0.07));
+    p.breath = Math.min(1, p.breath + dt * (calm ? 0.27 : p.punch?.held ? 0 : 0.07));
+    if (p.winded && p.breath >= AGAIN) p.winded = false;
     p.shield = Math.min(1, p.shield + dt * (p.guard ? 0.05 : 0.3));
     if (p.state === 'free') p.chin = Math.min(100, p.chin + dt * 1.5);
     let [mx, mz] = [q.mx, q.mz];
@@ -230,6 +249,8 @@ export class Boxing implements Game {
       const side = pull > 0.4 ? angle(to, Math.atan2(mz, mx)) : 0;
       if (q.second && !p.guard) {
         p.hasty = p.guardT < 0.4;
+        // Only pretended to punch.
+        if (p.punch?.held) Object.assign(p, { punch: null, act: null });
         Object.assign(p, { guard: true, guardT: 0 });
       }
       if (q.secondUp && p.guard) Object.assign(p, { guard: false, guardT: 0 });
@@ -239,7 +260,9 @@ export class Boxing implements Game {
         this.shout('dodge', p);
       }
       if (q.extra) this.extra(p);
-      if (q.main && !p.punch && !p.trick) this.throw(p, pull < 0.45 ? 'jab' : Math.abs(side) < 0.7 ? 'upper' : Math.abs(side) < 2.4 ? 'hook' : 'jab');
+      const kind = pull < 0.45 ? 'jab' : Math.abs(side) < 0.7 ? 'upper' : Math.abs(side) < 2.4 ? 'hook' : 'jab';
+      if (q.main && !p.punch && !p.trick) this.throw(p, kind);
+      if (q.mainUp && p.punch?.held) this.release(p, kind);
       if (p.dodge <= 0 && !p.trick) {
         // Without the stick it keeps the right distance by itself.
         if (q.help && p.idle > HELP.after) {
@@ -247,7 +270,7 @@ export class Boxing implements Game {
           const k = foe.state === 'down' ? clamp(d - 2.6, -1, 0) : Math.abs(d - NEAR) < 0.15 ? 0 : clamp((d - NEAR) * 1.5, -HELP.pace, HELP.pace);
           [mx, mz] = [Math.cos(to) * k, Math.sin(to) * k];
         }
-        const v = this.speed(p) * (p.punch ? 0.45 : 1);
+        const v = this.speed(p) * (p.punch?.held ? 0.7 : p.punch ? 0.45 : 1);
         const k = 1 - Math.exp(-dt * 12);
         p.vx += (mx * v - p.vx) * k;
         p.vz += (mz * v - p.vz) * k;
@@ -298,31 +321,83 @@ export class Boxing implements Game {
 
   private throw(p: Boxer, kind: Punch) {
     const n = PUNCHES[kind];
-    const weak = p.breath < n.tired;
-    if (weak && p.lock <= 0) {
-      p.lock = 1.5;
-      this.shout('puff', p, 'Puh …', 0.8);
+    if (p.winded || p.breath < n.tired) {
+      p.winded = true;
+      if (p.lock <= 0) this.shout('puff', p, 'Puh …', 0.8);
+      p.lock = Math.max(p.lock, 0.8);
+      return;
     }
-    p.breath = Math.max(0, p.breath - n.tired);
     Object.assign(p, { guard: false, chain: p.chain + 1 });
-    const slow = weak ? 1.7 : 1;
-    p.punch = { kind, t: 0, wind: n.wind * slow, rest: n.rest * slow, hit: false, weak, far: n.reach + (p.giant ? 0.45 : 0) };
-    p.act = { move: kind === 'jab' ? 'punch' : kind === 'hook' ? 'hook' : 'upper', t: kind === 'jab' ? -0.06 : 0, long: (n.wind + n.rest) * slow };
-    this.shout('swish', p);
+    p.punch = { kind, t: 0, wind: n.wind, rest: n.rest, hit: false, far: n.reach + (p.giant ? 0.45 : 0), held: true, load: 0 };
+    this.swing(p);
+  }
+  private swing(p: Boxer) {
+    const { kind, wind, rest } = p.punch!;
+    p.act = { move: kind === 'jab' ? 'punch' : kind === 'hook' ? 'hook' : 'upper', t: kind === 'jab' ? -0.06 : 0, long: wind + rest };
+  }
+  /** The button is let go: a tap is quick, a charged punch flies as the stick says now. */
+  private release(p: Boxer, kind: Punch) {
+    const u = p.punch!;
+    u.held = false;
+    if (u.load > 0) {
+      const n = PUNCHES[kind];
+      const k = this.load(p);
+      // Long enough to be seen coming, and to miss.
+      Object.assign(u, { kind, t: 0, wind: Math.max(0.24, n.wind), rest: n.rest + k * 0.22, far: n.reach + k * 0.2 + (p.giant ? 0.45 : 0) });
+      this.swing(p);
+      const to = Math.atan2(p.foe!.z - p.z, p.foe!.x - p.x);
+      p.vx += Math.cos(to) * k * 4;
+      p.vz += Math.sin(to) * k * 4;
+    }
+    p.breath = Math.max(0, p.breath - PUNCHES[u.kind].tired);
+    p.same = { kind: u.kind, n: p.same.kind === u.kind && this.time - p.same.at < TOGETHER ? p.same.n + 1 : 1, at: this.time };
+    this.shout('swish', p, '', 1 + this.load(p) * 0.6);
   }
   private punching(p: Boxer, dt: number) {
     const u = p.punch!;
     u.t += dt;
+    if (u.held && u.t >= PULL) {
+      // The fist waits behind the head, for as long as there is breath.
+      u.t = PULL;
+      p.act = null;
+      const was = this.load(p);
+      u.load += dt;
+      if (was < FULL && this.load(p) >= FULL) this.shout('loaded', p, '', 1, 1.9);
+      if (u.load > LOAD * 1.3) p.breath = Math.max(0, p.breath - dt * 0.45);
+      if (p.breath <= 0) {
+        Object.assign(p, { punch: null, winded: true });
+        this.shout('puff', p, 'Puh …', 0.8);
+      }
+      return;
+    }
+    if (u.held) return;
     if (!u.hit && u.t >= u.wind) {
       u.hit = true;
       const n = PUNCHES[u.kind];
-      this.blow(p, n.hurt * (u.weak ? 0.4 : 1) * (0.7 + 0.3 * p.char.power) * (p.giant ? 1.5 : 1), n.points, u.far, u.kind === 'upper', u.kind);
+      const k = this.load(p);
+      // Always the same is easy to read.
+      const stale = p.same.n > 2 && k < 0.5;
+      const got = this.blow(p, n.hurt * (stale ? 0.4 : 1) * (1 + k * 1.5) * (0.7 + 0.3 * p.char.power) * (p.giant ? 1.5 : 1), stale ? 0 : n.points + (k >= FULL ? 2 : k >= 0.5 ? 1 : 0), u.far, u.kind === 'upper', u.kind, k);
+      if (got === 'hit') this.link(p, u.kind, stale);
     }
     if (u.t >= u.wind + u.rest) p.punch = null;
   }
 
+  /** Three different punches that hit, one after the other, are a combination. */
+  private link(p: Boxer, kind: Punch, stale: boolean) {
+    if (stale) return this.shout('stale', p.foe!, 'Durchschaut!', 0.8, 2.2);
+    p.run = [...p.run.filter((r) => this.time - r.at < TOGETHER && r.kind !== kind), { kind, at: this.time }];
+    if (p.run.length < 3) return;
+    p.run = [];
+    this.score(p, 3);
+    this.fill(p, 0.2);
+    p.breath = Math.min(1, p.breath + 0.3);
+    if (p.foe!.state === 'free') p.foe!.stun = Math.max(p.foe!.stun, 0.5);
+    this.shout('combo', p.foe!, 'Kombo!', 1.6, 2.4);
+  }
+
   /** A blow arrives, or does not. Says what became of it. */
-  private blow(p: Boxer, hurt: number, points: number, far: number, through: boolean, kind: string): 'hit' | 'parry' | 'block' | 'miss' {
+  private blow(p: Boxer, hurt: number, points: number, far: number, through: boolean, kind: string, load = 0): 'hit' | 'parry' | 'block' | 'miss' {
     const f = p.foe!;
     const [dx, dz] = [f.x - p.x, f.z - p.z];
     const d = Math.hypot(dx, dz) || 1;
@@ -344,7 +419,7 @@ export class Boxing implements Game {
     }
     const [ux, uz] = [dx / d, dz / d];
     if (f.guard && !through) {
-      f.shield -= hurt * 0.03;
+      f.shield -= load >= FULL ? 9 : hurt * 0.03;
       f.vx += ux * 2.5;
       f.vz += uz * 2.5;
       if (f.shield > 0) {
@@ -370,10 +445,16 @@ export class Boxing implements Game {
     f.body.jolt(ux, uz, 3 + hard * 0.35);
     f.body.tone = Math.min(f.body.tone, 0.65);
     // A hit interrupts, unless the other fist is already on its way.
-    if (f.punch && !f.punch.hit && f.punch.t < f.punch.wind * 0.6) Object.assign(f, { punch: null, act: null });
-    f.stun = Math.max(f.stun, hard > 10 ? 0.3 : 0.1);
+    // A straight punch only takes something from a charged one.
+    const shaken = !!f.punch?.held && f.punch.load > 0.15 && kind === 'jab' && hard < 9;
+    if (shaken) f.punch!.load = Math.max(0.05, f.punch!.load - 0.25);
+    else if (f.punch && !f.punch.hit && f.punch.t < f.punch.wind * 0.6) {
+      if (this.load(f) > 0.4) this.shout('crack', f, 'Unterbrochen!', 1, 2.3);
+      Object.assign(f, { punch: null, act: null });
+    }
+    if (!shaken) f.stun = Math.max(f.stun, load >= FULL ? 0.6 : hard > 10 ? 0.3 : 0.1);
     f.slip = false;
-    this.shout(hard > 10 ? 'wham' : 'hit', f, double ? 'Konter!' : kind === 'upper' ? 'Kinnhaken!' : '', double ? 1.4 : 1.1);
+    this.shout(hard > 10 ? 'wham' : 'hit', f, double ? 'Konter!' : load >= FULL ? 'Wumms!' : kind === 'upper' ? 'Kinnhaken!' : '', double || load >= FULL ? 1.5 : 1.1);
     if (f.chin <= 0) this.knock(p, f, ux, uz);
     return 'hit';
   }
@@ -438,7 +519,8 @@ export class Boxing implements Game {
 
   private extra(p: Boxer) {
     const f = p.foe!;
-    if (p.charge < 1 || f.state === 'down' || p.punch) return;
+    if (p.charge < 1 || f.state === 'down' || (p.punch && !p.punch.held)) return;
+    p.punch = null;
     p.charge = 0;
     p.guard = false;
     const kind = p.char.special;
@@ -564,9 +646,11 @@ export class Boxing implements Game {
     if (this.phase === 'ready') return { ...out, hint: `Kampf ${this.round + 1} von ${BOUTS}: gegen ${p.foe!.who.name}` };
     if (this.phase !== 'box') return { ...out, hint: this.cheers(p) ? 'Kampf gewonnen!' : '' };
     if (p.state === 'down' && !p.slip) return { ...out, main: `Aufstehen! ${Math.max(1, p.count)}`, hint: 'Drück im Takt der Zahlen!', loud: true, glow: true };
+    if (p.punch?.held && p.punch.load > 0) return { ...out, main: 'Loslassen!', second: 'Antäuschen', hint: this.load(p) >= FULL ? 'Voll! Der bricht jede Deckung.' : 'Du holst aus …', loud: this.load(p) >= FULL, glow: this.load(p) >= FULL };
     if (p.counter > 0) return { ...out, hint: 'Jetzt kontern!', loud: true, glow: true };
     if (p.confused > 0) return { ...out, hint: 'Puh, alles verkehrt herum!' };
-    if (p.breath < 0.15) return { ...out, hint: 'Außer Puste. Kurz warten!' };
+    if (p.winded) return { ...out, main: 'Luft holen …', hint: 'Außer Puste! Weich aus oder deck dich.' };
+    if (p.same.n > 1 && this.time - p.same.at < TOGETHER) return { ...out, hint: 'Wechsle ab: seitlich, nach vorn oder ohne Stick.' };
     return out;
   }
   board(): Board {
@@ -586,7 +670,7 @@ export class Boxing implements Game {
   // ---- The bodies ----
 
   private stance(p: Boxer): Stance {
-    return p.stun > 0.25 ? 'dizzy' : p.guard ? 'guard' : 'fists';
+    return p.stun > 0.25 ? 'dizzy' : p.guard ? 'guard' : p.punch?.held && p.punch.load > 0 ? 'load' : 'fists';
   }
   private flesh(dt: number) {
     this.time += dt;

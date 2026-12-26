@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { h, pawnHex } from '../../lib/dom.ts';
 import { add, box, dice, mat, picture } from '../wrestle/kit.ts';
-import { BOUTS, GAP, RING, type Boxer, type Boxing } from './box.ts';
+import { FULL, BOUTS, GAP, RING, type Boxer, type Boxing } from './box.ts';
 import { crowd } from './crowd.ts';
 import { flat, limb, mood, TAN, TEAMS, type Show, type Tools } from './show.ts';
 
@@ -133,15 +133,24 @@ export function hall(g: Boxing, t: Tools): Show {
           limb(p, k ? 'elbowR' : 'elbowL', part, elbow);
           const [dx, dy, dz] = [hand.x - elbow.x, hand.y - elbow.y, hand.z - elbow.z];
           const l = Math.hypot(dx, dy, dz) || 1;
-          u.size += ((p.giant > 0 && k ? 2.3 : 1) - u.size) * Math.min(1, dt * 10);
+          const load = p.punch?.hit === false ? g.load(p) : 0;
+          u.size += ((p.giant > 0 && k ? 2.3 : 1) + (k ? load * 0.75 : 0) - u.size) * Math.min(1, dt * 10);
           u.o.scale.setScalar(u.size);
           u.o.position.set(hand.x + (dx / l) * 0.1 * u.size, hand.y + (dy / l) * 0.1, hand.z + (dz / l) * 0.1 * u.size);
           u.o.rotation.set(0, -Math.atan2(dz, dx), Math.asin(dy / l), 'YXZ');
         }
         if (p.confused > 0 && Math.random() < dt * 14) t.burst(p.x, 1.2 + Math.random(), p.z, 1, '#a8c94a', 1, 0.2, -1);
+        // A charged fist can be seen from afar.
+        const load = p.punch?.hit === false ? g.load(p) : 0;
+        if (load > 0.15 && Math.random() < dt * 50 * load) {
+          limb(p, 'handR', part, hand);
+          t.burst(hand.x, hand.y, hand.z, 1, load >= FULL ? '#ff6a2b' : '#ffc928', 1.2, 0.1 + load * 0.08, -2);
+        }
         // Whoever strikes back now hits twice as hard: it glows.
         if (p.counter > 0 && Math.random() < dt * 30) t.burst(p.x, 0.4 + Math.random() * 1.6, p.z, 1, '#ffc928', 1.4, 0.09, -2);
       });
+      const own = rings === 1 && g.phase === 'box' ? g.players.find((p) => p.who.id > 0 && p.punch?.held && p.punch.load > 0) : undefined;
+      t.meter(own ?? null, own ? g.load(own) : 0);
     },
     react(e) {
       const { x, y, z } = e;
@@ -153,6 +162,14 @@ export function hall(g: Boxing, t: Tools): Show {
           t.burst(x, y, z, 16, '#ffc928', 8, 0.14);
           if (rings < 3) t.shake(0.4);
           all.cheer(0.7);
+          break;
+        case 'loaded':
+          t.ring(x, y - 0.6, z, 1.1, '#ff6a2b');
+          break;
+        case 'combo':
+          t.burst(x, y - 0.8, z, 26, '#ff8cc0', 8, 0.15);
+          t.ring(x, 0, z, 2, '#ff8cc0');
+          all.cheer(1.5);
           break;
         case 'parry':
           t.burst(x, y, z, 16, '#8fdcff', 7, 0.12);

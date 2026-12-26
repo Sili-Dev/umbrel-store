@@ -1,3 +1,6 @@
+import { brain as baller } from './basket.bots.ts';
+import { cage } from './basket.show.ts';
+import { Basketball } from './basket.ts';
 import { brain as boxer } from './box.bots.ts';
 import { hall } from './box.show.ts';
 import { Boxing } from './box.ts';
@@ -6,6 +9,12 @@ import { lake } from './hockey.show.ts';
 import { Hockey } from './hockey.ts';
 import type { Brain, Game, Level, Options, SportId, Who } from './play.ts';
 import type { Make } from './show.ts';
+import { brain as racer } from './race.bots.ts';
+import { mountain } from './race.show.ts';
+import { Race } from './race.ts';
+import { brain as thrower } from './snow.bots.ts';
+import { village } from './snow.show.ts';
+import { Snowfight } from './snow.ts';
 import { brain as volleyer } from './volley.bots.ts';
 import { beach } from './volley.show.ts';
 import { Volley } from './volley.ts';
@@ -24,4 +33,8 @@ export const KITS: Record<SportId, Kit<Game>> = {
   volley: kit({ make: (who, o) => new Volley(who, o), brain: (rng, level) => volleyer(rng, level), show: beach as Make<Volley> }),
   boxen: kit({ make: (who, o) => new Boxing(who, o), brain: boxer, show: hall }),
   hockey: kit({ make: (who, o, level) => new Hockey(who, { ...o, level }), brain: (rng, level) => skater(rng, level), show: lake }),
+  basket: kit({ make: (who, o) => new Basketball(who, o), brain: (rng, level) => baller(rng, level), show: cage }),
+  snow: kit({ make: (who, o) => new Snowfight(who, o), brain: (rng, level) => thrower(rng, level), show: village }),
+  ski: kit({ make: (who, o) => new Race('ski', who, o), brain: (rng, level) => racer(rng, level), show: mountain('ski') }),
+  bike: kit({ make: (who, o) => new Race('bike', who, o), brain: (rng, level) => racer(rng, level), show: mountain('bike') }),
 };

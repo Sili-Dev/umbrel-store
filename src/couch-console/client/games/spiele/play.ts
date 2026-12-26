@@ -11,7 +11,7 @@ export const HELP = { after: 0.9, pace: 0.55 };
 export const GRAVITY = 21;
 /** Seconds before it starts. */
 export const COUNTDOWN = 3;
-export type SportId = 'volley' | 'boxen' | 'hockey';
+export type SportId = 'volley' | 'boxen' | 'hockey' | 'basket' | 'snow' | 'ski' | 'bike';
 export type Level = 0 | 1 | 2;
 /** 0 late or early, 1 good, 2 perfect. */
 export type Grade = 0 | 1 | 2;
@@ -100,7 +100,7 @@ export interface Result {
   winner: 0 | 1 | null;
   score: [number, number];
   /** The people from first to last. Equal points share a place. */
-  ranks: { id: number; place: number; points: number }[] | null;
+  ranks: { id: number; place: number; points: number; text?: string }[] | null;
   star: { id: number; name: string; did: string } | null;
 }
 export interface Options {

@@ -1,8 +1,14 @@
+import { brain as baller } from '../client/games/spiele/basket.bots.ts';
+import { Basketball } from '../client/games/spiele/basket.ts';
 import { brain as boxer } from '../client/games/spiele/box.bots.ts';
 import { Boxing } from '../client/games/spiele/box.ts';
 import { brain as skater } from '../client/games/spiele/hockey.bots.ts';
 import { Hockey } from '../client/games/spiele/hockey.ts';
 import { DT, type Brain, type Game, type Level, type Options, type Who } from '../client/games/spiele/play.ts';
+import { brain as racer } from '../client/games/spiele/race.bots.ts';
+import { Race, type Ride } from '../client/games/spiele/race.ts';
+import { brain as thrower } from '../client/games/spiele/snow.bots.ts';
+import { Snowfight } from '../client/games/spiele/snow.ts';
 import { brain as volleyer } from '../client/games/spiele/volley.bots.ts';
 import { Volley } from '../client/games/spiele/volley.ts';
 
@@ -30,4 +36,16 @@ export function box(n: number, seed: number, levels: [Level, Level] = [1, 1], ea
 export function ice(n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Hockey) => void) {
   const rng = seeded(seed);
   return run(new Hockey(crew(n), { rng, bodies: false, level: levels[0] }), rng, skater, levels, each);
+}
+export function hoops(n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Basketball) => void) {
+  const rng = seeded(seed);
+  return run(new Basketball(crew(n), { rng, bodies: false }), rng, baller, levels, each);
+}
+export function snow(n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Snowfight) => void) {
+  const rng = seeded(seed);
+  return run(new Snowfight(crew(n), { rng, bodies: false }), rng, thrower, levels, each);
+}
+export function race(kind: Ride, n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Race) => void, o: Options = {}) {
+  const rng = seeded(seed);
+  return run(new Race(kind, crew(n), { rng, bodies: false, ...o }), rng, racer, levels, each);
 }
