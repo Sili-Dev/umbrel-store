@@ -1,0 +1,27 @@
+import { brain as boxer } from './box.bots.ts';
+import { hall } from './box.show.ts';
+import { Boxing } from './box.ts';
+import { brain as skater } from './hockey.bots.ts';
+import { lake } from './hockey.show.ts';
+import { Hockey } from './hockey.ts';
+import type { Brain, Game, Level, Options, SportId, Who } from './play.ts';
+import type { Make } from './show.ts';
+import { brain as volleyer } from './volley.bots.ts';
+import { beach } from './volley.show.ts';
+import { Volley } from './volley.ts';
+
+/** What belongs to a sport: its rules, its computers and its place. */
+export interface Kit<G extends Game> {
+  make(who: Who[], o: Options, level: Level): G;
+  /** `rise`: stronger with every fight, for people who are alone. */
+  brain(rng: () => number, level: Level, rise: boolean): Brain;
+  show: Make<G>;
+}
+// Each part only ever meets the game of its own sport.
+const kit = <G extends Game>(k: { make: Kit<G>['make']; brain: (rng: () => number, level: Level, rise: boolean) => unknown; show: Make<G> }) => k as unknown as Kit<Game>;
+
+export const KITS: Record<SportId, Kit<Game>> = {
+  volley: kit({ make: (who, o) => new Volley(who, o), brain: (rng, level) => volleyer(rng, level), show: beach as Make<Volley> }),
+  boxen: kit({ make: (who, o) => new Boxing(who, o), brain: boxer, show: hall }),
+  hockey: kit({ make: (who, o, level) => new Hockey(who, { ...o, level }), brain: (rng, level) => skater(rng, level), show: lake }),
+};

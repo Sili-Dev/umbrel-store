@@ -18,7 +18,9 @@ test('two phones choose heroes and fight each other', async ({ browser }) => {
   const ben = await join(browser, 'Ben');
   await open(anna);
 
-  // Nobody shares a hero.
+  // Nobody shares a hero. By chance Ben might have the one that Anna wants.
+  await ben.locator('.crew button:enabled:not([aria-label="Gammageddon"])').first().click();
+  await expect(ben.getByRole('heading', { name: 'Gammageddon', exact: true })).toHaveCount(0);
   await anna.getByRole('button', { name: 'Gammageddon' }).click();
   await expect(anna.getByRole('heading', { name: 'Gammageddon', exact: true })).toBeVisible();
   await expect(ben.getByRole('button', { name: 'Gammageddon' })).toBeDisabled();

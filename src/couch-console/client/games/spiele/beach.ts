@@ -1,15 +1,13 @@
 import * as THREE from 'three';
 import { add, box, dice, mat, picture, waves, type Ticks } from '../wrestle/kit.ts';
-import { NET, type Volley } from './volley.ts';
-
-const CROWD = ['#ff5a47', '#4f97ff', '#ffc928', '#a5d93f', '#b086ff', '#35d0c8', '#ff8cc0', '#ff963a'];
+import { crowd } from './crowd.ts';
+import { NET } from './volley.ts';
 
 /** The beach around a court. `update` moves water, crowd and net. */
 export function buildBeach(long: number, wide: number) {
   const group = new THREE.Group();
   const ticks: Ticks = [];
   const rng = dice(11);
-  const still = { fight: null as never };
 
   // Sand with small dents, darker around the court.
   const grain = picture(256, 256, (c) => {
@@ -64,26 +62,8 @@ export function buildBeach(long: number, wide: number) {
     group.add(g);
   }
 
-  // The stand. The crowd jumps after a point.
-  const people = new THREE.Group();
-  const body = new THREE.CapsuleGeometry(0.24, 0.34, 4, 10);
-  const head = new THREE.SphereGeometry(0.22, 14, 10);
-  const fans: { o: THREE.Matrix4; x: number; y: number; z: number; k: number }[] = [];
   const back = -wide - 3.6;
-  for (let r = 0; r < 3; r++) {
-    add(group, box(long * 2 + 3, 0.8, 1.35), mat(r % 2 ? '#ff8a5c' : '#fffdf6'), 0, 0.35 + r * 0.8, back - r * 1.35);
-    for (let x = -long - 0.8; x < long + 1; x += 0.98) if (rng() > 0.13) fans.push({ o: new THREE.Matrix4(), x: x + (r % 2) * 0.35, y: 0.75 + r * 0.8, z: back - r * 1.35, k: rng() });
-  }
-  const skin = new THREE.MeshStandardMaterial({ roughness: 0.6 });
-  const many = [body, head].map((geo) => {
-    const m = new THREE.InstancedMesh(geo, skin, fans.length);
-    fans.forEach((f, i) => m.setColorAt(i, new THREE.Color(CROWD[Math.floor(f.k * 8)]!)));
-    m.castShadow = true;
-    m.frustumCulled = false;
-    people.add(m);
-    return m;
-  });
-  group.add(people);
+  const fans = crowd(group, long + 1.5, back, ['#fffdf6', '#ff8a5c'], rng);
 
   // Palms, parasols, a lifeguard's chair
   const leaf = new THREE.SphereGeometry(0.5, 10, 8);
@@ -125,30 +105,16 @@ export function buildBeach(long: number, wide: number) {
     group.add(g);
   }
 
-  let joy = 0;
-  let last: Volley['phase'] | null = null;
-  const place = new THREE.Matrix4();
   return {
     group,
     shake() {
       shiver = 1;
     },
-    update(v: Volley | null, dt: number, time: number) {
-      for (const t of ticks) t(still.fight, dt, time);
-      const phase = v?.phase ?? null;
-      if (phase !== last && (phase === 'point' || phase === 'over')) joy = phase === 'over' ? 9 : 2;
-      last = phase;
-      joy = Math.max(0, joy - dt);
-      const hop = Math.min(1, joy);
-      fans.forEach((f, i) => {
-        const y = f.y + (hop > 0 ? Math.abs(Math.sin(time * 7 + f.k * 9)) * 0.32 * hop : Math.sin(time * 2 + f.k * 9) * 0.02);
-        many[0]!.setMatrixAt(i, place.makeTranslation(f.x, y + 0.4, f.z));
-        many[1]!.setMatrixAt(i, place.makeTranslation(f.x, y + 0.98, f.z));
-      });
-      for (const m of many) m.instanceMatrix.needsUpdate = true;
+    update(joy: number, wind: number, dt: number, time: number) {
+      for (const t of ticks) t(null as never, dt, time);
+      fans(joy, time);
       shiver = Math.max(0, shiver - dt * 1.6);
       const p = cloth.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const wind = v?.wind ?? 0;
       for (let i = 0; i < p.count; i++) p.setX(i, Math.sin(p.getZ(i) * 2 + time * (wind ? 9 : 2)) * (0.02 + shiver * 0.16 + Math.abs(wind) * 0.03) * (p.getY(i) < 0 ? 1.4 : 0.4));
       p.needsUpdate = true;
       band.position.x = Math.sin(time * 30) * shiver * 0.04;

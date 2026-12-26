@@ -1,6 +1,6 @@
 import type { Desk } from '../../lib/sound.ts';
 import { Kit } from '../wrestle/sounds.ts';
-import type { Volley } from './volley.ts';
+import type { Game } from './play.ts';
 
 // Everything that is heard besides the music, made from oscillators and noise.
 
@@ -51,6 +51,48 @@ export const NOISES = {
     crowd(k, 3.2, 0.8);
   },
   whistle: (k) => whistle(k, 0, 0.3),
+  gong: (k) => [0, 0.32].forEach((at) => {
+    k.tone({ from: 880, to: 870, at, long: 1.1, vol: 0.45 });
+    k.tone({ wave: 'triangle', from: 2217, to: 2200, at, long: 0.6, vol: 0.2 });
+  }),
+  swish: (k) => k.noise({ type: 'bandpass', from: 900, to: 2600, long: 0.1, vol: 0.3, attack: 0.02 }),
+  punch: (k) => {
+    k.tone({ from: 190, to: 70, long: 0.1, vol: 0.8 });
+    k.noise({ from: 1600, to: 300, long: 0.07, vol: 0.7 });
+  },
+  wham: (k) => {
+    k.tone({ from: 230, to: 45, long: 0.26, vol: 1 });
+    k.noise({ from: 2600, to: 200, long: 0.18, vol: 1 });
+  },
+  guard: (k) => k.noise({ type: 'bandpass', from: 500, to: 260, q: 1.4, long: 0.1, vol: 0.8 }),
+  parry: (k) => {
+    k.tone({ wave: 'triangle', from: 1175, to: 1568, long: 0.22, vol: 0.4 });
+    k.noise({ type: 'bandpass', from: 700, to: 300, long: 0.08, vol: 0.7 });
+  },
+  count: (k) => k.tone({ wave: 'square', from: 330, to: 262, long: 0.16, vol: 0.28 }),
+  rise: (k) => [392, 523, 659].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.07, long: 0.16, vol: 0.35 })),
+  puff: (k) => k.noise({ from: 700, to: 250, long: 0.35, vol: 0.4, attack: 0.08 }),
+  slap: (k) => {
+    k.tone({ wave: 'triangle', from: 820, to: 180, long: 0.09, vol: 1 });
+    k.noise({ type: 'bandpass', from: 3200, to: 900, long: 0.1, vol: 0.9 });
+  },
+  pass: (k) => k.tone({ wave: 'triangle', from: 620, to: 310, long: 0.06, vol: 0.5 }),
+  boards: (k) => {
+    k.tone({ from: 140, to: 90, long: 0.12, vol: 0.7 });
+    k.noise({ from: 900, to: 300, long: 0.09, vol: 0.5 });
+  },
+  post: (k) => [1318, 1975].forEach((from) => k.tone({ from, to: from * 0.99, long: 0.7, vol: 0.4 })),
+  skate: (k) => k.noise({ type: 'highpass', from: 2600, to: 4200, long: 0.2, vol: 0.3, attack: 0.03 }),
+  taunt: (k) => [0, 0.14, 0.26].forEach((at, i) => k.tone({ wave: 'sawtooth', from: [260, 330, 240][i]!, to: [210, 300, 150][i]!, at, long: 0.13, vol: 0.5, mouth: [700, 1200, 600][i]! })),
+  brawl: (k) => {
+    whistle(k, 0, 0.25);
+    crowd(k, 2.6, 0.8);
+  },
+  horn: (k) => [233, 294, 349].forEach((from) => k.tone({ wave: 'sawtooth', from, long: 1.3, vol: 0.28, mouth: 1200, attack: 0.03 })),
+  goal: (k) => {
+    [233, 294, 349].forEach((from) => k.tone({ wave: 'sawtooth', from, long: 1.5, vol: 0.28, mouth: 1200, attack: 0.03 }));
+    crowd(k, 2.4, 0.8);
+  },
   tick: (k) => k.tone({ wave: 'triangle', from: 1050, long: 0.05, vol: 0.4 }),
   vote: (k) => k.tone({ from: 520, to: 780, long: 0.12, vol: 0.4 }),
 } satisfies Record<string, (k: Kit) => void>;
@@ -60,13 +102,15 @@ export type NoiseName = keyof typeof NOISES;
 export const HEARD: Record<string, NoiseName | null> = {
   touch: 'touch', serve: 'touch', smash: 'smash', block: 'block', sand: 'sand', splat: 'splat', hop: 'hop', land: null, dig: 'dig', leap: 'dig', dive: 'touch', save: 'touch',
   net: 'net', full: 'full', arm: 'special', flutter: 'special', tongue: 'special', trunk: 'special', ram: 'special', fake: 'special', stink: 'special', mishap: 'mishap', gull: 'gull', drop: 'gull', topple: 'ouch', point: 'point', final: 'final',
+  bell: 'gong', dodge: 'swish', ropes: 'net', slip: 'ouch', puff: 'puff', swish: 'swish', whiff: null, parry: 'parry', guard: 'guard', crack: 'splat', hit: 'punch', wham: 'wham', down: 'wham', rise: 'rise', count: 'count', out: 'gong', spray: 'special', cloud: 'special', trick: 'special', puffcloud: 'puff',
+  whistle: 'whistle', horn: 'horn', bump: 'wham', boards: 'boards', rush: 'skate', pass: 'pass', direct: 'slap', slap: 'slap', steal: 'pass', check: 'wham', blocked: 'guard', post: 'post', goal: 'goal', taunt: 'taunt', brawl: 'brawl', bench: 'whistle',
 };
 
 export class Ears {
-  private game: Volley | null = null;
+  private game: Game | null = null;
   private read = 0;
   private last = new Map<string, number>();
-  follow(g: Volley) {
+  follow(g: Game) {
     this.game = g;
     this.read = g.log.length;
   }

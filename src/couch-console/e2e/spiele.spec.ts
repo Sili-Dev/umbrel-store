@@ -31,8 +31,6 @@ test('two phones choose animals, vote and play volleyball', async ({ browser }) 
   await shot(host, 'spiele-lobby'); await shot(anna, 'phone-spiele-lobby'); await shot(ben, 'phone-spiele-lobby-portrait');
   await anna.getByRole('button', { name: 'Spiele starten' }).click();
 
-  // What is not ready yet cannot be chosen.
-  await expect(ben.getByRole('button', { name: /Boxen/ })).toBeDisabled();
   await anna.getByRole('button', { name: /Volleyball/ }).click();
   await expect(host.locator('.ballot').first().locator('.pawn')).toHaveCount(1);
   await expect(anna.getByRole('button', { name: /Volleyball/ })).toHaveAttribute('aria-pressed', 'true');
@@ -74,7 +72,7 @@ test('after a reload the evening goes on, up to the ceremony', async ({ browser 
   await open(anna);
   await expect(host.locator('.lobby h1')).toHaveText('Wabbel-Spiele', { timeout: 30_000 });
   // Two of three rounds are over.
-  await host.evaluate(() => sessionStorage.setItem('cc-game', JSON.stringify({ id: 'spiele', state: { table: { round: 2, rows: [] }, opts: { rounds: 3, level: 2, mishaps: false, together: true }, last: 0, wins: 1 } })));
+  await host.evaluate(() => sessionStorage.setItem('cc-game', JSON.stringify({ id: 'spiele', state: { table: { round: 2, rows: [] }, opts: { rounds: 3, level: 2, mishaps: false, together: true }, last: 1, wins: 1 } })));
   // Few pixels: the computer without a graphics card has to play a whole match.
   await host.setViewportSize({ width: 480, height: 270 });
   await host.reload();
@@ -93,4 +91,65 @@ test('after a reload the evening goes on, up to the ceremony', async ({ browser 
   await shot(host, 'spiele-final'); await shot(anna, 'phone-spiele-final');
   await anna.getByRole('button', { name: 'Noch einmal' }).click();
   await expect(host.locator('.lobby h1')).toHaveText('Wabbel-Spiele', { timeout: 30_000 });
+});
+
+/** Starts a game and lets everyone vote for the same. */
+async function vote(sport: string, all: Page[]) {
+  await all[0]!.getByRole('button', { name: 'Spiele starten' }).click({ timeout: 30_000 });
+  for (const p of all) await p.getByRole('button', { name: new RegExp(sport) }).click();
+}
+const hold = (p: Page, name: string) => p.getByRole('button', { name }).first().dispatchEvent('pointerdown');
+
+test('two people box against each other, for three fights', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await vote('Boxen', [anna, ben]);
+  await expect(host.locator('.squad')).toHaveText(/Alle gegen alle.*(Anna, Ben|Ben, Anna)/, { timeout: 40_000 });
+  await shot(host, 'spiele-box-how'); await shot(ben, 'phone-spiele-box-how');
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(ben.locator('.hint')).toContainText('Kampf 1 von 3: gegen Anna');
+  await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 30_000 });
+  await hold(ben, 'Deckung');
+  // They stand apart; Anna goes there and hits, sooner or later.
+  const s = (await anna.locator('.stick').boundingBox())!;
+  const [x, y] = [s.x + s.width / 2, s.y + s.height / 2];
+  await anna.mouse.move(x, y);
+  await anna.mouse.down();
+  const left = (await host.locator('.arena .name', { hasText: 'Anna' }).boundingBox())!.x < (await host.locator('.arena .name', { hasText: 'Ben' }).boundingBox())!.x;
+  await anna.mouse.move(x + (left ? 50 : -50), y, { steps: 3 });
+  await expect(async () => {
+    await hold(anna, 'Schlag');
+    await expect(host.locator('.duel b', { hasText: /[1-9]/ }).first()).toBeVisible({ timeout: 600 });
+  }).toPass({ timeout: 40_000 });
+  await shot(host, 'spiele-box'); await shot(anna, 'phone-spiele-box'); await shot(ben, 'phone-spiele-box-portrait');
+  await anna.mouse.up();
+  await host.setViewportSize({ width: 480, height: 270 });
+  await expect(host.locator('.ranks span')).toHaveCount(2, { timeout: 330_000 });
+  await host.setViewportSize({ width: 1280, height: 720 });
+  await expect(anna.getByText('im Ring')).toBeVisible();
+  await shot(host, 'spiele-box-after'); await shot(anna, 'phone-spiele-box-after');
+  await expect(host.locator('.results')).toContainText('Punktestand', { timeout: 30_000 });
+});
+
+test('ice hockey with the puck on the stick', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  await open(anna);
+  await vote('Eishockey', [anna]);
+  await expect(host.locator('.squad').first()).toContainText('Team Rot', { timeout: 40_000 });
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.clock')).toHaveText('2:00');
+  await expect(host.locator('.clock')).toHaveText(/1:\d\d/, { timeout: 60_000 });
+  await expect(anna.getByRole('button', { name: 'Stochern' })).toBeVisible();
+  await shot(host, 'spiele-hockey');
+  // The legs help, and sooner or later the puck is hers.
+  await expect(async () => {
+    await hold(anna, 'Stochern');
+    await expect(anna.getByRole('button', { name: /Schuss|Direktschuss/ })).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 120_000 });
+  await shot(anna, 'phone-spiele-hockey');
 });

@@ -3,9 +3,11 @@ import '../wrestle/wrestle.css';
 import './spiele.css';
 import '../../style.css';
 import '@fontsource/lilita-one';
-import { brain } from './bots.ts';
+import { DT, REST, type SportId, type Who } from './play.ts';
+import { KITS } from './kits.ts';
 import { Stage } from './stage.ts';
-import { DT, REST, Volley, type Mishap, type Who } from './volley.ts';
+import { beach } from './volley.show.ts';
+import { Volley } from './volley.ts';
 
 const q = new URLSearchParams(location.search);
 const num = (n: string, or: number) => Number(q.get(n) ?? or);
@@ -27,16 +29,19 @@ document.title = 'ready';
 async function match() {
   const n = num('n', 4);
   const who = Array.from({ length: n }, (_, i): Who => ({ id: i + 1, name: NAMES[i]!, color: i, human: false, char: (i * 3 + num('c', 0)) % 8, team: (i % 2) as 0 | 1 }));
-  const g = new Volley(who, { rng, mishaps: q.has('mishaps') });
-  const minds = g.players.map(() => brain(rng, 2));
-  stage.load(g);
+  const kit = KITS[(q.get('sport') ?? 'volley') as SportId];
+  const together = q.has('together');
+  if (together) for (const w of who) w.team = w.id > num('us', 1) ? 1 : 0;
+  const g = kit.make(who, { rng, mishaps: q.has('mishaps'), together }, 2);
+  const minds = g.players.map(() => kit.brain(rng, 2, false));
+  stage.play(g, kit.show);
   const at = q.get('at');
   let nth = num('nth', 1);
   const until = num('t', at ? 200 : 8);
   let more = num('more', 0.05);
   let read = 0;
   for (let t = 0; t < until; t += DT) {
-    if (q.has('trouble') && g.phase === 'serve' && !g.mishap) g.trouble(q.get('trouble') as Mishap);
+    if (q.has('trouble') && ['serve', 'box', 'play'].includes(g.phase) && !g.mishap) g.trouble(q.get('trouble') as never);
     g.step(DT, g.players.map((p, i) => minds[i]!(g, p)));
     for (; read < g.log.length; read++) if (g.log[read]!.kind === at) nth--;
     if (nth <= 0 && (more -= DT) < 0) break;
@@ -50,8 +55,7 @@ async function match() {
 function cover() {
   const who = [[0, 0], [1, 0], [3, 1], [6, 1]].map(([char, team], i): Who => ({ id: i, name: '', color: team ? 1 : 0, human: false, char: char!, team: team as 0 | 1 }));
   const g = new Volley(who, { rng, mishaps: false });
-  stage.load(g, true);
-  stage.lobby = false;
+  stage.play(g, beach);
   stage.el.querySelector('.over')!.remove();
   g.phase = 'rally';
   const [frog, rhino, shark, hen] = g.players;
