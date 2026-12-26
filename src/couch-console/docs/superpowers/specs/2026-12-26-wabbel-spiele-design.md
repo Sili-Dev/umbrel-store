@@ -5,7 +5,7 @@
 
 ## Gewünscht (vom Auftraggeber entschieden)
 - Viele kleine Sportarten, davor Abstimmung am Handy. Jede Stimme ist ein Los, der Zufall zieht eines.
-- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren, Biken, Turmspringen; später vielleicht Bobrennen (Skispringen spielt sich zu ähnlich wie Turmspringen).
+- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren, Biken, Turmspringen, dann Sumo und Bobrennen (Skispringen spielt sich zu ähnlich wie Turmspringen).
 - Stil: die Tiere aus dem Wabbel-Wrestling. Steuerung mit Laufhilfe. Der richtige Moment zählt.
 - Pannen gibt es in jeder Sportart, in der Lobby abschaltbar. Das Eishockeyfeld wird größer als im Entwurf.
 
@@ -80,8 +80,26 @@
 - **Zeitlupe:** bester Sprung und schlimmster Bauchklatscher, aus der Aufnahme der Körper.
 - **Pannen:** Möwen oder Bananen auf den Brettern (wegschubsen), Gummiring im Wasser (+15).
 
+## Sumo (seit 0.15.0, auf Wunsch)
+
+- Alle gleichzeitig in dicken Anzügen im Ring, vier Runden, zusammen etwa eine Minute. Computer füllen auf sechs auf. Wer zuletzt im Ring steht, gewinnt die Runde.
+- **Schubsen:** tippen drückt, halten lädt den Bauchklatscher (voll nach 0,8 s). **Standhalten:** bremst Stöße; in den letzten 0,24 s vor dem Stoß prallt der andere zurück.
+- Jeder Stoß kostet Halt. Ohne Halt kullert man herum und kommt durch schnelles Drücken wieder hoch.
+- Ab 9 Sekunden bricht alle 3,3 Sekunden der äußere Streifen weg, vorher wird er rot und wackelt.
+- Wer draußen ist, wirft Kissen auf die anderen, damit niemand nur zuschaut. Rauswürfe zählen für den, der zuletzt geschubst hat.
+- **Pannen:** Seife, der Ring kippt, Kissenregen.
+
+## Bobrennen (seit 0.15.0, auf Wunsch)
+
+- Team gegen Team, zwei Bobs mit je 2 bis 4 Tieren gleichzeitig in einer breiten Eisrinne. Wer zuerst zwei Läufe gewinnt, siegt; ein Lauf dauert gut eine halbe Minute.
+- **Start:** im Takt drücken schiebt an. Zwischen grüner und roter Linie einsteigen, sonst wird man hinterhergeschleift und muss sich hineinziehen.
+- **Kurven:** alle lehnen sich hinein (Laufhilfe hilft), sonst kippt der Bob. Umgekippt: gemeinsam schnell drücken.
+- **Hauen:** neben dem anderen Bob; trifft das ganze Team gleichzeitig, ist es ein „Hauruck“. **Ducken** schützt und macht schneller.
+- Der hintere Bob hat Rückenwind, damit beide im Bild bleiben.
+- **Pannen:** Schneemänner auf der Bahn, eine Kufe bricht ab.
+
 ## Aufbau
-`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts`, `race.ts`, `dive.ts` Regeln ·
+`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts`, `race.ts`, `dive.ts`, `sumo.ts`, `bob.ts` Regeln ·
 `moves.ts` Haltungen · `stage.ts` Bild, `show.ts` was ein Ort dafür liefert. Regeln ohne DOM, damit sie testbar sind.
 
 - Neue Sportart: Regeln (`Game` aus `play.ts`), Computer (`*.bots.ts`) und Ort (`*.show.ts`), zusammen eingetragen in `kits.ts`; dazu Texte in `sports.ts`, Musik in `tunes.ts`, Geräusche in `noises.ts`.

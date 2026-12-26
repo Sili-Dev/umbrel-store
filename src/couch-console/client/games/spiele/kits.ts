@@ -1,6 +1,9 @@
 import { brain as baller } from './basket.bots.ts';
 import { cage } from './basket.show.ts';
 import { Basketball } from './basket.ts';
+import { brain as pilot } from './bob.bots.ts';
+import { channel } from './bob.show.ts';
+import { Bobsleigh } from './bob.ts';
 import { brain as boxer } from './box.bots.ts';
 import { hall } from './box.show.ts';
 import { Boxing } from './box.ts';
@@ -18,6 +21,9 @@ import { Race } from './race.ts';
 import { brain as thrower } from './snow.bots.ts';
 import { village } from './snow.show.ts';
 import { Snowfight } from './snow.ts';
+import { brain as rikishi } from './sumo.bots.ts';
+import { dohyo } from './sumo.show.ts';
+import { Sumo } from './sumo.ts';
 import { brain as volleyer } from './volley.bots.ts';
 import { beach } from './volley.show.ts';
 import { Volley } from './volley.ts';
@@ -41,4 +47,6 @@ export const KITS: Record<SportId, Kit<Game>> = {
   ski: kit({ make: (who, o) => new Race('ski', who, o), brain: (rng, level) => racer(rng, level), show: mountain('ski') }),
   bike: kit({ make: (who, o) => new Race('bike', who, o), brain: (rng, level) => racer(rng, level), show: mountain('bike') }),
   dive: kit({ make: (who, o) => new Diving(who, o), brain: (rng, level) => diver(rng, level), show: pool }),
+  sumo: kit({ make: (who, o) => new Sumo(who, o), brain: (rng, level) => rikishi(rng, level), show: dohyo }),
+  bob: kit({ make: (who, o) => new Bobsleigh(who, o), brain: (rng, level) => pilot(rng, level), show: channel }),
 };

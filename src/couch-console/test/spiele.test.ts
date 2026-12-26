@@ -10,10 +10,12 @@ import { CAP, Volley, WIN } from '../client/games/spiele/volley.ts';
 import { chord, score, tune, type Song } from '../client/games/wrestle/songs.ts';
 import { CHARS } from '../client/games/wrestle/chars.ts';
 import { KEEP, Basketball, type Baller } from '../client/games/spiele/basket.ts';
+import { BEAT, bend, Bobsleigh, JUMP as BOARD, LONG as DOWNHILL, PUSH, WINS, type Racer } from '../client/games/spiele/bob.ts';
+import { FIRST, LOAD as SWING, ROUNDS as BASHOS, Sumo, type Rikishi } from '../client/games/spiele/sumo.ts';
 import { Diving, JUMP, ROUNDS, type Diver } from '../client/games/spiele/dive.ts';
 import { FENCE, LOAD as WIND, LONG, middle, Race, REACH, type Rider } from '../client/games/spiele/race.ts';
 import { COLD, FROZEN, HANDS, Snowfight, type Thrower } from '../client/games/spiele/snow.ts';
-import { box, crew, dive, hoops, ice, match, race, seeded, snow } from './spiele.play.ts';
+import { bob, box, crew, dive, hoops, ice, match, race, seeded, snow, sumo } from './spiele.play.ts';
 
 describe('the evening', () => {
   it('each vote is a lot', () => {
@@ -708,6 +710,232 @@ describe('diving', () => {
   });
 });
 
+describe('sumo', () => {
+  it.each([3, 4])('teams of %i fight all rounds, and only the last one stays in the ring', (n) => {
+    let was = '';
+    let rounds = 0;
+    const { g, t } = sumo(n, n * 17, [1, 1], (g) => {
+      for (const p of g.players) expect(Number.isFinite(p.x + p.y + p.z + p.vx + p.steady)).toBe(true);
+      if (was === 'play' && g.phase !== 'play') {
+        rounds++;
+        expect(g.out).toHaveLength(n * 2 - 1);
+        expect(g.winner!.where).toBe('ring');
+      }
+      was = g.phase;
+    });
+    expect(g.done).toBe(true);
+    expect(rounds).toBe(BASHOS);
+    expect(t).toBeLessThan(170);
+  });
+  /** Two of four in the middle, the others wait at the side. */
+  function pair() {
+    const g = new Sumo(crew(2), { rng: seeded(4), bodies: false, mishaps: false });
+    while (g.phase !== 'play') g.step(DT, []);
+    const [a, b, c, d] = g.players as [Rikishi, Rikishi, Rikishi, Rikishi];
+    Object.assign(a, { x: -0.8, z: 0, heading: 0 });
+    Object.assign(b, { x: 0.8, z: 0, heading: Math.PI });
+    Object.assign(c, { x: 0, z: -4 });
+    Object.assign(d, { x: 0, z: 4 });
+    const go = (n: number, one: Partial<Input> = {}, two: Partial<Input> = {}) => {
+      for (let i = 0; i < n; i++) g.step(DT, [{ ...REST, ...(i ? { mx: one.mx ?? 0 } : one) }, { ...REST, ...(i ? {} : two) }]);
+    };
+    return { g, a, b, go };
+  }
+  it('a charged bump pushes further than a tap, and holding out hardly moves', () => {
+    const far = (load: number, brace: boolean) => {
+      const { b, go } = pair();
+      go(1, { main: true });
+      go(Math.round(load * 60));
+      // Too early for a counter, but in time to hold out
+      if (brace) go(18, {}, { second: true });
+      go(1, { mainUp: true });
+      go(50);
+      return b.x;
+    };
+    const [tap, full, held] = [far(0, false), far(SWING + 0.2, false), far(SWING + 0.2, true)];
+    expect(tap).toBeGreaterThan(1.4);
+    expect(full).toBeGreaterThan(tap + 0.8);
+    expect(held).toBeLessThan(full - 1);
+  });
+  it('holding out in the right moment throws the other one back', () => {
+    const { g, a, b, go } = pair();
+    Object.assign(a, { x: -1.4 });
+    go(1, { main: true });
+    go(1, { mainUp: true }, { second: true });
+    go(40);
+    expect(b.deeds.parries).toBe(1);
+    expect(a.x).toBeLessThan(-2);
+    expect(g.log.some((e) => e.kind === 'parry')).toBe(true);
+  });
+  it('without balance one rolls over, and pressing gets up sooner', () => {
+    const time = (press: boolean) => {
+      const { b, go } = pair();
+      b.steady = 0.05;
+      go(1, { main: true });
+      go(1, { mainUp: true });
+      let n = 0;
+      while (b.state !== 'down') go(1);
+      while (b.state === 'down' && n < 400) go(1, {}, { main: press && n++ % 8 === 0 || !press && n++ < 0 });
+      return n;
+    };
+    expect(time(true)).toBeLessThan(time(false) * 0.6);
+  });
+  it('whoever pushes someone out gets a point, and those who are out throw cushions', () => {
+    const { g, a, b, go } = pair();
+    Object.assign(a, { x: g.r - 2 });
+    Object.assign(b, { x: g.r - 0.6 });
+    go(1, { main: true });
+    go(1, { mainUp: true, mx: 1 });
+    go(30);
+    expect(b.where).not.toBe('ring');
+    expect(a.deeds.outs).toBe(1);
+    expect(a.total).toBe(1);
+    while (b.where !== 'mat') go(1);
+    go(60);
+    go(1, {}, { main: true });
+    expect(g.pillows).toHaveLength(1);
+    expect(g.pillows[0]!.by).toBe(b);
+  });
+  it('the ring gets smaller; the legs alone keep away from the edge', () => {
+    const { g, a, go } = pair();
+    const r = g.r;
+    Object.assign(a, { x: -r + 0.5, z: 1 });
+    for (let i = 0; i < 200; i++) g.step(DT, [{ ...REST, help: true }]);
+    expect(a.where).toBe('ring');
+    expect(Math.hypot(a.x, a.z)).toBeLessThan(r - 1.2);
+    while (g.t < FIRST + 0.1 && g.phase === 'play') go(1);
+    expect(g.r).toBeLessThan(r);
+  });
+  it('the hen saves itself while it falls', () => {
+    const { g, a, go } = pair();
+    Object.assign(a, { char: CHARS[6], charge: 1, x: -g.r - 0.3 });
+    go(2);
+    expect(a.where).toBe('fall');
+    go(1, { extra: true });
+    expect(a.where).toBe('ring');
+    expect(g.out).toHaveLength(0);
+    go(110);
+    expect(a.where).toBe('ring');
+  });
+  it('people together do not push each other, but computers do', () => {
+    const g = new Sumo(crew(3), { rng: seeded(4), bodies: false, together: true });
+    const [a, b, c, d] = g.players as Rikishi[];
+    expect(g.rivals(a!)).not.toContain(c);
+    expect(g.rivals(a!)).toContain(b);
+    expect(g.rivals(b!)).toContain(d);
+    expect(g.result().ranks).toBeNull();
+  });
+  it('better computers win', () => {
+    let won = 0;
+    for (let s = 1; s <= 8; s++) {
+      const team = (t: number) => g.players.filter((p) => p.who.team === t).reduce((n, p) => n + p.total, 0);
+      const { g } = sumo(3, s * 23, [2, 0]);
+      won += team(0) > team(1) ? 1 : 0;
+    }
+    expect(won).toBeGreaterThan(5);
+  });
+});
+
+describe('bobsleigh', () => {
+  it.each([2, 3, 4])('crews of %i race until one has won twice', (n) => {
+    const { g, t } = bob(n, n * 11, [1, 1], (g) => {
+      for (const p of g.players) expect(Number.isFinite(p.x + p.y + p.z + p.bob.u + p.bob.tip)).toBe(true);
+      expect(Math.abs(g.bobs[0].s - g.bobs[1].s)).toBeLessThan(22);
+    });
+    expect(g.done).toBe(true);
+    const { score, winner } = g.result();
+    expect(Math.max(...score)).toBe(WINS);
+    expect(score[winner]).toBe(WINS);
+    expect(t).toBeLessThan(160);
+  });
+  function start() {
+    const g = new Bobsleigh(crew(2), { rng: seeded(6), bodies: false, mishaps: false });
+    while (g.phase !== 'play') g.step(DT, []);
+    const [red, blue] = g.bobs;
+    const go = (f: (p: Racer) => Partial<Input>) => g.step(DT, g.players.map((p) => ({ ...REST, ...f(p) })));
+    return { g, red, blue, go };
+  }
+  it('pushing in time is faster than pressing wildly', () => {
+    const { g, red, blue, go } = start();
+    let n = 0;
+    while (red.s < BOARD - 1) {
+      const off = Math.abs(g.clock + DT - Math.round((g.clock + DT) / BEAT) * BEAT);
+      n++;
+      go((p) => ({ main: p.bob === red ? off < DT / 2 + 0.001 : n % 7 === 0 }));
+    }
+    expect(red.v).toBeGreaterThan(blue.v + 1);
+    expect(red.crew[0]!.deeds.beats).toBeGreaterThan(2);
+  });
+  it('whoever does not jump in is dragged along until they climb in', () => {
+    const { red, go } = start();
+    const [a, b] = red.crew as [Racer, Racer];
+    while (red.s < PUSH + 1) go((p) => ({ main: p !== b && red.s > BOARD }));
+    expect(a.where).toBe('in');
+    expect(b.where).toBe('drag');
+    for (let i = 0; i < 40; i++) go((p) => ({ main: p === b && i % 6 === 0 }));
+    expect(b.where).toBe('in');
+  });
+  /** Both bobs with everyone in them, somewhere on the way. */
+  function riding(s: number) {
+    const all = start();
+    for (const b of all.g.bobs) {
+      Object.assign(b, { s, v: 20 });
+      for (const p of b.crew) p.where = 'in';
+    }
+    return all;
+  }
+  it('leaning into the bend keeps it up, leaning out tips it over', () => {
+    let s = 100;
+    while (Math.abs(bend(s)) * 400 < 4.5) s++;
+    const right = Math.sign(bend(s));
+    const { g, red, blue, go } = riding(s - 14);
+    blue.s -= 9;
+    let tip = 0;
+    for (let i = 0; i < 80 && !red.spill; i++) {
+      go((p) => ({ mx: p.bob === red ? -right : g.need(blue) }));
+      tip = Math.max(tip, Math.abs(blue.tip));
+    }
+    expect(red.spill).toBeGreaterThan(0);
+    expect(red.crew[0]!.where).toBe('spill');
+    expect(tip).toBeLessThan(0.6);
+    // Together they get up again.
+    let n = 0;
+    while (red.spill > 0) go((p) => ({ main: n++ % 9 === 0 && p.bob === red, mx: g.need(p.bob) }));
+    expect(n / 4).toBeLessThan(110);
+    expect(red.crew.every((p) => p.where === 'in')).toBe(true);
+  });
+  it('hits tip the other bob, more so all at once, and ducking protects', () => {
+    const hit = (who: number, duck: boolean) => {
+      const { g, red, blue, go } = riding(66);
+      Object.assign(red, { u: -1 });
+      Object.assign(blue, { u: 1.2 });
+      if (duck) go((p) => ({ second: p.bob === blue }));
+      const was = blue.tip;
+      go((p) => ({ main: p.bob === red && p.seat < who }));
+      expect(g.log.some((e) => e.kind === 'hauruck')).toBe(who === 2);
+      return blue.tip - was;
+    };
+    expect(hit(1, false)).toBeGreaterThan(0.2);
+    expect(hit(2, false)).toBeGreaterThan(hit(1, false) * 2);
+    expect(hit(1, true)).toBeLessThan(hit(1, false) * 0.7);
+  });
+  it('the first one down wins the run, and the next one starts from the top', () => {
+    const { g, red, blue, go } = riding(DOWNHILL - 6);
+    blue.s -= 8;
+    while (g.phase === 'play') go(() => ({}));
+    expect([red.wins, blue.wins]).toEqual([1, 0]);
+    while (g.phase === 'break') go(() => ({}));
+    expect(g.run).toBe(1);
+    expect(red.s).toBeLessThan(1);
+    expect(red.crew[0]!.where).toBe('push');
+  });
+  it('better computers win', () => {
+    let won = 0;
+    for (let s = 1; s <= 8; s++) won += bob(2, s * 29, [2, 0]).g.result().winner === 0 ? 1 : 0;
+    expect(won).toBeGreaterThan(5);
+  });
+});
+
 describe('what is heard', () => {
   it.each(Object.entries(TUNES) as [string, Song][])('%s: all bars are full', (_, s) => {
     const bar = s.kick.length;
@@ -726,8 +954,8 @@ describe('what is heard', () => {
     for (const n of Object.values(HEARD)) if (n) expect(Object.keys(NOISES)).toContain(n);
     const kinds = new Set<string>();
     for (let s = 1; s < 7; s++) for (const e of match(4, s * 7, [2, 2]).g.log) kinds.add(e.kind);
-    for (let s = 1; s < 5; s++) for (const e of [...box(4, s * 7, [2, 1]).g.log, ...ice(3, s * 7, [2, 2]).g.log, ...hoops(3, s * 7, [2, 2]).g.log, ...snow(3, s * 7, [2, 2]).g.log, ...race(s % 2 ? 'ski' : 'bike', 4, s * 7, [2, 2]).g.log, ...dive(4, s * 7, [2, 0]).g.log]) kinds.add(e.kind);
-    expect(kinds.size).toBeGreaterThan(75);
+    for (let s = 1; s < 5; s++) for (const e of [...box(4, s * 7, [2, 1]).g.log, ...ice(3, s * 7, [2, 2]).g.log, ...hoops(3, s * 7, [2, 2]).g.log, ...snow(3, s * 7, [2, 2]).g.log, ...race(s % 2 ? 'ski' : 'bike', 4, s * 7, [2, 2]).g.log, ...dive(4, s * 7, [2, 0]).g.log, ...sumo(4, s * 7, [2, 1]).g.log, ...bob(3, s * 7, [2, 0]).g.log]) kinds.add(e.kind);
+    expect(kinds.size).toBeGreaterThan(88);
     expect([...kinds].filter((k) => !(k in HEARD))).toEqual([]);
   });
 });
