@@ -2,7 +2,7 @@ import { inside, type Prop } from './city.ts';
 import { COMBOS, KINDS, type ComboId } from './cast.ts';
 import { bodyOf, cap, gap, mid, turnTo, type Battle, type Fighter, type Input } from './sim.ts';
 import { smash } from './wreck.ts';
-import { magnaCombo } from './magna.ts';
+import { villainCombo } from './show.ts';
 
 // What each hero can do. Everything works without a target, too.
 
@@ -173,14 +173,14 @@ export function ultimate(b: Battle, f: Fighter) {
   if (id === 'hex')
     for (const e of [...b.foes(f)]) {
       if (gap(e, f) > 22) continue;
-      if (b.hurt(e, e.sort === 'magna' ? 50 : 30, f, { power: kind })) e.confuse = e.sort === 'magna' ? 2 : 5;
+      if (b.hurt(e, e.sort === 'villain' ? 50 : 30, f, { power: kind })) e.confuse = e.sort === 'villain' ? 2 : 5;
     }
   if (id === 'web') b.zones.push({ kind: 'net', x: place.x, y: place.y, z: place.z, r: 7.5, wait: 0.35, long: 0.05, every: 9, next: 0, dmg: b.mode === 'boss' ? 40 : 30, by: f, power: kind, stun: 2.6 });
 
   // Two of them right after each other
   const l = b.lastUlt;
   if (b.mode === 'boss' && l && l.by !== f && b.clock - l.t < 3) {
-    const m = b.fighters.find((e) => e.sort === 'magna');
+    const m = b.fighters.find((e) => e.sort === 'villain');
     b.lastUlt = null;
     if (m) {
       b.shout('team', m.x, m.y + 3, m.z, 2.4);
@@ -241,7 +241,7 @@ export function igniteCombo(b: Battle, id: ComboId, e: Fighter, a: Fighter, c: F
   b.shout(`combo-${id}`, e.x, y, e.z, size);
   // The hit itself does not count as a power again.
   const others = b.foes(c).filter((o) => o !== e);
-  if (e.sort === 'magna') magnaCombo(b, e, of.includes('energie'), size);
+  if (e.sort === 'villain') villainCombo(b, e, of.includes('energie'), size);
   b.hurt(e, base, c, { soft: true });
   if (e.state === 'ko' || b.over) return;
   if (id === 'spannung')
@@ -257,7 +257,7 @@ export function igniteCombo(b: Battle, id: ComboId, e: Fighter, a: Fighter, c: F
   if (id === 'geist') for (let k = 0; k < 3 * size; k++) Object.assign(b.shoot('ghost', k % 2 ? a : c, e, 12 + k, { dmg: 9, ghost: true, steer: 4, t: 3 }), { vy: 9 });
   if (id === 'beben') for (const o of others) if (!o.air) b.hurt(o, base, c, { up: 8, down: true });
   if (id === 'schleuder') {
-    const p = b.props.find((p) => p.kind === 'taxi' && p.state === 'stand') ?? b.rubble(c.x, c.y, c.z);
+    const p = b.props.find((p) => (p.kind === 'taxi' || p.kind === 'crate') && p.state === 'stand') ?? b.rubble(c.x, c.y, c.z);
     Object.assign(p, { x: c.x, y: c.y + 2, z: c.z });
     Object.assign(b.throwProp(p, c, e, null, 1.1 * size), { ghost: true, steer: 9 });
   }

@@ -1,8 +1,12 @@
-import { buildCity, D, inside, W, type Block, type Hole, type House, type Light, type Prop } from './city.ts';
+import { D, inside, W, type Block, type Hole, type House, type Light, type Prop } from './city.ts';
 import { combo, HEROES, PLAIN, type ComboId, type Hero, type Kind } from './cast.ts';
+import { DEEP, stepWater, type Surge } from './harbour.ts';
+import { wriggle } from './kraken.ts';
+import { buildPlace } from './places.ts';
 import { smash, stepWrecks, type Slab } from './wreck.ts';
 import { stepEvents, type CityEvent } from './events.ts';
-import { control as controlMagna, magnaHurt, newShow, stepMagna, type Show } from './magna.ts';
+import { control as controlVillain, newShow, rulesOf, stepVillain, villainHurt, type Show } from './show.ts';
+import { PLACES, VILLAINS, type PlaceId, type VillainId } from './villains.ts';
 import { airMove, finish, force, igniteCombo, ultimate, stepUlts } from './powers.ts';
 
 // Rules of the fight. +x is right, +z is towards the camera, y is up. Knows nothing of pictures.
@@ -12,10 +16,11 @@ export interface Who {
   name: string;
   color: number;
   human: boolean;
-  /** Index of the hero; -1 is Magna Carta, -2 one of her fans. */
+  /** Index of the hero; -1 is the villain, -2 one of its helpers. */
   hero: number;
 }
-export type Extra = 'quake' | 'drag' | 'rain';
+/** What only villains can do. */
+export type Extra = 'quake' | 'drag' | 'rain' | 'grab' | 'arms' | 'flood';
 export interface Input {
   mx: number;
   mz: number;
@@ -23,7 +28,6 @@ export interface Input {
   jump: boolean;
   power: boolean;
   ult: boolean;
-  /** Only Magna Carta can do these. */
   more?: Extra | null;
   /** Buttons that are still down. */
   held?: { punch?: boolean; power?: boolean; jump?: boolean };
@@ -32,7 +36,7 @@ export const REST: Input = { mx: 0, mz: 0, punch: false, jump: false, power: fal
 
 /** `ko` waits to come back or to be helped up, `out` no longer takes part for now. */
 export type State = 'free' | 'stun' | 'down' | 'ko' | 'out';
-export type Move = 'punch' | 'force' | 'finish' | 'ult' | 'throw' | 'sweep' | 'leap' | 'pull' | 'ring' | 'aria' | 'whip' | 'bite' | Extra;
+export type Move = 'punch' | 'force' | 'finish' | 'ult' | 'throw' | 'sweep' | 'leap' | 'pull' | 'ring' | 'aria' | 'whip' | 'bite' | 'swirl' | Extra;
 export interface Act {
   move: Move;
   t: number;
@@ -75,7 +79,7 @@ export interface Swing {
 export interface Fighter {
   who: Who;
   team: number;
-  sort: 'hero' | 'magna' | 'fan';
+  sort: 'hero' | 'villain' | 'fan';
   hero: Hero | null;
   x: number;
   y: number;
@@ -122,7 +126,7 @@ export interface Fighter {
   /** Seconds until it can be lit up again after a combination. */
   numb: number;
   carry: Prop | null;
-  /** Seconds Magna Carta still holds the hammer, shield or armour. */
+  /** Seconds the hammer, shield or armour stay stolen. */
   lost: number;
   /** Seconds until projectiles can be dodged again. */
   sense: number;
@@ -177,7 +181,7 @@ export interface Shot {
   ghost?: boolean;
 }
 export interface Zone {
-  kind: 'storm' | 'arrows' | 'meteor' | 'net' | 'crash' | 'wet' | 'puppet' | 'rift' | 'scrapfall';
+  kind: 'storm' | 'arrows' | 'meteor' | 'net' | 'crash' | 'wet' | 'puppet' | 'rift' | 'scrapfall' | 'arm';
   x: number;
   y: number;
   z: number;
@@ -252,7 +256,7 @@ const TAXI_BACK = 15;
 export const numb = (heroes: number) => 1.6 + 0.4 * heroes;
 /** Found by letting computers play: how much of the damage counts, for whom. */
 const AMONG_HEROES = 0.72;
-const fromMagna = (heroes: number) => 0.36 + 0.018 * heroes;
+const fromVillain = (heroes: number) => 0.36 + 0.018 * heroes;
 
 export const cap = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -277,13 +281,16 @@ export const charged = (f: Fighter, a: Act | null = f.act) => cap(((a?.held ?? 0
 export interface Setup {
   mode: 'ffa' | 'boss';
   heroes: Who[];
-  /** Who plays Magna Carta; without one it is the computer. */
+  place?: PlaceId;
+  /** Who plays the villain; without one it is the computer. */
   villain?: Who | null;
 }
 
 export class Battle {
   readonly mode: 'ffa' | 'boss';
   readonly rng: () => number;
+  readonly place: PlaceId;
+  readonly villain: VillainId;
   houses: House[];
   blocks: Block[];
   lights: Light[];
@@ -301,8 +308,14 @@ export class Battle {
   dark = 0;
   /** A draw: the next knockout decides. */
   sudden = false;
+  /** Seconds the water still stays, and how high it is, 0 to 1. */
+  flood = 0;
+  tide = 0;
+  nextFlash = 5;
+  surges: Surge[] = [];
+  lostPiers: { p: Block; t: number }[] = [];
   over = false;
-  winner: Fighter | 'heroes' | 'magna' | null = null;
+  winner: Fighter | 'heroes' | 'villain' | null = null;
   event: CityEvent | null = null;
   nextEvent = 22;
   show: Show | null = null;
@@ -313,7 +326,9 @@ export class Battle {
   constructor(setup: Setup, rng: () => number = Math.random) {
     this.mode = setup.mode;
     this.rng = rng;
-    const city = buildCity();
+    this.place = setup.place ?? 'broadway';
+    this.villain = PLACES[this.place].villain;
+    const city = buildPlace(this.place);
     this.houses = city.houses;
     this.blocks = city.blocks;
     this.lights = city.lights;
@@ -330,7 +345,7 @@ export class Battle {
       }
       this.fighters.push(f);
     });
-    if (boss) this.show = newShow(this, setup.villain ?? { id: -99, name: 'Magna Carta', color: 7, human: false, hero: -1 }, setup.heroes.length);
+    if (boss) this.show = newShow(this, setup.villain ?? { id: -99, name: VILLAINS[this.villain].name, color: 7, human: false, hero: -1 }, setup.heroes.length);
   }
 
   shout(kind: string, x: number, y: number, z: number, size = 1, more: Partial<Shout> = {}) {
@@ -364,7 +379,8 @@ export class Battle {
     let on: Block | null = null;
     for (const b of this.blocks) if (b.top <= y + 0.35 && b.top > top && inside(b, x, z)) [top, on] = [b.top, b];
     if (on) return { top, on };
-    return this.holes.some((h) => !(floats && h.slab) && inside(h, x, z)) ? null : { top: 0, on: null };
+    const h = this.holes.find((h) => !(floats && h.slab) && inside(h, x, z));
+    return !h ? { top: 0, on: null } : floats && h.water ? { top: -DEEP, on: null } : null;
   }
 
   hurt(e: Fighter, n: number, by: Fighter, o: HurtOptions = {}): boolean {
@@ -385,12 +401,12 @@ export class Battle {
         return false;
       }
     }
-    let dmg = n * (by.sort === 'hero' ? (e.sort === 'hero' ? AMONG_HEROES : 1) : this.show ? fromMagna(this.show.heroes) : 0.62);
+    let dmg = n * (by.sort === 'hero' ? (e.sort === 'hero' ? AMONG_HEROES : 1) : this.show ? fromVillain(this.show.heroes) * (by === this.city ? 1 : rulesOf(this.villain).force) : 0.62);
     if (by.hero?.id === 'gamma') dmg *= 1 + by.rage / 100;
     if (by.giant > 0) dmg *= 1.5;
     if (by.hero?.id === 'titan' && (e.state !== 'free' || e.confuse > 0)) dmg *= 1.4;
     if (e.state === 'down') dmg *= 0.6;
-    if (e.sort === 'magna') dmg = magnaHurt(this, e, dmg);
+    if (e.sort === 'villain') dmg = villainHurt(this, e, dmg, o.power ?? null);
     const at = { x: e.x - Math.cos(turnTo(from, e)) * e.r * 0.6, y: Math.min(mid(e), Math.max(e.y + 0.6, by.y + 1.4)), z: e.z - Math.sin(turnTo(from, e)) * e.r * 0.6 };
     if (!o.soft) this.shout(dmg >= 14 || o.down ? 'bang' : 'hit', at.x, at.y, at.z, cap(dmg / 14, 0.5, 2.2));
     e.hp -= dmg;
@@ -398,13 +414,13 @@ export class Battle {
     by.dealt += dmg;
     e.stat.taken += dmg;
     by.stat.best = Math.max(by.stat.best, dmg);
-    by.ult = Math.min(100, by.ult + Math.min(6, 1 + n * 0.13) * (this.dark > 0 ? 3 : 1) * (by.sort === 'magna' ? 0.5 : 1));
+    by.ult = Math.min(100, by.ult + Math.min(6, 1 + n * 0.13) * (this.dark > 0 ? 3 : 1) * (by.sort === 'villain' ? 0.5 : 1));
     if (e.hero?.id === 'gamma') e.rage += dmg * 0.4;
     if (by.hero?.id === 'gamma') Object.assign(by, { rage: by.rage + n * 0.12, calm: 0 });
     if (by.team !== e.team) e.last = { by, t: 6 };
     e.hidden = 0;
 
-    const heavy = e.sort === 'magna' || e.giant > 0;
+    const heavy = e.sort === 'villain' || e.giant > 0;
     if (o.push && !heavy) {
       const a = turnTo(from, e);
       const far = o.push / Math.sqrt(bodyOf(e).mass);
@@ -439,9 +455,9 @@ export class Battle {
   stun(e: Fighter, long: number) {
     if (e.steady > 0 || e.state === 'ko' || e.state === 'out') return;
     this.drop(e);
-    if (e.sort === 'magna') long = Math.min(2, long * 0.6);
+    if (e.sort === 'villain') long = Math.min(2, long * 0.6);
     if (e.giant > 0) long *= 0.4;
-    Object.assign(e, { state: 'stun', t: long, act: null, fly: 0, dive: false, beam: 0, steady: long + (e.sort === 'magna' ? 5 : 1.6) });
+    Object.assign(e, { state: 'stun', t: long, act: null, fly: 0, dive: false, beam: 0, steady: long + (e.sort === 'villain' ? 5 : 1.6) });
     this.shout('stun', e.x, e.y + e.h, e.z);
   }
   fell(e: Fighter) {
@@ -458,7 +474,7 @@ export class Battle {
     if (e.sort === 'fan') this.fighters.splice(this.fighters.indexOf(e), 1);
     if (this.sudden && by?.sort === 'hero' && this.mode === 'ffa') this.finishFight(by);
   }
-  finishFight(w: Fighter | 'heroes' | 'magna') {
+  finishFight(w: Fighter | 'heroes' | 'villain') {
     this.over = true;
     this.winner = w;
   }
@@ -474,7 +490,7 @@ export class Battle {
   }
   vanish(p: Prop) {
     if (p.kind === 'rubble') this.props.splice(this.props.indexOf(p), 1);
-    else Object.assign(p, { state: 'gone', t: TAXI_BACK + (p.kind === 'tank' ? 10 : 0) });
+    else Object.assign(p, { state: 'gone', t: TAXI_BACK + (p.kind === 'tank' ? 10 : p.kind === 'crate' ? -4 : 0) });
   }
   rubble(x: number, y: number, z: number): Prop {
     const p: Prop = { kind: 'rubble', x, y, z, turn: this.rng() * 6, home: { x, y, z, turn: 0 }, state: 'stand', t: 0 };
@@ -491,8 +507,8 @@ export class Battle {
     this.shout('creak', p.x, p.y + 2, p.z);
   }
   throwProp(p: Prop, by: Fighter, at: Fighter | null, power: Kind | null, scale = 1) {
-    const dmg = { taxi: 26, tank: 28, lamp: 15, board: 19, rubble: 14 }[p.kind] * scale;
-    const s = this.shoot('prop', by, at, 19, { dmg, power, r: p.kind === 'taxi' || p.kind === 'tank' ? 1.3 : 0.8, steer: 2.4, down: true, t: 1.7 });
+    const dmg = { taxi: 26, tank: 28, lamp: 15, board: 19, rubble: 14, crate: 22 }[p.kind] * scale;
+    const s = this.shoot('prop', by, at, 19, { dmg, power, r: p.kind === 'taxi' || p.kind === 'tank' || p.kind === 'crate' ? 1.3 : 0.8, steer: 2.4, down: true, t: 1.7 });
     Object.assign(s, { prop: p, y: Math.max(p.y, by.y + 1.4) });
     p.state = 'fly';
     by.stat.thrown++;
@@ -540,7 +556,8 @@ export class Battle {
     for (const b of this.blocks) b.dx = b.dy = b.dz = 0;
     stepWrecks(this, dt);
     if (!this.over) stepEvents(this, dt);
-    if (this.show) stepMagna(this, dt);
+    stepWater(this, dt);
+    if (this.show) stepVillain(this, dt);
     for (const f of [...this.fighters]) this.live(f, this.over ? REST : (inputs.get(f.who.id) ?? REST), dt);
     stepUlts(this, dt);
     this.stepProps(dt);
@@ -580,9 +597,9 @@ export class Battle {
       this.blackout();
       return;
     }
-    const m = this.fighters.find((f) => f.sort === 'magna');
+    const m = this.fighters.find((f) => f.sort === 'villain');
     if (!m || m.state === 'ko') this.finishFight('heroes');
-    else if (!this.fighters.some((f) => f.sort === 'hero' && f.state !== 'ko' && f.state !== 'out')) this.finishFight('magna');
+    else if (!this.fighters.some((f) => f.sort === 'hero' && f.state !== 'ko' && f.state !== 'out')) this.finishFight('villain');
   }
 
   private live(f: Fighter, input: Input, dt: number) {
@@ -605,7 +622,7 @@ export class Battle {
     if ((f.calm += dt) > 3) f.rage = Math.max(0, f.rage - dt * 5);
     if (f.sort === 'hero') [f.r, f.h] = f.giant > 0 ? [1, 3.6] : [f.hero!.id === 'gamma' ? 0.75 : 0.55, 2];
 
-    // Against her it is a long evening: whoever stays out of trouble recovers.
+    // Against a villain it is a long evening: whoever stays out of trouble recovers.
     if (this.mode === 'boss' && f.sort === 'hero' && f.state === 'free' && f.calm > 4) f.hp = Math.min(f.max, f.hp + 4 * dt);
 
     if (f.state !== 'free' || this.over) f.swing = null;
@@ -616,6 +633,7 @@ export class Battle {
       return;
     }
     if (f.state !== 'free') {
+      if (input.punch || input.jump || input.power) wriggle(this, f);
       f.t -= dt;
       if (f.t <= 0) {
         if (f.state === 'down') f.safe = Math.max(f.safe, 0.5);
@@ -625,7 +643,7 @@ export class Battle {
       return;
     }
     const i = f.confuse > 0 ? { ...input, mx: -input.mx, mz: -input.mz } : input;
-    if (f.sort === 'magna') controlMagna(this, f, i, dt);
+    if (f.sort === 'villain') controlVillain(this, f, i);
     else if (!this.over) this.control(f, i, dt);
     if (f.act) this.act(f, i, dt);
     this.move(f, i, dt);
@@ -658,7 +676,7 @@ export class Battle {
   }
 
   private suck(f: Fighter, dt: number) {
-    const l = this.lights.find((l) => !l.off && gap(l, f) < 1.9 + (f.sort === 'magna' ? 1 : 0) && Math.abs(l.y - f.y) < 1.4);
+    const l = this.lights.find((l) => !l.off && gap(l, f) < 1.9 + (f.sort === 'villain' ? 1 : 0) && Math.abs(l.y - f.y) < 1.4);
     if (!l || this.dark || f.ult >= 100 || f.air) {
       f.drain = 0;
       f.light = null;
@@ -784,8 +802,8 @@ export class Battle {
         const e = this.aim(f, 1.4, true);
         if (e && Math.abs(e.y - f.y) < 1.8) this.hurt(e, 4, f, { push: 4 });
       }
-      // Magna Carta's blow lands later in this step; she needs it until then.
-      if (f.sort !== 'magna') f.charge = 0;
+      // The villain's blow lands later in this step; it is needed until then.
+      if (f.sort !== 'villain') f.charge = 0;
     }
     if (a.t >= a.long && f.act === a) f.act = null;
   }
@@ -852,14 +870,18 @@ export class Battle {
     const free = f.state === 'free' && !this.over;
     const l = Math.hypot(i.mx, i.mz);
     const m = l > 1 ? 1 / l : 1;
+    const rules = f.sort === 'villain' ? rulesOf(this.villain) : null;
+    const act = (this.show?.act ?? 1) - 1;
     let speed = f.hero?.speed ?? (f.sort === 'fan' ? 4.6 : 5);
     const body = bodyOf(f);
     let grip = body.grip;
-    if (f.sort === 'magna') [speed, grip] = [[5.2, 4, 6.2][this.show!.act - 1]!, [7, 2.6, 9][this.show!.act - 1]!];
+    if (f.sort === 'villain') [speed, grip] = [rules!.speed[act]!, rules!.grip[act]!];
     // Charging one can still creep up on somebody.
-    if (f.act?.held && !f.act.done) speed *= f.sort === 'magna' ? 0.5 : 0.4;
-    else if (f.act) speed *= f.act.move === 'ult' ? 0.12 : f.sort === 'magna' ? 0.35 : f.act.done ? 0.6 : 0.4;
+    if (f.act?.held && !f.act.done) speed *= f.sort === 'villain' ? 0.5 : 0.4;
+    else if (f.act) speed *= f.act.move === 'ult' ? 0.12 : f.sort === 'villain' ? 0.35 : f.act.done ? 0.6 : 0.4;
     if (f.carry) speed *= 0.8;
+    // Knee-deep in water nobody runs, except for those who come from there.
+    if (this.tide > 0.4 && f.y < 0.5 && !f.air) speed *= f.sort === 'hero' ? 0.74 : 1.2;
     if (f.fly > 0) speed = 11;
     if (f.lost > 0 && f.hero?.id === 'titan') speed *= 0.75;
     if (this.show?.ring && f.team === 0 && f.hero?.metal && gap(f, this.show.ring) < this.show.ring.r) speed *= 0.8;
@@ -871,7 +893,7 @@ export class Battle {
       f.vz += (i.mz * m * speed - f.vz) * k;
       if (l > 0.2 && (!f.act || f.act.done || f.act.held) && f.act?.move !== 'ult') {
         const d = Math.atan2(i.mz, i.mx) - f.heading;
-        const most = (f.sort === 'magna' ? [9, 3, 12][this.show!.act - 1]! : body.turn) * dt;
+        const most = (rules ? rules.turn[act]! : body.turn) * dt;
         f.heading += cap(Math.atan2(Math.sin(d), Math.cos(d)), -most, most);
       }
     } else if (!f.dash) {
@@ -887,12 +909,12 @@ export class Battle {
       f.x += f.on.dx;
       f.z += f.on.dz;
     }
-    // She is as solid as a wall.
-    const diva = this.show && f.sort !== 'magna' && f.state !== 'ko' ? this.fighters.find((e) => e.sort === 'magna' && e.state !== 'ko') : null;
-    if (diva && f.y < diva.y + diva.h && f.y + f.h > diva.y && gap(diva, f) < diva.r + f.r) {
-      const a = gap(diva, f) > 0.01 ? turnTo(diva, f) : f.heading + Math.PI;
-      f.x = diva.x + Math.cos(a) * (diva.r + f.r);
-      f.z = diva.z + Math.sin(a) * (diva.r + f.r);
+    // The villain is as solid as a wall.
+    const big = this.show && f.sort !== 'villain' && f.state !== 'ko' ? this.fighters.find((e) => e.sort === 'villain' && e.state !== 'ko') : null;
+    if (big && f.y < big.y + big.h && f.y + f.h > big.y && gap(big, f) < big.r + f.r) {
+      const a = gap(big, f) > 0.01 ? turnTo(big, f) : f.heading + Math.PI;
+      f.x = big.x + Math.cos(a) * (big.r + f.r);
+      f.z = big.z + Math.sin(a) * (big.r + f.r);
     }
     // Walls
     for (const b of this.houses) {
@@ -923,7 +945,7 @@ export class Battle {
       }
     }
     for (const p of this.props) {
-      if ((p.kind !== 'taxi' && p.kind !== 'tank') || (p.state !== 'stand' && p.state !== 'drive') || f.sort === 'magna') continue;
+      if ((p.kind !== 'taxi' && p.kind !== 'tank' && p.kind !== 'crate') || (p.state !== 'stand' && p.state !== 'drive') || f.sort === 'villain') continue;
       const r = (p.kind === 'taxi' ? 1.25 : 1) + f.r;
       const d = gap(p, f);
       if (d >= r || f.y > p.y + 1.5 || f.y + f.h < p.y) continue;
@@ -942,7 +964,7 @@ export class Battle {
       else if (f.sort === 'hero') f.vy = f.fly > 1.4 ? 5.5 : 0;
     } else if (!f.climb && !f.swing) f.vy -= GRAVITY * dt * (f.dive ? 1.6 : body.fall);
     f.y += f.vy * dt;
-    const g = this.floor(f.x, f.z, Math.max(oldY, f.y) + (f.air ? 0 : 0.1), f.sort === 'magna');
+    const g = this.floor(f.x, f.z, Math.max(oldY, f.y) + (f.air ? 0 : 0.1), f.sort === 'villain');
     if (g && f.y <= g.top && f.vy <= 0) {
       const hard = f.air && f.vy < -9;
       if (f.air) this.land(f, hard);
@@ -966,7 +988,9 @@ export class Battle {
       f.aloft += dt;
       if (free) f.stat.aloft += dt;
     }
-    if (f.y < -4) {
+    const sea = f.sort !== 'villain' && f.y < -1.4 && f.y > -4 && this.holes.some((h) => h.water && inside(h, f.x, f.z));
+    if (sea) this.shout('plunge', f.x, -0.2, f.z);
+    if (f.y < -4 || sea) {
       if (f.sort !== 'hero') return this.rescue(f);
       f.safe = 0;
       const by = f.last?.by ?? f;
@@ -986,10 +1010,10 @@ export class Battle {
     if (f.dive) {
       f.dive = false;
       f.dash = 0;
-      const big = f.sort === 'magna';
-      this.shout('boom', f.x, f.y, f.z, big ? 2 : 0.8);
-      this.blast(f, f.x, f.y, f.z, big ? 3.6 : 1.9, big ? 13 : 10 * (f.hero?.power ?? 1), { push: 7, down: true });
-      smash(this, f.x, f.y, f.z, big ? 60 : 15 * bodyOf(f).mass * (f.giant > 0 ? 2 : 1), big ? 3.2 : 1.4, f);
+      const large = f.sort === 'villain';
+      this.shout('boom', f.x, f.y, f.z, large ? 2 : 0.8);
+      this.blast(f, f.x, f.y, f.z, large ? 3.6 : 1.9, large ? 13 : 10 * (f.hero?.power ?? 1), { push: 7, down: true });
+      smash(this, f.x, f.y, f.z, large ? 60 : 15 * bodyOf(f).mass * (f.giant > 0 ? 2 : 1), large ? 3.2 : 1.4, f);
       this.begin(f, 'punch', 0.3, 9, 0);
     } else if (f.hero?.id === 'gamma' && f.airUsed && f.state === 'free') {
       this.shout('boom', f.x, f.y, f.z, 1.2);
@@ -1114,7 +1138,7 @@ export class Battle {
     if (s.n === 0) {
       this.shout('blast', s.x, s.y, s.z, 0.9);
       this.blast(s.by, s.x, e.y, s.z, 2.4, 8, { push: 8, down: true });
-    } else if (s.n === 2 && hit && e.sort !== 'magna' && e.state !== 'ko') {
+    } else if (s.n === 2 && hit && e.sort !== 'villain' && e.state !== 'ko') {
       const a = turnTo(e, s.by);
       const d = Math.min(22, gap(e, s.by) * 2.2);
       Object.assign(e, { vx: Math.cos(a) * d, vz: Math.sin(a) * d, vy: 4, air: true, dash: 0.4 });

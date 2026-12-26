@@ -1,11 +1,17 @@
 import { D, inside, platform, W, type Block, type Hole, type House, type Prop } from './city.ts';
-import { collapse } from './wreck.ts';
+import { breakPier, surge } from './harbour.ts';
+import { collapse, smash } from './wreck.ts';
+import type { PlaceId } from './villains.ts';
 import { cap, type Battle, type Fighter } from './sim.ts';
 
 // The city does not stay as it is: every now and then something happens, announced beforehand.
 
-export type EventKind = 'subway' | 'tank' | 'crane' | 'roof';
-export const EVENTS: Record<EventKind, string> = { subway: 'Die U-Bahn kommt!', tank: 'Der Wasserturm wackelt!', crane: 'Der Kran schwenkt!', roof: 'Das Dach bricht ein!' };
+export type EventKind = 'subway' | 'tank' | 'crane' | 'roof' | 'cargo' | 'wave' | 'pier' | 'flood';
+export const EVENTS: Record<EventKind, string> = { subway: 'Die U-Bahn kommt!', tank: 'Der Wasserturm wackelt!', crane: 'Der Kran schwenkt!', roof: 'Das Dach bricht ein!', cargo: 'Ein Container schwenkt!', wave: 'Eine Riesenwelle kommt!', pier: 'Der Steg bricht!', flood: 'Das Wasser steigt!' };
+/** What can happen where. */
+export const HAPPENS: Record<PlaceId, EventKind[]> = { broadway: ['subway', 'tank', 'crane', 'roof'], harbour: ['cargo', 'wave', 'pier', 'flood', 'tank', 'roof'] };
+/** The container on its rope: how far it swings to both sides, how long, and where. */
+export const CARGO = { far: 15, long: 16, z: 2, high: 2.4 };
 export const WARN = 3;
 export const EVERY = 35;
 const TRAIN = 26;
@@ -31,8 +37,9 @@ export interface CityEvent {
 export function startEvent(b: Battle, only?: EventKind) {
   const towers = b.props.filter((p) => p.kind === 'tank' && p.state === 'stand');
   const roofs = b.houses.filter((h) => !h.broken);
-  const can = (Object.keys(EVENTS) as EventKind[]).filter((k) => (k !== 'tank' || towers.length) && (k !== 'roof' || roofs.length) && (k !== 'subway' || !b.holes.some((h) => !h.slab)));
-  const kind = only ?? b.pick(can);
+  const can = HAPPENS[b.place].filter((k) => (k !== 'tank' || towers.length) && (k !== 'roof' || roofs.length) && (k !== 'subway' || !b.holes.some((h) => !h.slab)));
+  const piers = b.blocks.filter((k) => k.kind === 'pier');
+  const kind = only ?? b.pick(can.filter((k) => k !== 'pier' || piers.length));
   const dir = b.rng() < 0.5 ? 1 : -1;
   const e: CityEvent = { kind, warn: WARN, left: 0, x: 0, z: 0, dir, hits: new Set() };
   if (kind === 'subway') Object.assign(e, { x: -dir * (8 + b.rng() * 4), z: 2.6 });
@@ -47,12 +54,21 @@ export function startEvent(b: Battle, only?: EventKind) {
     if (!e.house) return;
     Object.assign(e, { x: e.house.x, z: e.house.z });
   }
+  if (kind === 'cargo') Object.assign(e, { x: -dir * CARGO.far, z: CARGO.z });
+  if (kind === 'wave') Object.assign(e, { x: -dir * (W - 1), z: 2 });
+  if (kind === 'flood') Object.assign(e, { x: 0, z: 9 });
+  if (kind === 'pier') {
+    // Rather one with somebody on it.
+    e.block = piers.find((p) => b.fighters.some((f) => inside(p, f.x, f.z))) ?? b.pick(piers);
+    if (!e.block) return;
+    Object.assign(e, { x: e.block.x, z: e.block.z });
+  }
   b.event = e;
   b.shout('warn', e.x, e.house?.top ?? e.prop?.y ?? 1, e.z, 1.8, { id: kind });
 }
 
 /** Who gets the blame. */
-const culprit = (b: Battle) => b.fighters.find((f) => f.sort === 'magna') ?? b.city;
+const culprit = (b: Battle) => b.fighters.find((f) => f.sort === 'villain') ?? b.city;
 
 export function stepEvents(b: Battle, dt: number) {
   const e = b.event;
@@ -75,7 +91,8 @@ export function stepEvents(b: Battle, dt: number) {
     }
     if (Math.abs(e.train) > W + 16) delete e.train;
   }
-  if (e.block) {
+  if (e.kind === 'cargo' && e.block) swing(b, e, e.block);
+  else if (e.kind === 'crane' && e.block) {
     const a = ((20 - e.left) / 20) * Math.PI * 4;
     const x = -Math.cos(a) * 4.4;
     e.block.dx = x - e.block.x;
@@ -83,13 +100,54 @@ export function stepEvents(b: Battle, dt: number) {
   }
   if (e.left <= 0) {
     if (e.hole) b.holes.splice(b.holes.indexOf(e.hole), 1);
-    if (e.block) b.blocks.splice(b.blocks.indexOf(e.block), 1);
+    if (e.kind === 'cargo' && e.block) {
+      // The rope breaks.
+      b.shout('crash', e.block.x, 1, e.block.z, 2);
+      b.blast(culprit(b), e.block.x, 0, e.block.z, 3.4, 18, { push: 12, up: 6, down: true });
+      smash(b, e.block.x, 0.5, e.block.z, 60, 2.6);
+    }
+    if (e.block && e.kind !== 'pier') b.blocks.splice(b.blocks.indexOf(e.block), 1);
     b.event = null;
     b.nextEvent = EVERY;
   }
 }
 
+function swing(b: Battle, e: CityEvent, c: Block) {
+  const a = (1 - e.left / CARGO.long) * Math.PI * 4;
+  const x = -e.dir * Math.cos(a) * CARGO.far;
+  const before = Math.sign(c.dx);
+  c.dx = x - c.x;
+  c.x = x;
+  // On the way back it counts again.
+  if (before && Math.sign(c.dx) !== before) e.hits.clear();
+  const speed = Math.abs(Math.sin(a));
+  for (const f of [...b.fighters]) {
+    if (f.sort === 'villain' || e.hits.has(f) || speed < 0.35 || f.y > c.top - 0.6 || f.y + f.h < c.top - CARGO.high || !inside(c, f.x, f.z, f.r)) continue;
+    e.hits.add(f);
+    b.hurt(f, 10 + 12 * speed, culprit(b), { from: { x: f.x - Math.sign(c.dx), z: f.z + (c.z - f.z) * 0.4 }, push: 9 + speed * 9, up: 7, down: true });
+  }
+}
+
 function happen(b: Battle, e: CityEvent) {
+  if (e.kind === 'cargo') {
+    e.left = CARGO.long;
+    e.block = platform('cargo', e.x, e.z, 2.6, 1.25, 3);
+    b.blocks.push(e.block);
+    b.shout('crane', e.x, 4, e.z);
+  }
+  if (e.kind === 'wave') {
+    e.left = 5;
+    surge(b, e.dir, culprit(b), 15);
+  }
+  if (e.kind === 'pier') {
+    e.left = 1;
+    breakPier(b, e.block!);
+  }
+  if (e.kind === 'flood') {
+    e.left = 10;
+    b.flood = 10;
+    b.shout('flood', 0, 1, 10, 2);
+  }
   if (e.kind === 'subway') {
     e.left = 22;
     e.hole = { x: e.x, z: e.z, hx: 3, hz: 1.7 };

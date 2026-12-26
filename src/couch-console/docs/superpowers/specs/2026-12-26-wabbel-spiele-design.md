@@ -34,8 +34,8 @@
 - Eins gegen eins, bis zu vier Ringe gleichzeitig, drei Kämpfe zu 45 Sekunden gegen wechselnde Gegner. Alle Punkte zählen; Plätze geben 3, 2, 1 Punkte. Allein oder zusammen: gegen Computer.
 - **Schlag:** ohne Stick Gerade, seitlich Haken, nach vorn Kinnhaken (geht durch die Deckung). Schlagen kostet Puste.
 - **Deckung:** halten. In den letzten 0,24 s vor dem Treffer ist sie eine Parade; danach zählt der Konter doppelt.
-- **Aufladen (seit 0.10.0, auf Wunsch):** Schlag halten. Voll nach 0,85 s: bricht jede Deckung, zwei Punkte mehr. Eine Gerade kostet Ladung, Haken und Kinnhaken brechen ab. „Deckung“ beim Ausholen täuscht nur an.
-- **Abwechslung und Puste (seit 0.10.0, auf Wunsch):** ohne Puste kein Schlag, bis sie zu 40 % zurück ist. Der dritte gleiche Schlag nacheinander zählt nicht, drei verschiedene Treffer sind eine Kombo (3 Punkte).
+- **Aufladen (seit 0.11.0, auf Wunsch):** Schlag halten. Voll nach 0,85 s: bricht jede Deckung, zwei Punkte mehr. Eine Gerade kostet Ladung, Haken und Kinnhaken brechen ab. „Deckung“ beim Ausholen täuscht nur an.
+- **Abwechslung und Puste (seit 0.11.0, auf Wunsch):** ohne Puste kein Schlag, bis sie zu 40 % zurück ist. Der dritte gleiche Schlag nacheinander zählt nicht, drei verschiedene Treffer sind eine Kombo (3 Punkte).
 - **Stick antippen:** ausweichen. **Am Boden:** im Takt der Zahlen drücken, sonst K. o. bei neun.
 - **Pannen:** Bananenschale, Licht aus, Riesenhandschuh für den, der hinten liegt.
 
@@ -47,7 +47,7 @@
 - **Pöbeln:** nah am Gegner und weit weg vom Puck wird aus dem Check ein frecher Spruch. Antwortet der andere, gibt es eine Rangelei (schnell drücken); wer verliert, sitzt sieben Sekunden auf der Strafbank. Wer nicht antwortet, schenkt dem Pöbler etwas Extra-Ladung.
 - **Pannen:** Eismaschine, zweiter Puck, der Puck ist ein Fisch.
 
-## Basketball (seit 0.10.0)
+## Basketball (seit 0.11.0)
 
 - 2 gegen 2 bis 4 gegen 4 in einem Käfig, zwei Minuten, bei Gleichstand gewinnt der nächste Korb. Der Zaun wirft den Ball zurück.
 - **Wurf:** tippen passt, halten zielt (Balken fast voll ist perfekt und trifft immer). Von außerhalb der Linie drei Punkte. Nah am Korb: Dunk. Beim Pass im richtigen Moment gedrückt: Direktwurf oder Alley-Oop.
@@ -55,14 +55,14 @@
 - 14 Sekunden Zeit je Angriff. Zwei Körbe nacheinander: heiß, der Balken verzeiht mehr.
 - **Pannen:** wandernde Körbe, Flummi-Ball, Pfütze.
 
-## Schneeballschlacht (seit 0.10.0)
+## Schneeballschlacht (seit 0.11.0)
 
 - 2 gegen 2 bis 4 gegen 4, 90 Sekunden. Treffer 1 Punkt, voller Wurf 2, Schneemann 2 dazu. Bei Gleichstand gewinnt der nächste Treffer.
 - **Wurf:** tippen schnell, halten hart. Drei Schneebälle im Vorrat. **Ducken:** formt neue, lockere Würfe fliegen darüber, im letzten Moment gedrückt fängt es.
 - Drei Treffer: sieben Sekunden Schneemann, Teamkameraden tauen einen in einer Sekunde auf. Schneemauern brechen mit der Zeit.
 - **Pannen:** Schneesturm, Riesenkugel, lebender Schneemann.
 
-## Skifahren und Biken (seit 0.10.0, auf Wunsch)
+## Skifahren und Biken (seit 0.11.0, auf Wunsch)
 
 - Alle gleichzeitig auf einem Bild den Berg hinunter, knapp eine Minute, jeder für sich. Computer füllen auf sechs auf. Wer zuerst im Ziel ist, gewinnt; Abwürfe zählen für die Glanzleistung.
 - **Schubsen:** tippen drückt zur Seite, halten und loslassen schlägt zu; voll geladen fällt jeder. Schubsen beide gleichzeitig, prallen sie ab. Wer nach einem Schubser in einen Felsen fährt, zählt als Abwurf.

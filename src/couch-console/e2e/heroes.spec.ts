@@ -104,3 +104,30 @@ test('one volunteers as Magna Carta, and a phone that leaves is taken over', asy
   await ben.context().close();
   await expect(host.locator('.bossbar span')).toHaveText(/^Magna Carta · Akt/, { timeout: 30_000 });
 });
+
+test('the leader chooses the harbour, and one of them plays its captain', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await expect(ben.getByRole('button', { name: 'Sturmhafen' })).toHaveCount(0);
+  await anna.getByRole('button', { name: 'Sturmhafen' }).click();
+  await expect(host.locator('.where')).toContainText('Ort: Sturmhafen');
+  await shot(host, 'heroes-harbour-lobby');
+  await anna.getByRole('button', { name: 'Gegen Käpt’n Kraken' }).click();
+  await anna.getByRole('button', { name: 'Jemand von uns' }).click();
+  await ben.getByRole('button', { name: 'Ich will der Bösewicht sein' }).click();
+  await shot(anna, 'phone-heroes-places');
+  await anna.getByRole('button', { name: 'Kampf starten' }).click();
+
+  await expect(host.locator('.bossbar')).toContainText('Käpt’n Kraken (Ben)', { timeout: 20_000 });
+  await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
+  const arms = ben.locator('.extra', { hasText: 'Fangarme' });
+  await expect(arms).not.toHaveClass(/wait/, { timeout: 60_000 });
+  await expect(async () => {
+    await press(ben, 'Fangarme');
+    await expect(arms).toHaveClass(/wait/, { timeout: 4_000 });
+  }).toPass({ timeout: 40_000 });
+  await shot(ben, 'phone-kraken'); await shot(host, 'heroes-kraken');
+});

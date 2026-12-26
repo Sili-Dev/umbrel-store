@@ -2,18 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { combo, COMBOS, HEROES, type HeroId } from '../client/games/heroes/cast.ts';
 import { awards, ranking } from '../client/games/heroes/awards.ts';
 import { D, W } from '../client/games/heroes/city.ts';
-import { EVENTS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
-import { HOLD, PULSE } from '../client/games/heroes/magna.ts';
+import { EVENTS, HAPPENS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
+import { HOLD } from '../client/games/heroes/magna.ts';
+import { PULSE } from '../client/games/heroes/show.ts';
+import { VILLAINS, type PlaceId } from '../client/games/heroes/villains.ts';
 import { MEND, RUIN, smash } from '../client/games/heroes/wreck.ts';
-import { AGAIN } from '../client/games/heroes/magna.ts';
 import { Battle, cleanStick, gap, LONG, REST, type Fighter, type Input, type Who } from '../client/games/heroes/sim.ts';
 import { DT, play, seeded } from './heroes.play.ts';
 
 const index = (id: HeroId) => HEROES.findIndex((h) => h.id === id);
 const people = (...ids: HeroId[]): Who[] => ids.map((h, i) => ({ id: i + 1, name: h, color: i, human: true, hero: index(h) }));
 
-function setup(ids: HeroId[], mode: 'ffa' | 'boss' = 'ffa') {
-  const b = new Battle({ mode, heroes: people(...ids) }, seeded());
+function setup(ids: HeroId[], mode: 'ffa' | 'boss' = 'ffa', place: PlaceId = 'broadway') {
+  const b = new Battle({ mode, place, heroes: people(...ids) }, seeded());
   b.countdown = 0;
   b.nextEvent = 1e9;
   if (b.show) Object.assign(b.show, { fan: 1e9 });
@@ -368,14 +369,16 @@ describe('everyone against everyone', () => {
     expect(e).toMatchObject({ state: 'free', hp: e.max });
   });
   it.each(Object.keys(EVENTS) as EventKind[])('%s: three seconds of warning, then it ends', (kind) => {
-    const b = setup(['titan', 'web']);
+    const b = setup(['titan', 'web'], 'ffa', HAPPENS.broadway.includes(kind) ? 'broadway' : 'harbour');
+    const same = b.holes.length;
     startEvent(b, kind);
     run(b, 2.9);
     expect(b.event!.warn).toBeGreaterThan(0);
     run(b, 25);
     expect(b.event).toBeNull();
-    expect(b.holes).toEqual([]);
-    expect(b.blocks.some((x) => x.kind === 'crane')).toBe(false);
+    expect(b.holes.filter((h) => !h.slab)).toHaveLength(same);
+    expect(b.blocks.some((x) => x.kind === 'crane' || x.kind === 'cargo')).toBe(false);
+    expect(b.blocks.filter((x) => x.kind === 'pier')).toHaveLength(b.place === 'harbour' ? 3 : 0);
   });
   it('in the dark no computer waits at a light', () => {
     for (let seed = 1; seed <= 6; seed++) {
@@ -457,7 +460,7 @@ describe('Magna Carta', () => {
   });
   it('nobody can stand in her or stay next to her', () => {
     const b = setup(['titan', 'venom'], 'boss');
-    const m = b.fighters.find((f) => f.sort === 'magna')!;
+    const m = b.fighters.find((f) => f.sort === 'villain')!;
     const [f, far] = b.fighters as [Fighter, Fighter];
     put(m, 0, 2.6);
     put(f, 0.3, 2.6);
@@ -478,7 +481,7 @@ describe('Magna Carta', () => {
   it('whoever leans against her gets a shock, but not while her core lies open', () => {
     for (const open of [0, 5]) {
       const b = setup(['titan'], 'boss');
-      const [f, m] = [b.fighters[0]!, b.fighters.find((x) => x.sort === 'magna')!];
+      const [f, m] = [b.fighters[0]!, b.fighters.find((x) => x.sort === 'villain')!];
       put(m, 0, 2.6);
       b.show!.open = open;
       put(f, 2.2, 2.6);
@@ -488,13 +491,13 @@ describe('Magna Carta', () => {
   });
   it.each(['quake', 'drag', 'rain'] as const)('she can also %s, and then has to wait', (more) => {
     const b = setup(['titan', 'venom'], 'boss');
-    const m = b.fighters.find((f) => f.sort === 'magna')!;
+    const m = b.fighters.find((f) => f.sort === 'villain')!;
     const [f] = b.fighters as [Fighter];
     Object.assign(b.show!.wait, { quake: 0, drag: 0, rain: 0 });
     put(m, 0, 2.6);
     put(f, 7, 3);
     run(b, DT, (x) => (x === m ? { more } : {}));
-    expect(b.show!.wait[more]).toBe(AGAIN[more]);
+    expect(b.show!.wait[more]).toBe(VILLAINS.magna.extras[more]!.cool);
     expect(m.act?.move).toBe(more);
     let least = 99;
     run(b, 3.5, () => ({}), () => (least = Math.min(least, gap(f, m))));
@@ -515,7 +518,7 @@ describe('Magna Carta', () => {
     b.knockout(a);
     b.knockout(c);
     run(b, 0.1);
-    expect(b.winner).toBe('magna');
+    expect(b.winner).toBe('villain');
   });
   it.each([4, 8])('%i computers and her: some minutes, and it ends', (n) => {
     // One battle says little about how often powers meet; three say more.
@@ -555,4 +558,178 @@ it.each([2, 5, 8])('at the end all %i of them get a prize of their own that is t
   expect(new Set(real).size).toBe(real.length);
   expect(real.length).toBeGreaterThanOrEqual(Math.min(n, 6));
   for (const f of list) if (got.get(f)!.title === 'Stromdieb') expect(got.get(f)!.text).toContain(String(f.stat.lights));
+});
+
+describe('the harbour', () => {
+  const harbour = (ids: HeroId[], mode: 'ffa' | 'boss' = 'ffa') => {
+    const b = setup(ids, mode, 'harbour');
+    const m = b.fighters.find((f) => f.sort === 'villain')!;
+    if (m) Object.assign(b.show!.wait, { grab: 0, arms: 0, flood: 0 });
+    return { b, f: b.fighters[0]!, g: b.fighters[1]!, m };
+  };
+  /** The captain does something, nobody else does. */
+  const evil = (b: Battle, more: Partial<Input>) => b.step(DT, new Map([[-99, { ...REST, ...more }]]));
+
+  it('piers carry people, water does not: that costs 15', () => {
+    const { b, f } = harbour(['titan']);
+    put(f, 0, -11);
+    run(b, 1);
+    expect(f).toMatchObject({ y: 0, hp: f.max });
+    put(f, 4, -11);
+    run(b, 1);
+    expect(f.hp).toBe(f.max - 15);
+    expect(f.y).toBeGreaterThan(3);
+    expect(said(b)).toContain('plunge');
+  });
+  it('a pier that breaks drops whoever stands on it, and is mended', () => {
+    const { b, f } = harbour(['titan']);
+    put(f, 0, -11);
+    startEvent(b, 'pier');
+    run(b, 4.5);
+    expect(f.hp).toBeLessThan(f.max);
+    expect(b.blocks.filter((k) => k.kind === 'pier')).toHaveLength(2);
+    run(b, 17);
+    expect(b.blocks.filter((k) => k.kind === 'pier')).toHaveLength(3);
+  });
+  it('a wave sweeps the quay; who jumps in time or stands higher stays dry', () => {
+    const { b, f, g } = harbour(['titan', 'vanguard']);
+    put(f, 0, 2), put(g, 0, 5);
+    startEvent(b, 'wave');
+    b.event!.dir = 1;
+    run(b, 7, (x) => ({ jump: x === g && b.surges.some((s) => g.x - s.x < 1.6 && g.x > s.x) }));
+    expect(f.hp).toBeLessThan(f.max);
+    expect(f.falls).toBe(0);
+    expect(g.hp).toBe(g.max);
+  });
+  it('the container knocks people over, but carries them on top', () => {
+    const { b, f, g } = harbour(['titan', 'vanguard']);
+    put(f, 0, 2);
+    startEvent(b, 'cargo');
+    run(b, 3.05);
+    const c = b.event!.block!;
+    put(g, c.x, c.z, c.top);
+    g.on = c;
+    const from = g.x;
+    run(b, 4);
+    expect(f.hp).toBeLessThan(f.max);
+    expect(g.hp).toBe(g.max);
+    expect(Math.abs(g.x - from)).toBeGreaterThan(8);
+  });
+  it('in high water everybody is slower, and wet', () => {
+    const { b, f } = harbour(['titan']);
+    const way = () => {
+      put(f, -8, 4);
+      run(b, 2, () => ({ mx: 1 }));
+      return f.x + 8;
+    };
+    const dry = way();
+    b.flood = 9;
+    run(b, 2);
+    expect(way()).toBeLessThan(dry * 0.85);
+    expect(f.wet).toBeGreaterThan(0);
+  });
+  it('the captain wades through what others drown in, and breaks the piers', () => {
+    const { b, m } = harbour(['titan'], 'boss');
+    put(m, 3.8, -11);
+    run(b, 1);
+    expect(m.y).toBeLessThan(-1);
+    expect(m.hp).toBe(m.max);
+    put(m, 1, -11, m.y);
+    run(b, 0.2);
+    expect(said(b)).toContain('pier');
+  });
+  it('he grabs somebody, squeezes and throws; blows of the others free them', () => {
+    for (const help of [false, true]) {
+      const { b, f, g, m } = harbour(['titan', 'gamma'], 'boss');
+      put(m, 0, 0), put(f, 4, 0), put(g, -3, 5);
+      m.heading = 0;
+      evil(b, { more: 'grab' });
+      run(b, 0.9);
+      expect(b.show!.held?.f).toBe(f);
+      expect(f.y).toBeGreaterThan(1.5);
+      if (help) b.hurt(m, 60, g);
+      expect(b.show!.held === null).toBe(help);
+      run(b, 3.2);
+      expect(b.show!.held).toBeNull();
+      // Down again beside him, a bump at most.
+      if (help) expect(f.hp).toBeGreaterThan(f.max - 6);
+      else expect(f.hp).toBeLessThan(f.max - 8);
+    }
+  });
+  it('whoever is held can wriggle free', () => {
+    const { b, f, m } = harbour(['titan', 'gamma'], 'boss');
+    put(m, 0, 0), put(f, 4, 0);
+    m.heading = 0;
+    evil(b, { more: 'grab' });
+    run(b, 0.8);
+    expect(b.show!.held).not.toBeNull();
+    let n = 0;
+    run(b, 2.4, (x) => ({ punch: x === f && n++ % 9 === 0 }));
+    expect(b.show!.held).toBeNull();
+  });
+  it('arms come out of the ground a second after they are announced', () => {
+    const { b, f, g, m } = harbour(['titan', 'vanguard'], 'boss');
+    put(m, -8, 0), put(f, 6, 4), put(g, 9, 4);
+    evil(b, { more: 'arms' });
+    expect(b.zones.filter((z) => z.kind === 'arm').length).toBeGreaterThan(2);
+    run(b, 1.8, (x) => (x === g ? { mx: 1 } : {}));
+    expect(f.hp).toBeLessThan(f.max);
+    expect(g.hp).toBe(g.max);
+  });
+  it('his flood brings a wave, his maelstrom pulls everybody in and spits them out', () => {
+    const { b, f, m } = harbour(['titan'], 'boss');
+    put(m, -8, 2), put(f, 6, 2);
+    evil(b, { more: 'flood' });
+    run(b, 1);
+    expect(b.tide).toBeGreaterThan(0);
+    expect(b.surges).toHaveLength(1);
+    b.surges = [];
+    m.ult = 100;
+    m.act = null;
+    put(f, 0, 2);
+    evil(b, { ult: true });
+    run(b, 2.5);
+    expect(gap(f, m)).toBeLessThan(6);
+    run(b, 2);
+    expect(said(b)).toContain('geyser');
+    expect(f.hp).toBeLessThan(f.max);
+  });
+  it('electricity hurts him more in the water', () => {
+    const { b, f, m } = harbour(['titan'], 'boss');
+    const blow = () => {
+      const before = m.hp;
+      m.mark = null;
+      b.hurt(m, 20, f, { power: 'energie' });
+      return before - m.hp;
+    };
+    const dry = blow();
+    m.wet = 1;
+    expect(blow()).toBeCloseTo(dry * 1.6);
+  });
+  it('three acts: ashore, a giant in shells, the flood', () => {
+    const { b, f, m } = harbour(['titan'], 'boss');
+    f.max = f.hp = 9999;
+    b.hurt(m, 1e6, f);
+    run(b, 3.3);
+    expect(b.show).toMatchObject({ act: 2, plates: 5 });
+    expect(m.h).toBeGreaterThan(8);
+    b.hurt(m, 1e6, f);
+    run(b, 0.5);
+    expect(b.show!.act).toBe(3);
+    expect(b.blocks.filter((k) => k.kind === 'raft')).toHaveLength(4);
+    expect(b.flood).toBeGreaterThan(8);
+    run(b, 3.3);
+    b.hurt(m, 1e6, f);
+    b.step(DT, new Map());
+    expect(b.winner).toBe('heroes');
+  });
+  it.each(['ffa', 'boss'] as const)('computers play %s to the end', (mode) => {
+    for (const seed of [2, 5]) {
+      const b = new Battle({ mode, place: 'harbour', heroes: people('titan', 'gamma', 'web', 'hex') }, seeded(seed));
+      play(b, seed);
+      expect(b.over).toBe(true);
+      // Nobody spends the evening falling into the water.
+      if (mode === 'ffa') expect(said(b).filter((k) => k === 'plunge').length).toBeLessThan(45);
+    }
+  });
 });

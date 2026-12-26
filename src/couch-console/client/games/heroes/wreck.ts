@@ -106,8 +106,8 @@ export function collapse(b: Battle, h: House) {
   b.blocks = b.blocks.filter((a) => a.house === undefined || b.houses[a.house] !== h || (h.stage < 2 && a.top < low));
   h.steps = h.steps.filter((s, i) => i === h.steps.length - 1 || (h.stage < 2 && s.top < low));
   b.shout('collapse', h.x, h.top, h.z, 2.2, { id: String(b.houses.indexOf(h)) });
-  const by = b.fighters.find((f) => f.sort === 'magna') ?? b.city;
-  for (const f of [...b.fighters]) if (f.sort !== 'magna' && inside(h, f.x, f.z) && f.y > h.top - 1) b.hurt(f, 10, by, { from: { x: h.x, z: h.z }, down: true });
+  const by = b.fighters.find((f) => f.sort === 'villain') ?? b.city;
+  for (const f of [...b.fighters]) if (f.sort !== 'villain' && inside(h, f.x, f.z) && f.y > h.top - 1) b.hurt(f, 10, by, { from: { x: h.x, z: h.z }, down: true });
   for (let k = 0; k < 3; k++) b.rubble(h.x + (k - 1) * h.hx * 0.6, h.top, h.z + (b.rng() - 0.5) * h.hz);
 }
 
