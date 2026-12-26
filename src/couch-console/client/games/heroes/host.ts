@@ -169,6 +169,7 @@ export default function create(ctx: HostCtx): HostGame {
     panel.className = 'neon hud';
     panel.replaceChildren(boss ?? clock, row);
     hud = { clock, boss, cards };
+    drawHud(); // The first picture of the city can take seconds; do not leave the display empty until then.
   }
   const put = (el: HTMLElement, text: string) => el.textContent !== text && (el.textContent = text);
   const wide = (el: HTMLElement, share: number) => {

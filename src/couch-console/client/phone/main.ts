@@ -5,6 +5,7 @@ import { NAME_MAX, type PlayerInfo, type ToClient } from '../../shared/protocol.
 import { blocked, GAMES } from '../games/registry.ts';
 import type { PhoneGame, ShellInput, ShellView } from '../games/types.ts';
 import { h, pawn, pawnHex, PAWNS, svg } from '../lib/dom.ts';
+import { outdated, renew } from '../lib/fresh.ts';
 import { connect } from '../lib/net.ts';
 import { local, token } from '../lib/store.ts';
 
@@ -32,6 +33,9 @@ const send = (d: ShellInput) => net.send({ t: 'input', d });
 
 function message(m: ToClient) {
   switch (m.t) {
+    case 'build':
+      if (outdated(m.id)) renew(m.id);
+      break;
     case 'no-seat':
       if (me) {
         me = null;

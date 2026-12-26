@@ -1,10 +1,10 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { REPLACED } from '../shared/protocol.ts';
+import { REPLACED, type ToClient } from '../shared/protocol.ts';
 import { Room } from './room.ts';
 
 const TYPES: Record<string, string> = {
@@ -20,6 +20,8 @@ const MAX_MESSAGE = 1024 * 1024;
 
 export async function startServer(port: number, dist: string) {
   const root = resolve(dist);
+  // Missing if the pages were never built, as with `npm run dev`.
+  const build = (await readFile(join(root, 'build.txt'), 'utf8').catch(() => '')).trim();
   const http = createServer(async (req, res) => {
     const end = (code: number, text: string) => res.writeHead(code, { 'content-type': 'text/plain' }).end(text);
     if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'Method not allowed');
@@ -52,6 +54,7 @@ export async function startServer(port: number, dist: string) {
   const alive = new WeakSet<WebSocket>();
   wss.on('connection', (ws) => {
     alive.add(ws);
+    if (build) ws.send(JSON.stringify({ t: 'build', id: build } satisfies ToClient));
     const conn = room.connect(
       (m) => {
         if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
