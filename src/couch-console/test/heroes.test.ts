@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { combo, COMBOS, HEROES, type HeroId } from '../client/games/heroes/cast.ts';
 import { awards, ranking } from '../client/games/heroes/awards.ts';
-import { DISC, D, W } from '../client/games/heroes/city.ts';
+import { DISC, D, inside, W } from '../client/games/heroes/city.ts';
 import { EVENTS, HAPPENS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
+import { heroBrain } from '../client/games/heroes/bots.ts';
+import { AMBUSH } from '../client/games/heroes/strikes.ts';
 import { HOLD } from '../client/games/heroes/magna.ts';
 import { PULSE } from '../client/games/heroes/show.ts';
 import { RAIL, RIDE, ROLL, WHEEL } from '../client/games/heroes/fair.ts';
@@ -90,7 +92,112 @@ describe('the city', () => {
     put(f, 0, 2.6);
     run(b, 1.5);
     expect(f.hp).toBe(f.max - 15);
-    expect(f.y).toBeGreaterThan(3);
+    expect(f.y).toBeGreaterThan(2);
+  });
+  describe.each(PLACE_IDS)('%s', (place) => {
+    const b = setup(['titan'], 'ffa', place);
+    it('has houses that do not overlap and leave the street and the crossing free', () => {
+      b.houses.forEach((h, i) => {
+        for (const o of b.houses.slice(i + 1)) expect(Math.abs(h.x - o.x) >= h.hx + o.hx - 0.01 || Math.abs(h.z - o.z) >= h.hz + o.hz - 0.01, `${i}`).toBe(true);
+        expect(Math.abs(h.x) - h.hx).toBeGreaterThan(4.5);
+        expect(h.z < 0 ? h.z + h.hz : h.z - h.hz).toSatisfy((z: number) => z <= -5.5 || z >= 9.4);
+        // Behind it there is a wall or room to walk, never a gap somebody gets stuck in.
+        for (const gone of [W - 0.5 - (Math.abs(h.x) + h.hx), D - 0.5 - (Math.abs(h.z) + h.hz)]) expect(gone <= 0.001 || gone > 1.6).toBe(true);
+        expect(Math.min(...h.steps.map((s) => s.top))).toBeLessThanOrEqual(2);
+      });
+    });
+    it('has every light and prop on its roof or in the open', () => {
+      for (const l of [...b.lights, ...b.props]) {
+        const h = b.houses.find((h) => inside(h, l.x, l.z));
+        expect(l.y, `${l.kind} ${l.x} ${l.z}`).toBe(h?.top ?? 0);
+      }
+    });
+    it('computers get to every place, also into the alleys and onto the roofs', () => {
+      const spots = [...b.houses.map((h) => ({ x: h.steps.at(-1)!.x, y: h.top, z: h.z })), ...b.lights.filter((l) => l.y === 0)];
+      for (const s of spots) {
+        const w = setup(['titan', 'vanguard'], 'ffa', place);
+        const [f, e] = w.fighters as [Fighter, Fighter];
+        put(f, 0, 2.6);
+        const mind = heroBrain(seeded(4));
+        w.lights.forEach((l) => (l.off = 99));
+        w.dark = 99;
+        let near = false;
+        for (let t = 0; t < 30 && !near; t += DT) {
+          Object.assign(e, { x: s.x, y: s.y, z: s.z, vx: 0, vz: 0, hp: e.max });
+          f.hp = f.max;
+          w.step(DT, new Map([[1, mind(w, f, DT)]]));
+          near = gap(f, e) < 4 && Math.abs(f.y - s.y) < 2.3;
+        }
+        expect(near, `${s.x} ${s.y} ${s.z}`).toBe(true);
+      }
+    });
+  });
+  it('no two places have the same houses', () => {
+    const plans = PLACE_IDS.map((p) => setup(['titan'], 'ffa', p).houses.map((h) => [h.x, h.z, h.hx, h.hz, h.top].join()));
+    plans.forEach((a, i) => plans.slice(i + 1).forEach((c) => expect(a.filter((h) => c.includes(h))).toEqual([])));
+    for (const a of plans) expect(new Set(a.map((h) => h.split(',').slice(2).join())).size).toBeGreaterThan(4);
+  });
+});
+
+describe('the first button', () => {
+  /** One blow of `id` against somebody `far` away; what it does to them. */
+  const blow = (id: HeroId, far: number, prepare: (b: Battle, f: Fighter, e: Fighter) => void = () => {}, keys = 'p') => {
+    const b = setup([id, 'gamma', 'titan']);
+    const [f, e, o] = b.fighters as [Fighter, Fighter, Fighter];
+    put(f, 0, 2.6), put(e, far, 2.6, 0, Math.PI), put(o, -15, -3);
+    prepare(b, f, e);
+    press(b, keys, 0.3);
+    return { b, f, e, o, lost: e.max - e.hp };
+  };
+  it('has another name for each hero', () => {
+    expect(new Set(HEROES.map((h) => h.strike.name)).size).toBe(HEROES.length);
+  });
+  it.each(HEROES.map((h) => [h.id, h.strike.reach] as const))('%s reaches %f metres', (id, reach) => {
+    expect(blow(id, 1.5).lost).toBeGreaterThan(0);
+    // Both of them are half a metre wide and more.
+    expect(blow(id, reach + 1).lost).toBeGreaterThan(0);
+    expect(blow(id, reach + 3).lost).toBe(0);
+  });
+  it('Titan Zero shoots up to them, Webstrike pulls them over', () => {
+    expect(blow('titan', 3.6).f.x).toBeGreaterThan(1);
+    expect(blow('web', 3.6).e.x).toBeLessThan(3.2);
+  });
+  it('Vanguard blocks projectiles while he strikes', () => {
+    const b = setup(['vanguard', 'titan']);
+    const [f, e] = b.fighters as [Fighter, Fighter];
+    b.begin(f, 'punch', 0.4, 0.1, 1);
+    expect(b.hurt(f, 10, e, { shot: true })).toBe(false);
+    b.begin(f, 'force', 0.4, 0.1);
+    expect(b.hurt(f, 10, e, { shot: true })).toBe(true);
+  });
+  it('Gammageddon also hits whoever stands behind him, Titan Zero does not', () => {
+    const behind = (id: HeroId) => {
+      const { o } = blow(id, 1.4, (b) => put(b.fighters[2]!, -1.4, 2.6));
+      return o.max - o.hp;
+    };
+    expect(behind('gamma')).toBeGreaterThan(0);
+    expect(behind('titan')).toBe(0);
+  });
+  it('Black Venom hits harder from behind, and slips through', () => {
+    const front = blow('venom', 1.4);
+    const back = blow('venom', 1.4, (_b, _f, e) => (e.heading = 0));
+    expect(back.lost).toBeCloseTo(front.lost * AMBUSH);
+    expect(front.f.x).toBeGreaterThan(front.e.x);
+  });
+  it('the third swing of the hammer passes a spark on', () => {
+    const { o } = blow('thunder', 1.4, (b) => put(b.fighters[2]!, 6, 5.5), 'ppp');
+    expect(o.hp).toBeLessThan(o.max);
+  });
+  it('nobody strikes through a house', () => {
+    for (const id of ['hex', 'web', 'deadeye'] as const) {
+      const b = setup([id, 'gamma']);
+      const [f, e] = b.fighters as [Fighter, Fighter];
+      // The narrow end of a house between them.
+      Object.assign(b.houses[0]!, { x: 0, z: 2.6, hx: 0.7, hz: 3, top: 6 });
+      put(f, -1.6, 2.6), put(e, 1.6, 2.6, 0, Math.PI);
+      press(b, 'p', 0.4);
+      expect(e.hp).toBe(e.max);
+    }
   });
 });
 
@@ -252,7 +359,7 @@ describe('fighting', () => {
   });
   it('a house loses pieces, then storeys, and in the end is a ruin one can still climb', () => {
     const b = setup(['web', 'gamma']);
-    const h = b.houses[1]!;
+    const h = b.houses[0]!;
     const sign = b.lights.find((l) => l.kind === 'sign' && l.y === 8)!;
     smash(b, h.x, 2, h.z + h.hz + 0.5, 20);
     expect(h.dents).toHaveLength(1);

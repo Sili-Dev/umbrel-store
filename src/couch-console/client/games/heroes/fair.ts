@@ -14,18 +14,21 @@ export const TURN = { calm: 0.35, mad: 3.4, fling: 1.8 };
 
 export function buildFair(): Plan {
   const { house, lamp, sign, prop, done } = kit();
-  // Ghost train, hall of mirrors, shooting gallery, bumper cars.
-  house(-14, -10.5, 7.5, 5, 6, 1, [-18.5, -15.2]);
-  house(14, -10.5, 7.5, 5, 5, 1, [18.2, 14.4]);
-  house(-15.5, 12.8, 6, 3.2, 4, -1, [-13]);
-  house(15.5, 12.8, 6, 3.2, 4, -1, [13]);
+  // Ghost train, hall of mirrors, ticket booth; in front a row of small booths, each at its own height and depth.
+  house(0, -15.5, -11, 6, 4.5, 6, 1, [-19, -15.6]);
+  house(1, 12.6, -12.2, 5.6, 3.3, 4, 1, [12.6]);
+  house(3, 19.85, -10.75, 1.65, 4.75, 2.5, 1, [19.85]);
+  house(2, -19.2, 12.8, 2.3, 3.2, 3, -1, [-19.2]);
+  house(3, -12, 13.6, 2.6, 2.4, 4, -1, [-12]);
+  house(0, 10.2, 13.2, 2.4, 2.8, 2.5, -1, [10.2]);
+  house(2, 18.2, 12.9, 3.3, 3.1, 5, -1, [19.4, 17]);
 
   for (const x of [-19.5, -9.5, 9.2, 19.8]) lamp(x, -2.2);
-  for (const x of [-19.5, -7.2, 7.2, 19.5]) lamp(x, 8.2);
+  for (const x of [-16, -7.2, 7.2, 13.75]) lamp(x, 8.2);
   for (const x of [-5, 5]) lamp(x, -14.9), lamp(x, 13.6);
-  sign(-19, 6, -6.8), sign(-9, 6, -6.8), sign(-14, 6, -13.6);
-  sign(19, 5, -6.8), sign(9, 5, -6.8), sign(14, 5, -13.6);
-  sign(-19.5, 4, 11.4), sign(-11, 4, 14.2), sign(19.5, 4, 11.4), sign(11, 4, 14.2);
+  sign(-20, 6, -7.8), sign(-10.8, 6, -7.8), sign(-15, 6, -14);
+  sign(8.5, 4, -10.2), sign(16.8, 4, -14), sign(19.85, 2.5, -8);
+  sign(-19.2, 3, 11.6), sign(-12, 4, 14.4), sign(10.2, 2.5, 14), sign(19.9, 5, 11.6);
 
   // Bumper cars, prizes, and the horses of the carousel.
   prop('taxi', -14, 0, 3.6), prop('taxi', 13, 0, 0.4, Math.PI), prop('taxi', 17.5, 0, 3.4, 2.4), prop('taxi', -6, 0, 11.5, 1);
@@ -35,8 +38,8 @@ export function buildFair(): Plan {
     prop('horse', DISC.x + Math.cos(a) * 3, 0, DISC.z + Math.sin(a) * 3, -a - Math.PI / 2);
   }
   prop('lamp', -5.6, 0, -4.8), prop('lamp', 5.6, 0, 9.4, Math.PI);
-  prop('board', -12, 6, -6.3), prop('board', 16, 5, -6.3), prop('board', -16, 4, 14.6), prop('board', 16, 4, 14.6);
-  prop('tank', -17.5, 6, -11), prop('tank', 11, 5, -11.5), prop('tank', 18, 4, 13);
+  prop('board', -13, 6, -7.3), prop('board', 14.5, 4, -9.7), prop('board', -12, 4, 12.2), prop('board', 17, 5, 14.6);
+  prop('tank', -18, 6, -12), prop('tank', 11, 4, -13), prop('tank', 17, 5, 12.4);
   return done();
 }
 

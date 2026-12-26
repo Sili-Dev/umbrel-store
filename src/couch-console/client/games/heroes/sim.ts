@@ -8,6 +8,7 @@ import { smash, stepWrecks, type Slab } from './wreck.ts';
 import { stepEvents, type CityEvent } from './events.ts';
 import { control as controlVillain, newShow, rulesOf, stepVillain, villainHurt, type Show } from './show.ts';
 import { PLACES, VILLAINS, type PlaceId, type VillainId } from './villains.ts';
+import { reachOf, strike } from './strikes.ts';
 import { airMove, finish, force, igniteCombo, ultimate, stepUlts } from './powers.ts';
 
 // Rules of the fight. +x is right, +z is towards the camera, y is up. Knows nothing of pictures.
@@ -174,7 +175,7 @@ export interface Shot {
   hits: Set<Fighter>;
   power: Kind | null;
   prop?: Prop;
-  /** For arrows: 0 explodes, 1 stuns, 2 pulls. */
+  /** For arrows: 0 explodes, 1 stuns, 2 pulls, 3 is a plain one. */
   n: number;
   stun?: number;
   down?: boolean;
@@ -394,7 +395,7 @@ export class Battle {
     const from = o.from ?? by;
     if (o.shot && e.state === 'free') {
       const front = Math.cos(turnTo(e, from) - e.heading);
-      if (e.hero?.id === 'vanguard' && !e.air && !e.act && e.lost <= 0 && front > 0.35) {
+      if (e.hero?.id === 'vanguard' && !e.air && (!e.act || e.act.move === 'punch') && e.lost <= 0 && front > 0.35) {
         this.shout('block', e.x + Math.cos(e.heading) * 0.7, mid(e), e.z + Math.sin(e.heading) * 0.7);
         return false;
       }
@@ -746,7 +747,7 @@ export class Battle {
         return;
       }
       if (f.sort === 'fan') return this.begin(f, 'bite', 0.6, 0.3);
-      const e = this.aim(f, 3.2, true);
+      const e = this.aim(f, Math.max(3.2, reachOf(f) + 0.3), true);
       if (e) f.heading = turnTo(f, e);
       const n = (f.combo % 3) + 1;
       f.combo = n;
@@ -786,12 +787,12 @@ export class Battle {
       f.charge = charged(f);
       if (f.charge >= 1) f.stat.full++;
       if (f.charge > 0) {
-        const e = this.aim(f, a.move === 'punch' ? 4 : a.move === 'finish' ? 6 : 20, a.move === 'punch');
+        const e = this.aim(f, a.move === 'punch' ? Math.max(4, reachOf(f) + 0.5) : a.move === 'finish' ? 6 : 20, a.move === 'punch');
         if (e) f.heading = turnTo(f, e);
         this.shout('release', f.x + Math.cos(f.heading), f.y + 1.2, f.z + Math.sin(f.heading), 0.7 + f.charge, { hex: f.hero?.hex, id: f.hero?.id });
       }
       a.done = true;
-      if (a.move === 'punch') this.blow(f, a.n);
+      if (a.move === 'punch') strike(this, f, a.n);
       else if (a.move === 'force') {
         f.cool = f.hero!.cool;
         this.shout('force', f.x + Math.cos(f.heading), f.y + 1.3, f.z + Math.sin(f.heading), 1 + f.charge, { hex: f.hero!.hex, id: f.hero!.id });
@@ -813,24 +814,6 @@ export class Battle {
       if (f.sort !== 'villain') f.charge = 0;
     }
     if (a.t >= a.long && f.act === a) f.act = null;
-  }
-  private blow(f: Fighter, n: number) {
-    const c = f.charge;
-    const heavy = n === 3 || c > 0.4;
-    if (c > 0.4) f.combo = 3;
-    const reach = 1.35 * (f.giant > 0 ? 1.7 : 1) + f.r + c * 0.5;
-    let some = false;
-    // A little step forward, so blows do not end in the air.
-    const step = 3.2 + c * 11;
-    Object.assign(f, { vx: Math.cos(f.heading) * step, vz: Math.sin(f.heading) * step, dash: 0.08 + c * 0.06 });
-    for (const e of [...this.foes(f)]) {
-      const d = gap(f, e) - e.r;
-      if (d > reach || e.y > f.y + f.h || e.y + e.h < f.y || (d > 0.3 && Math.cos(turnTo(f, e) - f.heading) < 0.3)) continue;
-      some = this.hurt(e, ((n === 3 ? 9 : 5) + c * 15) * (f.hero?.power ?? 1), f, heavy ? { push: 9 + c * 9, up: 5 + c * 3, down: true } : { push: 2.5 }) || some;
-    }
-    // Bare walls and, from heavy fists, the street give way, too.
-    if (heavy) smash(this, f.x + Math.cos(f.heading) * 1.4, f.y + 1.2, f.z + Math.sin(f.heading) * 1.4, ((n === 3 ? 9 : 5) + c * 22) * bodyOf(f).mass, bodyOf(f).mass > 1.35 ? 0.6 + c * 1.6 : 0, f);
-    if (!some) this.shout('miss', f.x + Math.cos(f.heading), f.y + 1.3, f.z + Math.sin(f.heading));
   }
 
   /** Swinging: a weight on a thread that also steers. */

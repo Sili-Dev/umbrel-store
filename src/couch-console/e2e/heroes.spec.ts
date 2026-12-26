@@ -165,3 +165,30 @@ test('at the fair the one who plays Don Jackpot stops his wheel', async ({ brows
   // It waits once the wheel has run out, and that takes long where there are only two pictures a second.
   await expect(wheel).toHaveClass(/wait/, { timeout: 30_000 });
 });
+
+test('after other games every button is still as big as the others', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna');
+  // The styles of a game stay on the phone when it is over.
+  for (const game of ['Wabbel-Spiele', 'Kutter über Land', 'Seifenkisten-Cup']) {
+    await anna.getByRole('button', { name: game }).click();
+    await anna.getByRole('button', { name: 'Los geht’s' }).click();
+    // The menu can only end a game that has started.
+    await expect(anna.getByRole('button', { name: 'Los geht’s' })).toHaveCount(0, { timeout: 30_000 });
+    await anna.getByRole('button', { name: 'Menü' }).click();
+    await anna.getByRole('button', { name: 'Spiel für alle beenden' }).click();
+    await expect(host.locator('.home')).toBeVisible();
+  }
+  await open(anna);
+  await anna.getByRole('button', { name: 'Kampf starten' }).click();
+  await expect(anna.locator('.keys .power')).toBeVisible({ timeout: 30_000 });
+  await shot(anna, 'phone-heroes-after-others');
+  const size = async (b: string) => (await anna.locator(`.keys .${b}`).boundingBox())!;
+  const punch = await size('punch');
+  for (const b of ['power', 'jump', 'ult']) {
+    const box = await size(b);
+    expect(Math.abs(box.width - punch.width), b).toBeLessThan(4);
+    expect(Math.abs(box.height - punch.height), b).toBeLessThan(4);
+  }
+});

@@ -44,6 +44,22 @@ Jeden gibt es nur einmal pro Kampf. 100 Leben, Gammageddon 130, Black Venom und 
 - Gammageddons Wut hat keine Obergrenze: Erlittener und ausgeteilter Schaden macht ihn stärker, Ruhe lässt sie sinken.
 - Fernkampf trifft Vanguard von vorn nicht, solange er steht. Webstrikes Warnung leuchtet kurz vor einem Treffer auf.
 
+### Eigene Attacke auf dem ersten Knopf (seit 0.18.0, gewünscht)
+Der Knopf trägt den Namen der Attacke. Für alle gilt weiter: der dritte Treffer wirft um, halten lädt auf. Bösewichte behalten „Schlag“.
+
+| Held | Attacke | Besonderheit |
+|---|---|---|
+| Titan Zero | Düsenhieb | schießt aus drei Metern auf den Gegner zu |
+| Vanguard | Schildhieb | stößt weit zurück, blockt auch beim Zuschlagen Geschosse von vorn |
+| Thunderborn | Hammerschwung | weiter Bogen, der dritte schickt einen Blitz weiter |
+| Gammageddon | Pranke | trifft rundherum |
+| Black Venom | Schattenhieb | huscht hindurch, von hinten oder unsichtbar 1,7-facher Schaden |
+| Deadeye | Schnellschuss | schwache Pfeile auf sieben Meter |
+| Crimson Hex | Fluchstoß | ohne Berührung auf vier Meter, durch mehrere hindurch, der dritte schleudert hoch |
+| Webstrike | Netzpeitsche | zieht Gegner heran, der dritte tritt sie weg |
+
+Regeln in `strikes.ts`. Durch Häuser trifft keine davon.
+
 ### Stadt als Waffe
 - **Gammageddon** hebt alles: Taxis, Ampeln, abgestürzte Wassertürme.
 - **Crimson Hex** schleudert bis zu drei kleine Teile zugleich, ein Taxi nur allein.
@@ -61,6 +77,9 @@ Jeden gibt es nur einmal pro Kampf. 100 Leben, Gammageddon 130, Black Venom und 
 ## Dynamische Map: Kreuzung am Broadway
 Fest 44 × 32 m, unabhängig von der Spielerzahl (so entschieden): Straßenkreuz, vier begehbare Dächer (4 bis 8 m hoch), hinten Kulisse. Feuerleitern und Markisen bringen
 jeden Helden nach oben. **Eine gemeinsame Kamera** hält alle im Bild; verdeckt ein Haus jemanden, wird es durchsichtig.
+
+Seit 0.18.0 hat jeder Ort eigene Häuser (6 bis 7, 2,5 bis 10 m hoch) mit Gassen dazwischen. Überall gleich bleiben nur die Straße und
+die Mitte: Dort laufen Ereignisse und Bösewichte. Broadway: Kaufhaus und schmaler Turm. Hafen: Containertürme und flacher Frachter. Rummel: kleine Buden.
 
 Ereignisse, 3 s vorher angekündigt, immer nur eines:
 - **U-Bahn:** bricht durch die Straße und hinterlässt einen Graben mit Rampe.

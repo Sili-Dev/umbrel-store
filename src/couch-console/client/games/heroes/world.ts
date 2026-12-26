@@ -100,7 +100,7 @@ export class World {
   protected thing(kind: PropKind, i: number) {
     return thing(kind, i);
   }
-  /** The four walls of a house, by its number. */
+  /** The four walls of a house, by its look. */
   protected wall(i: number, w: number, h: number) {
     return facade(w, h, this.style.walls[i]!, this.rng);
   }
@@ -218,7 +218,7 @@ export class World {
     const tall = h.top + 0.02;
     const mats: THREE.Material[] = [];
     const side = (w: number) => {
-      const m = new THREE.MeshStandardMaterial({ ...this.wall(i, w, tall), emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.7 });
+      const m = new THREE.MeshStandardMaterial({ ...this.wall(h.look, w, tall), emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.7 });
       this.windows.push(m);
       mats.push(m);
       return m;
@@ -235,7 +235,7 @@ export class World {
       add(g, box(h.hx * 2 + 0.2, 0.16, 0.2, 0.04), edge, 0, h.top + 0.05, s * h.hz);
       add(g, box(0.2, 0.16, h.hz * 2 + 0.2, 0.04), edge, s * h.hx, h.top + 0.05, 0);
     }
-    const tube = glow(this.style.neon[i]!, 1.4);
+    const tube = glow(this.style.neon[i % this.style.neon.length]!, 1.4);
     mats.push(tube);
     add(g, box(h.hx * 2, 0.07, 0.07, 0.02), tube, 0, h.top - 0.35, (h.z < 0 ? 1 : -1) * (h.hz + 0.06), false);
     add(g, box(1.5, 0.7, 1.1, 0.08), edge, h.hx * 0.1, h.top + 0.35, -h.hz * 0.15).visible = false;
@@ -244,7 +244,7 @@ export class World {
     const ruin = new THREE.Group();
     ruin.visible = false;
     ruin.position.y = h.top;
-    const brick = skin(WALLS[b.place][i]!, { roughness: 0.9 });
+    const brick = skin(WALLS[b.place][h.look]!, { roughness: 0.9 });
     mats.push(brick);
     for (let k = 0; k < 34; k++) {
       const along = this.rng() * 2 - 1;

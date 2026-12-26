@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.17.0"
+version: "0.18.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -38,7 +38,23 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Biking in Wabbel-Spiele is new from the ground up, and skiing has become
+  In Helden unter Strom every hero now has an attack of their own on the first
+  button, and the button bears its name. Titan Zero shoots up to his enemies,
+  Webstrike pulls them over with a whip of web, Deadeye fires small arrows from
+  afar, Black Venom slips through and hits harder from behind, Gammageddon hits
+  everyone around him.
+
+
+  The three places are built differently now: a department store and a narrow
+  tower with alleys on Broadway, towers of containers beside a low freighter in
+  the harbour, and a row of small booths at the fair.
+
+
+  Fixed: after a round of Wabbel-Spiele the blue button in Helden unter Strom
+  was tiny.
+
+
+  New in 0.17.0: Biking in Wabbel-Spiele is new from the ground up, and skiing has become
   freestyle skiing.
 
 

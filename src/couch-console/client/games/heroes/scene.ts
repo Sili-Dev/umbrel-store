@@ -885,6 +885,9 @@ export class Scene {
         if (e.id === 'venom') for (const s of [-0.6, 0.6]) fx.sprite('slash', x, y, z, 1, 2.6, hex, 0.3, { turn: s, spin: s * 3 });
         if (e.id === 'hex') fx.sprite('spiral', x, y, z, 1, 3.4, hex, 0.5, { spin: 5 });
         break;
+      case 'strike':
+        this.strike(e, hex);
+        break;
       case 'finish':
         this.signature(e.id, x, y, z, hex);
         break;
@@ -1057,7 +1060,7 @@ export class Scene {
         fx.smoke(x, y, z, 5, 1.2, '#4c5080', 1.4);
         break;
       case 'wall': {
-        const walls = WALLS[this.battle.place][Number(e.id)] ?? WALLS[this.battle.place][0]!;
+        const walls = WALLS[this.battle.place][this.battle.houses[Number(e.id)]?.look ?? 0]!;
         fx.rubble(x, y, z, Math.round(6 + size * 9), [walls, '#8088b8', '#ffcf7a', walls], 6 + size * 2, 0.26 + size * 0.2, { way: e.way ?? [0, 0], up: 0.5 });
         fx.smoke(x + (e.way?.[0] ?? 0), y, z + (e.way?.[1] ?? 0), 4, 0.8, '#6a6a92', 1.4);
         quake(0.2 * size);
@@ -1065,7 +1068,7 @@ export class Scene {
       }
       case 'collapse': {
         const h = this.battle.houses[Number(e.id)];
-        const walls = WALLS[this.battle.place][Number(e.id)] ?? WALLS[this.battle.place][0]!;
+        const walls = WALLS[this.battle.place][this.battle.houses[Number(e.id)]?.look ?? 0]!;
         if (!h) break;
         for (let k = 0; k < 8; k++) {
           const [sx, sz] = [k % 2 ? 1 : -1, k < 4 ? 1 : -1];
@@ -1124,6 +1127,35 @@ export class Scene {
       case 'letgo':
         fx.sprite('slash', x, y, z, 1, 2.6, '#4dffc3', 0.3, { turn: 1, spin: 2 });
         break;
+    }
+  }
+  /** So does the first button; small, for it comes three times a second. */
+  private strike(e: Shout, hex: string) {
+    const { fx } = this;
+    const { x, y, z, size } = e;
+    const to = new THREE.Vector3(...e.to!);
+    const from = new THREE.Vector3(x, y, z);
+    const turn = Math.random() * 6;
+    if (e.id === 'titan') {
+      // Thrust, away from where the fist goes.
+      const back = from.clone().sub(to).setLength(1.6);
+      for (let k = 0; k < 4; k++) fx.sprite('glow', x + back.x * 0.6, y - 0.5, z + back.z * 0.6, 0.5, 1.4 * size, k % 2 ? '#ffffff' : hex, 0.22, { to: [back.x * k * 0.4, -0.2, back.z * k * 0.4] });
+    }
+    if (e.id === 'vanguard') fx.dome(x, y - 0.4, z, 1.1 * size, hex, 0.22);
+    if (e.id === 'thunder') fx.sprite('slash', x, y, z, 1.6 * size, 3.2 * size, hex, 0.24, { turn, spin: 5 });
+    if (e.id === 'gamma') {
+      this.ring(x, y - 1.2, z, 1.9 * size, hex);
+      fx.smoke(x, y - 1.2, z, 3, 1, '#6a7a60', 0.9);
+    }
+    if (e.id === 'venom') for (const s of [-0.5, 0.5]) fx.sprite('slash', x, y, z, 0.7, 2 * size, hex, 0.22, { turn: turn + s, spin: s * 6 });
+    if (e.id === 'deadeye') fx.sprite('star', x, y, z, 0.2, 0.9 * size, hex, 0.14, { turn });
+    if (e.id === 'hex') {
+      this.bolt(from, to, hex, 0.07 * size, 0.35, 0.2);
+      fx.sprite('spiral', to.x, to.y, to.z, 0.4, 1.8 * size, hex, 0.3, { spin: 7 });
+    }
+    if (e.id === 'web') {
+      this.bolt(from, to, '#eafff6', 0.05 * size, 0.15, 0.24);
+      fx.sprite('slash', to.x, to.y, to.z, 0.5, 1.5 * size, hex, 0.2, { turn });
     }
   }
   /** The finish of each hero looks like nobody else's. */
@@ -1419,7 +1451,8 @@ function missile(s: Shot, rogue: string): THREE.Object3D {
     g.add(m);
     g.scale.setScalar(1.3);
   } else if (s.kind === 'arrow') {
-    const c = ['#ff7a2e', '#58e8ff', '#c8ffe9'][s.n]!;
+    const c = ['#ff7a2e', '#58e8ff', '#c8ffe9', '#ffe2b0'][s.n]!;
+    if (s.n === 3) g.scale.setScalar(0.75);
     put(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 6).rotateX(Math.PI / 2), skin('#d9c9a0', { emissive: '#ffcf8a', emissiveIntensity: 0.6 }));
     put(new THREE.ConeGeometry(0.12, 0.3, 8).rotateX(Math.PI / 2), glow(c, 2), 0.6);
   } else if (s.kind === 'web') {
