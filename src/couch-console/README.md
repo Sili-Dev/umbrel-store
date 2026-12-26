@@ -37,6 +37,12 @@ Keep the rules in a file of their own without any DOM, like `draw/logic.ts` or
 - Phones lock and drop out. `view(id)` must describe the whole phone screen, because
   it is sent again whenever a phone comes back.
 
+## Updates
+
+Every build has a name, in the pages and in `dist/build.txt`. The server sends it on every
+connection. A page from another build loads itself again (`client/lib/fresh.ts`): phones at
+once, the big screen as soon as no game is running.
+
 ## Develop
 
 ```sh
