@@ -27,6 +27,8 @@ export type ToServer =
 export type ToClient =
   /** Sent every few seconds so a phone notices a dead connection. */
   | { t: 'beat' }
+  /** Comes first on every connection: which build of the pages the server hands out. */
+  | { t: 'build'; id: string }
   | { t: 'host-ok' }
   | { t: 'host-taken' }
   /** Another screen took over. */

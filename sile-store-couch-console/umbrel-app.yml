@@ -37,6 +37,12 @@ releaseNotes: >-
   closes, smash, block, and use the special move of your animal. Computers fill
   up the teams, and gulls, gusts and a melon get in the way unless you switch
   them off. Boxing and ice hockey come next.
+
+
+  New in 0.6.1: Open pages now notice an update and load the new version by
+  themselves: phones at once, the big screen as soon as no game is running.
+  Pages that have been open since before 0.6.1 need to be reloaded by hand one
+  last time.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

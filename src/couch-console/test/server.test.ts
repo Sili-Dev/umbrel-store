@@ -39,6 +39,15 @@ it('hands out nothing else', async () => {
     expect(await raw(p), p).toBe(404);
   expect((await fetch(`${base}/`, { method: 'POST' })).status).toBe(405);
 });
+it('names the build first on every connection', async () => {
+  const dist = mkdtempSync(join(tmpdir(), 'cc-'));
+  writeFileSync(join(dist, 'build.txt'), 'b1\n');
+  const built = await startServer(0, dist);
+  const ws = new WebSocket(`ws://127.0.0.1:${built.port}/ws`);
+  const first = await new Promise<string>((r) => ws.once('message', (d) => r(String(d))));
+  expect(JSON.parse(first)).toEqual({ t: 'build', id: 'b1' });
+  built.close();
+});
 it('talks over a WebSocket and survives an oversized message', async () => {
   const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`);
   await new Promise((r) => ws.once('open', r));
