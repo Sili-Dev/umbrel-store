@@ -1,6 +1,7 @@
 import type { GameInfo } from './types.ts';
 import drawCover from './draw/cover.svg';
 import heroesCover from './heroes/art/cover.webp';
+import huetteCover from './huette/cover.svg';
 import kartCover from './kart/cover.svg';
 import kutterCover from './kutter/cover.svg';
 import spieleCover from './spiele/art/cover.webp';
@@ -66,6 +67,16 @@ export const GAMES: GameInfo[] = [
     cover: kutterCover,
     host: () => import('./kutter/host.ts'),
     phone: () => import('./kutter/phone.ts'),
+  },
+  {
+    id: 'huette',
+    name: 'Volle Hütte',
+    tagline: 'Ein Restaurant, vier Jobs, null Plan: Schneiden, braten, bedienen und kassieren, bis die Bude brennt.',
+    min: 1,
+    max: 8,
+    cover: huetteCover,
+    host: () => import('./huette/host.ts'),
+    phone: () => import('./huette/phone.ts'),
   },
 ];
 

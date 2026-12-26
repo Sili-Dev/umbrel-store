@@ -1,0 +1,54 @@
+import { svg } from '../../lib/dom.ts';
+import type { Food, Part } from './menu.ts';
+
+// Small drawings for tickets, bubbles and phones. Only fixed text goes in as markup.
+const INK = '#13271f';
+const TOP = '<path d="M16 9q-2-5 2-7M16 9q5-4 7-2M16 9q-5-3-7-1" fill="none" stroke="#3f8f3a"/>';
+const steak = (c: string) => `<path d="M4 17C3 6 17 4 25 9c6 4 3 14-3 13-4-1-4 5-10 5-5 0-8-4-8-10z" fill="#f3d3b0"/><path d="M8 17c0-7 9-9 15-5 3 2 2 7-2 6-5-1-5 5-9 5-3 0-4-3-4-6z" fill="${c}"/>`;
+const PICTURES: Record<Part | 'kartoffel' | 'fleisch', string> = {
+  brot: '<path d="M3 20C3 10 29 10 29 20q0 5-5 5H8q-5 0-5-5z" fill="#e8ad5c"/><path d="M10 16l2 2M16 14l2 2M22 16l-2 2" stroke="#fff3cf"/>',
+  doener: '<path d="M8 6h16l-4 20h-8z" fill="#a5622e"/><path d="M9 11h14M10 16h12M11 21h10" stroke="#d99a5c"/><path d="M16 2v4M16 26v4"/>',
+  salat: '<path d="M16 28C4 28 2 18 5 13c0-6 7-9 11-8 4-1 11 2 11 8 3 5 1 15-11 15z" fill="#8fce4a"/><path d="M16 26V11M16 19l-6-4M16 19l6-4" stroke="#4f8f2a" fill="none"/>',
+  zwiebel: '<path d="M16 3c1 6 12 7 12 15 0 7-6 10-12 10S4 25 4 18c0-8 11-9 12-15z" fill="#d86a9c"/><path d="M16 8c-4 5-5 12 0 19M16 8c4 5 5 12 0 19" fill="none" stroke="#fbd5e6"/>',
+  tomate: `<circle cx="16" cy="18" r="11" fill="#e8392a"/>${TOP}`,
+  kaese: '<path d="M3 20L24 7q5 3 5 9v9H3z" fill="#ffc93a"/><path d="M3 20h26" /><circle cx="11" cy="23" r="1.500" fill="#e3a21c"/><circle cx="21" cy="14" r="2" fill="#e3a21c"/>',
+  salami: '<circle cx="16" cy="16" r="12" fill="#c23a34"/><g fill="#ffd9cc" stroke="none"><circle cx="11" cy="12" r="2"/><circle cx="20" cy="11" r="1.700"/><circle cx="21" cy="20" r="2.200"/><circle cx="12" cy="21" r="1.700"/><circle cx="16" cy="16" r="1.500"/></g>',
+  pilze: '<path d="M12 17h8l1 10H11z" fill="#fff3e0"/><path d="M3 18C3 1 29 1 29 18z" fill="#c89a72"/>',
+  ananas: '<ellipse cx="16" cy="20" rx="8" ry="10" fill="#ffc21f"/><path d="M10 15l12 10M22 15L10 25" stroke="#c67a12"/><path d="M16 11L10 3l6 3 1-5 2 5 5-2z" fill="#4f9f3a"/>',
+  nudeln: '<path d="M3 15h26q-1 12-13 12T3 15z" fill="#fffaf0"/><path d="M5 15q3-9 6 0 2-11 5 0 3-11 5 0 3-9 6 0" fill="none" stroke="#e8b52e" stroke-width="3"/>',
+  teig: '<path d="M4 8Q16 1 28 8L16 30z" fill="#ffd98a"/><path d="M4 8Q16 1 28 8l-2 4Q16 6 6 12z" fill="#d99a4c"/><circle cx="14" cy="15" r="2" fill="#e8392a"/><circle cx="18" cy="20" r="2" fill="#e8392a"/>',
+  pommes: '<path d="M9 14V4h3v10M13 14V2h3v12M17 14V5h3v9M21 14V3h3v11" fill="#ffd23c"/><path d="M6 12q10 5 20 0l-3 17H9z" fill="#e8392a"/>',
+  scharf: '<path d="M7 7c5-3 10 0 11 6 1 7 5 10 10 13C14 30 6 20 7 7z" fill="#e8200f"/><path d="M8 7Q6 3 9 1" fill="none" stroke="#3f8f3a" stroke-width="3"/>',
+  kartoffel: '<path d="M6 21C1 13 10 5 19 6c9 0 11 9 7 15-4 7-16 7-20 0z" fill="#c99a55"/><path d="M12 13h1M19 11h1M17 19h1M22 17h1" stroke-width="2.500"/>',
+  fleisch: steak('#d8434a'), 'steak-rare': steak('#c8343a'), 'steak-medium': steak('#c9707a'), 'steak-well': steak('#5a3522'),
+};
+export function icon(what: Part | Food, cls = '') {
+  const el = svg('svg', { viewBox: '0 0 32 32', class: `icon ${cls}`, 'aria-hidden': 'true' });
+  el.innerHTML = `<g stroke="${INK}" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round">${PICTURES[what]}</g>`;
+  return el;
+}
+
+const SIGNS = {
+  order: '<path d="M8 27V13l3-1v7M11 18V5l3-1v13M14 16V3l3 0v13M17 16V5l3 1v14l3-4 3 1-6 11H8z" fill="#ffd9b8"/>',
+  wait: '<path d="M8 4h16M8 28h16M10 4c0 8 12 8 12 12S10 20 10 28M22 4c0 8-12 8-12 12s12 4 12 12" fill="#fffdf6"/><path d="M12 27q4-7 8 0z" fill="#ffc928"/>',
+  queue: '<path d="M7 29V11h18v18z" fill="#c98a4e"/><path d="M7 17h18" /><path d="M7 11V3M25 17V3" />',
+  pay: '<circle cx="16" cy="16" r="12" fill="#ffc928"/><path d="M21 11q-9-5-10 5 1 10 10 5M8 14h8M8 18h8" fill="none" stroke-width="2.500"/>',
+  dirty: '<circle cx="16" cy="16" r="13" fill="#fffdf6"/><circle cx="16" cy="16" r="8" fill="#f3ead4"/><path d="M12 14q4-3 7 0 2 5-3 6-6-1-4-6z" fill="#b5562a"/>',
+  read: '<path d="M5 5q6-2 11 2 5-4 11-2v21q-6-2-11 2-5-4-11-2z" fill="#fffdf6"/><path d="M16 7v21M8 11h5M8 16h5M19 11h5M19 16h5"/>',
+  eat: '<path d="M9 3v8M6 3v6q0 3 3 3t3-3V3M9 12v17M23 3q-5 3-4 12h4zM23 15v14" fill="#fffdf6"/>',
+  fire: '<path d="M16 2c2 7 11 9 9 18-1 6-5 9-9 9s-9-3-9-9c0-5 4-6 4-11 3 1 4 3 4 5 2-3 2-8 1-12z" fill="#ff7a1f"/><path d="M16 29c-4 0-5-6 0-11 5 5 4 11 0 11z" fill="#ffd23c"/>',
+  star: '<path d="M16 2l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#ffc928"/>',
+};
+export type Sign = keyof typeof SIGNS;
+export function signIcon(what: Sign, cls = '') {
+  const el = svg('svg', { viewBox: '0 0 32 32', class: `icon ${cls}`, 'aria-hidden': 'true' });
+  el.innerHTML = `<g stroke="${INK}" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round">${SIGNS[what]}</g>`;
+  return el;
+}
+/** How a guest looks at it: 2 pleased, 1 so-so, 0 about to burst. */
+export const moodOf = (m: number) => (m > 0.55 ? 2 : m > 0.28 ? 1 : 0);
+export function moodFace(m: 0 | 1 | 2) {
+  const el = svg('svg', { viewBox: '0 0 32 32', class: 'icon', 'aria-hidden': 'true' });
+  el.innerHTML = `<g stroke="${INK}" stroke-width="2" stroke-linecap="round"><circle cx="16" cy="16" r="13" fill="${['#ff5a47', '#ffc928', '#8fd14a'][m]}"/><path d="${['M9 10l5 3M23 10l-5 3M10 24q6-7 12 0', 'M11 12v2M21 12v2M11 21h10', 'M11 11v3M21 11v3M9 18q7 9 14 0'][m]}" fill="none"/></g>`;
+  return el;
+}

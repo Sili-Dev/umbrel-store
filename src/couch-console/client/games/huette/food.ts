@@ -1,0 +1,236 @@
+import * as THREE from 'three';
+import { ball, box, dice, hoop, melt, paint, put, rod, turned, tube, V } from '../kutter/parts.ts';
+import type { Part } from './menu.ts';
+import { levelOf, state, type Item } from './sim.ts';
+
+// Everything that is carried about, small enough for one hand and one square of a counter.
+
+const pots = new Map<string, THREE.MeshStandardMaterial>();
+/** The same colour is the same paint. */
+export const P = (color: string, rough = 0.7) => {
+  const k = `${color}${rough}`;
+  let m = pots.get(k);
+  if (!m) pots.set(k, (m = paint(color, { roughness: rough })));
+  return m;
+};
+/** For the end of the game; the next one mixes anew. */
+export function washBrushes() {
+  for (const m of pots.values()) m.dispose();
+  pots.clear();
+}
+type G = THREE.Object3D;
+const { sin, cos, PI } = Math;
+const around = (n: number, r: number, f: (x: number, z: number, i: number) => void) => {
+  for (let i = 0; i < n; i++) f(cos((i / n) * PI * 2) * r, sin((i / n) * PI * 2) * r, i);
+};
+const disc = (r: number, h: number, m: THREE.Material, x: number, y: number, z: number, g: G) => rod(r, r, h, m, x, y, z, g, 20);
+
+function pineapple(g: G) {
+  ball(0.19, P('#f2b01e'), 0, 0.22, 0, g, 0.9, 1.2, 0.9);
+  for (let r = 0; r < 4; r++) around(7, 0.17 - Math.abs(r - 1.4) * 0.025, (x, z) => ball(0.03, P('#c67a12'), x, 0.1 + r * 0.085, z, g));
+  around(6, 0.05, (x, z, i) => {
+    const l = put(new THREE.ConeGeometry(0.035, 0.24, 5), P('#3f8f3a'), x, 0.5, z, g);
+    l.rotation.set(z * 7, 0, -x * 7);
+    l.scale.y = 1 + (i % 2) * 0.25;
+  });
+}
+function lettuce(g: G) {
+  ball(0.2, P('#a8d95a'), 0, 0.2, 0, g);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4;
+    ball(0.14, P(i % 2 ? '#6fb53a' : '#8fce4a'), cos(a) * 0.13, 0.15 + (i % 3) * 0.05, sin(a) * 0.13, g, 1, 1.05, 0.5).rotation.y = -a + PI / 2;
+  }
+}
+/** Raw things, as they come out of the crate. */
+const RAW: Record<string, (g: G) => void> = {
+  brot: (g) => {
+    ball(0.27, P('#e0a050'), 0, 0.1, 0, g, 1, 0.42, 1);
+    const rnd = dice(3);
+    for (let i = 0; i < 14; i++) ball(0.012, P('#fff3cf'), (rnd() - 0.5) * 0.36, 0.2, (rnd() - 0.5) * 0.36, g);
+  },
+  salat: lettuce,
+  zwiebel: (g) => {
+    ball(0.17, P('#c0447a', 0.4), 0, 0.17, 0, g, 1, 0.9, 1);
+    put(new THREE.ConeGeometry(0.06, 0.16, 10), P('#d98aa8'), 0, 0.36, 0, g);
+  },
+  tomate: (g) => {
+    ball(0.18, P('#e8392a', 0.3), 0, 0.17, 0, g, 1, 0.88, 1);
+    around(5, 0.05, (x, z) => (ball(0.05, P('#3f8f3a'), x, 0.325, z, g, 1.3, 0.25, 0.6).rotation.y = -Math.atan2(z, x)));
+  },
+  kartoffel: (g) => {
+    ball(0.18, P('#c99a55', 0.9), -0.05, 0.14, 0, g, 1.25, 0.8, 0.9);
+    ball(0.13, P('#b98a45', 0.9), 0.17, 0.1, 0.1, g, 1.2, 0.8, 0.9);
+  },
+  teig: (g) => ball(0.21, P('#f6e6c0', 0.9), 0, 0.15, 0, g, 1, 0.75, 1),
+  kaese: (g) => {
+    const w = put(new THREE.CylinderGeometry(0.3, 0.3, 0.22, 24, 1, false, 0, 1.2), P('#ffc93a', 0.5), -0.14, 0.12, -0.12, g);
+    w.scale.setScalar(1.15);
+    for (const [x, y, z, r] of [[0.1, 0.18, 0.02, 0.04], [0, 0.26, 0.03, 0.035], [-0.02, 0.1, 0.1, 0.03]] as const) ball(r, P('#e3a21c'), x, y, z, g);
+  },
+  salami: (g) => {
+    rod(0.11, 0.11, 0.44, P('#a8322c', 0.5), 0, 0.12, 0, g).rotation.z = PI / 2;
+    for (const s of [-1, 1]) ball(0.11, P('#8a2620'), s * 0.22, 0.12, 0, g, 0.5, 1, 1);
+  },
+  pilze: (g) => {
+    for (const [x, z, k] of [[-0.1, 0, 1], [0.12, 0.07, 0.8], [0.05, -0.13, 0.7]] as const) {
+      rod(0.05 * k, 0.065 * k, 0.17 * k, P('#fff3e0'), x, 0.08 * k, z, g, 10);
+      ball(0.13 * k, P('#c89a72'), x, 0.17 * k, z, g, 1, 0.68, 1);
+    }
+  },
+  ananas: pineapple,
+  nudeln: (g) => {
+    const rnd = dice(9);
+    for (let i = 0; i < 16; i++) rod(0.012, 0.012, 0.62, P('#f4cf6a'), (rnd() - 0.5) * 0.1, 0.07 + rnd() * 0.08, (rnd() - 0.5) * 0.1, g, 5).rotation.set(PI / 2, 0, (rnd() - 0.5) * 0.14);
+    hoop(0.085, 0.022, P('#e8452f'), 0, 0.1, 0, g);
+  },
+  fleisch: (g) => steak(g, '#d8434a', '#fff0e6'),
+};
+function steak(g: G, meat: string, fat: string) {
+  const s = new THREE.Shape();
+  s.moveTo(-0.22, 0.02);
+  s.bezierCurveTo(-0.26, 0.22, 0.05, 0.24, 0.2, 0.14);
+  s.bezierCurveTo(0.32, 0.04, 0.2, -0.14, 0.06, -0.1);
+  s.bezierCurveTo(-0.04, -0.07, -0.18, -0.16, -0.22, 0.02);
+  const cut = (k: number, h: number, m: THREE.Material, y: number) => {
+    const o = put(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 10 }), m, 0, y, 0, g);
+    o.rotation.x = -PI / 2;
+    o.scale.set(k, k, 1);
+  };
+  cut(1.12, 0.07, P(fat), 0.03);
+  cut(0.98, 0.09, P(meat, 0.45), 0.035);
+  hoop(0.045, 0.02, P('#fff3e0'), 0.09, 0.145, 0, g).rotation.x = PI / 2;
+}
+const crumbs = (g: G, n: number, r: number, y: number, seed: number, f: (x: number, y: number, z: number, i: number) => THREE.Object3D) => {
+  const rnd = dice(seed);
+  for (let i = 0; i < n; i++) {
+    const [a, d] = [rnd() * 7, Math.sqrt(rnd()) * r];
+    f(cos(a) * d, y + (1 - d / r) * 0.1 * rnd(), sin(a) * d, i).rotation.set(rnd() * 0.5, rnd() * 6, rnd() * 0.5);
+  }
+};
+/** Cut and cooked things in a small heap; the same on a board and on a plate. */
+const HEAP: Record<Part, (g: G) => void> = {
+  brot: (g) => {
+    ball(0.25, P('#e0a050'), -0.03, 0.05, 0, g, 1, 0.24, 1);
+    ball(0.25, P('#eab96c'), -0.09, 0.2, 0, g, 0.95, 0.24, 1).rotation.z = 0.55;
+  },
+  salat: (g) => crumbs(g, 13, 0.17, 0.04, 5, (x, y, z, i) => ball(0.085, P(['#6fb53a', '#8fce4a', '#a8d95a'][i % 3]!), x, y, z, g, 1.2, 0.35, 0.9)),
+  zwiebel: (g) => crumbs(g, 9, 0.16, 0.05, 8, (x, y, z, i) => hoop(0.05 + (i % 3) * 0.012, 0.013, P(i % 2 ? '#d886b0' : '#f7dcea'), x, y, z, g)),
+  tomate: (g) => around(5, 0.11, (x, z, i) => {
+    disc(0.085, 0.03, P('#e8392a', 0.35), x, 0.04 + i * 0.006, z, g);
+    disc(0.055, 0.034, P('#ff8a6a', 0.35), x, 0.042 + i * 0.006, z, g);
+  }),
+  teig: (g) => {
+    disc(0.36, 0.05, P('#eebf78', 0.9), 0, 0.04, 0, g);
+    hoop(0.34, 0.045, P('#d99a4c', 0.9), 0, 0.06, 0, g).rotation.x = PI / 2;
+    disc(0.3, 0.02, P('#e0532f'), 0, 0.07, 0, g);
+  },
+  kaese: (g) => crumbs(g, 22, 0.16, 0.03, 13, (x, y, z) => box(0.13, 0.022, 0.024, P('#ffd45a'), x, y, z, g, 0.008)),
+  salami: (g) => around(5, 0.12, (x, z, i) => {
+    disc(0.08, 0.025, P('#c23a34'), x, 0.035 + i * 0.006, z, g);
+    for (const a of [0, 2, 4]) disc(0.014, 0.03, P('#ffd9cc'), x + cos(a) * 0.04, 0.036 + i * 0.006, z + sin(a) * 0.04, g);
+  }),
+  pilze: (g) => crumbs(g, 8, 0.15, 0.04, 21, (x, y, z) => ball(0.07, P('#d8b592'), x, y, z, g, 1.2, 0.3, 0.8)),
+  ananas: (g) => crumbs(g, 9, 0.16, 0.05, 2, (x, y, z) => box(0.1, 0.07, 0.07, P('#ffd21f'), x, y, z, g, 0.015)),
+  nudeln: (g) => {
+    const rnd = dice(17);
+    for (let i = 0; i < 6; i++) {
+      const o = hoop(0.09 + rnd() * 0.08, 0.022, P(i % 2 ? '#f4cf6a' : '#ffe092'), (rnd() - 0.5) * 0.08, 0.05 + i * 0.024, (rnd() - 0.5) * 0.08, g);
+      o.rotation.set(PI / 2 + (rnd() - 0.5) * 0.6, 0, 0);
+    }
+  },
+  doener: (g) => crumbs(g, 15, 0.15, 0.04, 4, (x, y, z, i) => box(0.14, 0.022, 0.07, P(i % 2 ? '#a5622e' : '#c98245'), x, y, z, g, 0.01)),
+  pommes: (g) => crumbs(g, 17, 0.14, 0.06, 6, (x, y, z) => box(0.2, 0.034, 0.034, P('#ffcf3f'), x, y, z, g, 0.006)),
+  scharf: (g) => {
+    tube([V(-0.16, 0.12, 0.08), V(-0.05, 0.16, -0.08), V(0.03, 0.17, 0.08), V(0.12, 0.14, -0.06), V(0.18, 0.1, 0.05)], 0.02, P('#d3140c', 0.25), g);
+  },
+  'steak-rare': (g) => steak(g, '#9c3b38', '#c98a5a'),
+  'steak-medium': (g) => steak(g, '#7f4526', '#b8763f'),
+  'steak-well': (g) => steak(g, '#4f3020', '#7d5230'),
+};
+/** On a pizza: flat, and all over it. */
+function topping(p: Part, g: G, seed: number) {
+  const rnd = dice(seed);
+  for (let i = 0; i < 7; i++) {
+    const [a, d] = [(i / 7) * PI * 2 + seed, i ? 0.13 + rnd() * 0.12 : 0.02];
+    const [x, z, y] = [cos(a) * d, sin(a) * d, 0.095];
+    if (p === 'kaese') for (let k = 0; k < 2; k++) ball(0.075, P('#ffd45a'), x + rnd() * 0.05, 0.075, z + rnd() * 0.05, g, 1.2, 0.22, 1);
+    else if (p === 'tomate') disc(0.055, 0.02, P('#e8392a', 0.35), x, y, z, g);
+    else if (p === 'salami') disc(0.062, 0.02, P('#b5302a'), x, y, z, g);
+    else if (p === 'pilze') ball(0.055, P('#e6cdb0'), x, y, z, g, 1.2, 0.3, 0.8);
+    else if (p === 'ananas') box(0.075, 0.04, 0.055, P('#ffe01f'), x, y + 0.01, z, g, 0.01).rotation.y = rnd() * 6;
+  }
+}
+function pie(g: G, on: readonly Part[], dough: 'raw' | 'done' | 'black') {
+  const [base, rim, top] = { raw: ['#f6e6c0', '#f0dcae', '#d8593a'], done: ['#eebf78', '#d99a4c', '#d8482a'], black: ['#2a2320', '#1d1816', '#241c19'] }[dough] as [string, string, string];
+  disc(0.36, 0.05, P(base, 0.9), 0, 0.04, 0, g);
+  hoop(0.34, 0.045, P(rim, 0.9), 0, 0.055, 0, g).rotation.x = PI / 2;
+  disc(0.31, 0.02, P(top), 0, 0.065, 0, g);
+  if (dough !== 'black') on.forEach((p, i) => topping(p, g, i + 1));
+}
+export function plate(g: G, y = 0, dirty = false) {
+  const o = new THREE.Group();
+  o.position.y = y;
+  g.add(o);
+  turned([[0, 0.02], [0.24, 0.02], [0.4, 0.07], [0.41, 0.09], [0.24, 0.045], [0, 0.045]], P('#fffaf0', 0.25), o);
+  if (dirty) {
+    ball(0.09, P('#b5562a'), 0.06, 0.05, 0.04, o, 1.4, 0.2, 0.9);
+    ball(0.05, P('#7fae3a'), -0.1, 0.05, -0.06, o, 1.2, 0.3, 1);
+  }
+  return o;
+}
+/** What the models depend on: another look needs another model. */
+export function look(i: Item) {
+  if (i.k === 'dreck') return `dreck${i.n}`;
+  if (i.k === 'teller') return `teller${i.on}`;
+  return `${i.k}/${state(i)}/${i.cut}/${i.on}/${i.k === 'fleisch' ? levelOf(i.heat) : ''}`;
+}
+export function itemModel(i: Item): THREE.Group {
+  const g = new THREE.Group();
+  if (i.k === 'dreck') for (let n = 0; n < i.n; n++) plate(g, n * 0.075, true);
+  else if (i.k === 'teller') {
+    const o = plate(g);
+    const rest = i.on.filter((p) => p !== 'teig');
+    if (i.on.includes('teig')) pie(o, rest, 'done');
+    else {
+      const wide = rest.filter((p) => p !== 'scharf');
+      wide.forEach((p, k) => {
+        const s = new THREE.Group();
+        const n = wide.length;
+        const a = (k / n) * PI * 2 + 0.6;
+        s.position.set(n > 1 ? cos(a) * 0.15 : 0, 0.03 + k * 0.012, n > 1 ? sin(a) * 0.13 : 0);
+        s.scale.setScalar(n > 2 ? 0.82 : n > 1 ? 0.9 : 1.1);
+        HEAP[p](s);
+        o.add(s);
+      });
+      if (rest.includes('scharf')) HEAP.scharf(o);
+    }
+  } else {
+    const s = state(i);
+    if (i.k === 'teig' && i.cut) pie(g, i.on, s === 'black' ? 'black' : s === 'done' ? 'done' : 'raw');
+    else if (s === 'black') crumbs(g, 10, 0.16, 0.05, 3, (x, y, z) => ball(0.09, P('#1f1a18', 1), x, y, z, g, 1, 0.7, 1));
+    else if (i.k === 'fleisch') {
+      const l = levelOf(i.heat);
+      if (l) HEAP[`steak-${l}`](g);
+      else RAW.fleisch!(g);
+      if (i.cut && !l) g.scale.set(1.15, 0.7, 1.15);
+    } else if (i.k === 'kartoffel') {
+      if (s === 'raw') RAW.kartoffel!(g);
+      else if (s === 'done') HEAP.pommes(g);
+      else crumbs(g, 15, 0.14, 0.06, 6, (x, y, z) => box(0.2, 0.04, 0.04, P('#f3e3a2'), x, y, z, g, 0.006));
+    } else if (i.k === 'nudeln') (s === 'done' ? HEAP.nudeln : RAW.nudeln!)(g);
+    else if (i.k === 'doener') HEAP.doener(g);
+    else (i.cut ? HEAP[i.k as Part] : RAW[i.k]!)(g);
+  }
+  return melt(g);
+}
+/** What a crate is filled with. */
+export function raw(food: string, g: G) {
+  for (const [x, z, k] of food === 'fleisch' || food === 'nudeln' ? [[0, -0.16, 0.8], [0, 0.14, 0.8]] as const : [[-0.18, -0.15, 0.8], [0.18, -0.13, 0.75], [0, 0.17, 0.85]] as const) {
+    const s = new THREE.Group();
+    s.position.set(x, 0, z);
+    s.scale.setScalar(k);
+    s.rotation.y = x * 5 + z * 3;
+    RAW[food]!(s);
+    g.add(s);
+  }
+}

@@ -1,0 +1,176 @@
+import '../wrestle/wrestle.css';
+import './huette.css';
+import { h } from '../../lib/dom.ts';
+import { joystick, pad } from '../../lib/stick.ts';
+import { botsRow } from '../bots.ts';
+import type { PhoneCtx, PhoneGame } from '../types.ts';
+import { CHARS } from '../wrestle/chars.ts';
+import { portrait } from '../wrestle/faces.ts';
+import { icon, signIcon } from './icons.ts';
+import { euro, FOOD, isSteak, LEVELS, menuOf, WISHES, type Level, type WishId } from './menu.ts';
+import { PLACES } from './places.ts';
+import { ROLE, ROLES, type Role } from './sim.ts';
+import type { Form, HuetteView, News } from './view.ts';
+
+type Play = Extract<HuetteView, { phase: 'play' }>;
+type Lobby = Extract<HuetteView, { phase: 'lobby' }>;
+const COINS = [2000, 1000, 500, 200, 100, 50];
+const HOW: Record<Role, [string, string][]> = {
+  prep: [['Zutaten', 'Vor einer Kiste nehmen, auf ein Brett legen, dann den grünen Knopf halten.'], ['Teig', 'Hochwerfen und im richtigen Moment fangen, zweimal. Sonst klebt er an der Decke.'], ['Spülen', 'An der Spüle den grünen Knopf halten. Ohne Teller kein Essen.']],
+  cook: [['Bestellungen', 'Stehen auf deinem Handy und oben am Fernseher.'], ['Anrichten', 'Teller nehmen und alles draufpacken. Dann in die gelbe Durchreiche.'], ['Feuer', 'Was zu lange brät, brennt. Löschen: grünen Knopf halten.']],
+  service: [['Bestellung', 'Nur du hörst, was der Gast will. Tipp es genau so ein, die Küche glaubt dir alles.'], ['Servieren', 'Teller aus der Durchreiche holen und zum richtigen Tisch bringen.'], ['Abräumen', 'Dreckige Teller in die Klappe an der Wand werfen.']],
+  till: [['Hinsetzen', 'Gäste an der Tür abholen und an einen sauberen Tisch führen.'], ['Kassieren', 'Wechselgeld ausrechnen. Wer zu wenig gibt, bekommt Ärger.'], ['Beruhigen', 'Bei wütenden Gästen den grünen Knopf halten.']],
+};
+const SIGNS: Record<Role, () => SVGElement> = { prep: () => icon('zwiebel'), cook: () => signIcon('fire'), service: () => signIcon('order'), till: () => signIcon('pay') };
+const PICTURE = { doener: 'doener', pizza: 'teig', steak: 'fleisch' } as const;
+
+export default function create(ctx: PhoneCtx): PhoneGame {
+  let stick = { x: 0, z: 0 };
+  let sent = '';
+  let shown = '';
+  let playing = false;
+  let paint: ((v: Play) => void) | null = null;
+
+  function push(force = false) {
+    const s = JSON.stringify(stick);
+    if (s === sent && !force) return;
+    sent = s;
+    ctx.send({ t: 'stick', ...stick });
+  }
+  // At most 40 times a second; and now and then anyway, should one get lost.
+  const fast = setInterval(() => playing && push(), 25);
+  const slow = setInterval(() => playing && push(true), 500);
+  let lift = () => {};
+  const release = () => {
+    Object.assign(stick, { x: 0, z: 0 });
+    lift();
+    if (playing) push();
+  };
+  window.addEventListener('blur', release);
+  const key = (b: string) => () => ctx.send({ t: 'key', b });
+
+  function line(n: News) {
+    if (n.k === 'buy') return h('div.news.buy', null, n.list.length ? [h('b', null, 'Gebraucht'), ...n.list.map((x) => h('span', null, icon(x.food), x.n > 1 ? `${x.n}× ${FOOD[x.food].name}` : FOOD[x.food].name))] : h('b', null, 'Alles da. Teller spülen?'));
+    if (n.k === 'cook') return h('div.news.cook', null, n.list.length ? n.list.map((x) => h('span', { class: x.late ? 'hot' : '' }, h('b', null, `Tisch ${x.table}`), h('em', null, x.parts.map((p) => icon(p))), x.wish ? h('small', null, x.wish) : null)) : h('b', null, 'Noch keine Bestellung.'));
+    return h('div.news.floor', null, n.list.length ? n.list.map((x) => h('span', { class: x.hot ? 'hot' : '' }, x.table ? h('b', null, `Tisch ${x.table}`) : null, x.what)) : h('b', null, 'Gerade ist alles gut.'));
+  }
+
+  function order(f: Extract<Form, { k: 'order' }>) {
+    const menu = menuOf(f.place);
+    let [dish, wish, level]: [number | null, WishId | null, Level | null] = [null, null, null];
+    const go = h('button.slab.go', { onclick: () => ctx.send({ t: 'order', dish, wish, level }) }, 'An die Küche');
+    const box = h('div.options');
+    const pick = (label: string, on: boolean, tap: () => void) => h('button', { 'aria-pressed': String(on), onclick: () => (tap(), draw()) }, label);
+    const row = (name: string, list: HTMLElement[]) => h('div.opts', { role: 'group', 'aria-label': name }, list);
+    function draw() {
+      const d = dish === null ? null : menu.dishes[dish]!;
+      box.replaceChildren(
+        row('Gericht', menu.dishes.map((x, i) => pick(x.name, dish === i, () => ([dish, wish, level] = [i, null, isSteak(x) ? level : null])))),
+        ...(d && isSteak(d) ? [row('Garstufe', LEVELS.map((l) => pick(l.name, level === l.id, () => (level = l.id))))] : []),
+        ...(d ? [row('Extrawunsch', [pick('ganz normal', wish === null, () => (wish = null)), ...d.wishes.map((w) => pick(WISHES[w].name, wish === w, () => (wish = w)))])] : []),
+      );
+      go.disabled = !d || (isSteak(d) && !level);
+    }
+    draw();
+    return h('div.form.order', null, h('section', null, h('small', null, `Tisch ${f.table} · ${f.who}`), h('q', null, f.text)), box, h('div.send', null, h('button.slab', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier'), go));
+  }
+  function cash(f: Extract<Form, { k: 'cash' }>) {
+    let sum = 0;
+    const total = h('output', null, euro(0));
+    const add = (c: number) => {
+      sum = c ? Math.min(20_000, sum + c) : 0;
+      total.textContent = euro(sum);
+    };
+    return h('div.form.cash', null,
+      h('section', null, h('small', null, f.who), h('q', null, f.text), h('dl', null, h('dt', null, 'Rechnung'), h('dd', null, euro(f.due)), h('dt', null, 'Gibt dir'), h('dd', null, euro(f.given)), h('dt', null, 'Zurück'), h('dd', null, total))),
+      h('div.coins', { role: 'group', 'aria-label': 'Wechselgeld' }, COINS.map((c) => h(`button.${c >= 500 ? 'bill' : 'coin'}` as 'button', { onclick: () => add(c) }, c >= 100 ? `${c / 100} €` : `${c} ct`))),
+      h('div.send', null, h('button.slab', { onclick: () => add(0) }, 'Noch mal'), h('button.slab', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier'), h('button.slab.go', { onclick: () => ctx.send({ t: 'change', c: sum }) }, 'Geben')));
+  }
+
+  function controls(v: Play) {
+    const left = joystick('Laufen', () => push());
+    stick = left.at;
+    const main = pad('do', v.offer.main, key('main'));
+    const second = pad('hop', v.offer.second, key('second'), key('secondUp'));
+    lift = () => {
+      main.up();
+      second.up();
+    };
+    const text = h('p.hint', { 'aria-live': 'polite' });
+    const role = h('p.job');
+    const list = h('div.feed');
+    const gloves = h('div.gloves.helm', null, left.el, h('div.keys', null, second.el, main.el), text);
+    const sheet = h('div.slip', { hidden: true });
+    ctx.root.replaceChildren(h('div.shift', null, h('div.head', null, role, list), gloves, sheet));
+    let [was, had, open] = ['', '', ''];
+    return (v: Play) => {
+      main.set(v.offer.main);
+      second.set(v.offer.second);
+      main.el.classList.toggle('idle', v.offer.main === '–');
+      second.el.classList.toggle('work', v.offer.second !== 'Flitzen');
+      const job = v.roles.map((r) => ROLE[r].name).join(' + ') + (v.hands ? ` · ${v.hands}` : '');
+      if (role.textContent !== job) role.textContent = job;
+      const now = JSON.stringify(v.news);
+      if (now !== had) {
+        had = now;
+        list.replaceChildren(...v.news.map(line));
+      }
+      if (text.textContent !== v.hint) text.textContent = v.hint;
+      text.classList.toggle('loud', v.loud);
+      if (v.loud && v.hint !== was) navigator.vibrate?.(60);
+      was = v.loud ? v.hint : '';
+      // A form takes the place of stick and buttons; what the thumb was doing ends there.
+      const f = v.form;
+      const k = f ? `${f.key}${f.text}` : '';
+      if (k === open) return;
+      if (f && !open) release();
+      open = k;
+      gloves.hidden = !!f;
+      sheet.hidden = !f;
+      sheet.replaceChildren(...(f ? [f.k === 'order' ? order(f) : cash(f)] : []));
+    };
+  }
+
+  function lobby(v: Lobby, leader: boolean) {
+    const at = ctx.root.querySelector('.closet')?.scrollTop ?? 0;
+    const c = CHARS[v.char]!;
+    const page = h('div.closet', null,
+      h('section.me', null, portrait(ctx.me.color, v.char, '.large'), h('div', null, h('h1', null, c.name), h('p', null, h('b', null, `${ROLE[v.role].name}. `), ROLE[v.role].about))),
+      h('div.crew', { role: 'group', 'aria-label': 'Tier' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, portrait(ctx.me.color, i)))),
+      h('h2', null, 'Dein Job'),
+      h('div.jobs', { role: 'group', 'aria-label': 'Job' }, ROLES.map((r) => h('button', { 'aria-pressed': String(r === v.role), onclick: () => ctx.send({ t: 'role', r }) }, SIGNS[r](), h('b', null, ROLE[r].name), h('small', null, [...(r === v.role ? ['du'] : []), ...v.crew[r]].join(', ') || 'noch frei')))),
+      ...(leader ? [h('h2', null, 'Lokal'), h('div.maps.places', { role: 'group', 'aria-label': 'Lokal' }, PLACES.map((p, i) => h('button', { 'aria-pressed': String(i === v.place), onclick: () => ctx.send({ t: 'place', i }) }, h(`div.sign.${p.id}` as 'div', null, icon(PICTURE[p.id])), h('b', null, p.name)))), ...botsRow(v.bots, ctx.send)] : []),
+      h('h2', null, `So geht’s: ${ROLE[v.role].name}`),
+      h('ul.combos', null, HOW[v.role].map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))),
+    );
+    ctx.root.replaceChildren(page, h('div.ready', null, leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, 'Laden auf!') : h('p', null, 'Gleich macht der Laden auf.')));
+    page.scrollTop = at;
+  }
+
+  return {
+    update(raw, leader) {
+      const v = raw as HuetteView | null;
+      if (!v) return;
+      const now = v.phase === 'play' ? 'play' : JSON.stringify([v, leader]);
+      if (now !== shown) {
+        shown = now;
+        if (playing && v.phase !== 'play') stick = { x: 0, z: 0 };
+        playing = v.phase === 'play';
+        paint = v.phase === 'play' ? controls(v) : null;
+        if (playing) push(true);
+        else lift = () => {};
+        if (v.phase === 'lobby') lobby(v, leader);
+        if (v.phase === 'results')
+          ctx.root.replaceChildren(h('div.page', null, portrait(ctx.me.color, v.char, '.medal'), h('h1', null, v.award?.name ?? 'Feierabend'), h('p.big', null, v.award?.why ?? ''), h('p', null, `${v.stars === 1 ? 'Ein Stern' : v.stars ? `${v.stars} Sterne` : 'Kein Stern'} und ${euro(v.money)} in der Kasse.`),
+            leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'again' }) }, 'Noch eine Schicht') : null,
+            leader ? h('button.slab', { onclick: () => ctx.send({ t: 'menu' }) }, 'Zurück zum Menü') : h('p', null, 'Gleich geht es weiter.')));
+      }
+      if (v.phase === 'play') paint?.(v);
+    },
+    destroy() {
+      clearInterval(fast);
+      clearInterval(slow);
+      window.removeEventListener('blur', release);
+    },
+  };
+}
