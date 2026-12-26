@@ -72,6 +72,7 @@ export function heroBrain(rng: Rng): Brain {
   let last = -1;
   let dodge = 0;
   let hold = 0;
+  let away = 0;
   /** Now and then it draws back properly. */
   const draw = (key: 'punch' | 'power', often: number) => {
     if (rng() > often) return {};
@@ -114,6 +115,7 @@ export function heroBrain(rng: Rng): Brain {
       }
     }
     const i: Input = { ...REST };
+    if (f.swing) return { ...i, ...toward(f, place ?? target ?? { x: 0, z: 2 }), held: { jump: f.swing.t < 0.9 } };
     if (f.act && !f.act.done) return i;
 
     // Out of the way of what is announced.
@@ -131,10 +133,33 @@ export function heroBrain(rng: Rng): Brain {
           if (rng() < 0.62) return { ...i, jump: true };
         }
       }
+      if (m && b.show!.pulse > 0 && gap(f, m) < m.r + 3.4) {
+        // Some see it coming in time.
+        if (mood < 0.6) {
+          const a = turnTo(m, f);
+          return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
+        }
+      }
+      // In, a few blows, and out again before she has had enough.
+      away -= dt;
+      if (m && away <= 0 && b.show!.crowd > 1.9 && m.state === 'free' && b.show!.open <= 0 && gap(f, m) < m.r + 2.4) away = rng() < 0.75 ? 0.6 : 0;
+      if (m && away > 0 && gap(f, m) < m.r + 4.5) {
+        const a = turnTo(m, f) + (f.who.id % 2 ? 0.5 : -0.5);
+        return { ...i, mx: Math.cos(a), mz: Math.sin(a), power: f.cool <= 0 && gap(f, m) > m.r + 3 };
+      }
       if (m?.act && !m.act.done && m.act.move === 'sweep' && gap(f, m) < 6.5 && rng() < 0.5) {
         dodge = 0.7;
         const a = turnTo(m, f);
         return { ...i, mx: Math.cos(a), mz: Math.sin(a), jump: !f.air && rng() < 0.4 };
+      }
+      if (m?.act?.move === 'drag' && !m.act.done && gap(f, m) < 11 && mood < 0.75) {
+        const a = turnTo(m, f);
+        return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
+      }
+      const z = b.zones.find((z) => z.wait > 0 && (z.kind === 'rift' || z.kind === 'scrapfall') && z.by.team !== f.team && gap(f, z) < z.r + 0.6 && Math.abs(z.y - f.y) < 3);
+      if (z && mood < 0.75) {
+        const a = gap(f, z) > 0.1 ? turnTo(z, f) : f.heading;
+        return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
       }
       const s = b.show?.ring;
       if (s && f.hero?.metal && gap(f, s) < s.r + 1 && mood < 0.6) {
@@ -218,6 +243,15 @@ export function magnaBrain(rng: Rng): Brain {
     if (!target || f.act) return i;
     const near = b.foes(f).filter((e) => gap(e, f) < (b.show!.act === 2 ? 6 : 4.4) && e.y < f.y + f.h);
     if (rest <= 0) {
+      const w = b.show!.wait;
+      const around = b.foes(f).filter((e) => gap(e, f) < 11 && e.state === 'free');
+      if (around.length && rng() < 0.45) {
+        const can = (['quake', 'drag', 'rain'] as const).filter((k) => w[k] <= 0 && (k !== 'rain' || b.show!.act > 1) && (k !== 'drag' || !near.length));
+        if (can.length) {
+          rest = 1.4 + rng();
+          return { ...i, more: can[Math.floor(rng() * can.length)]! };
+        }
+      }
       if (f.ult >= 100) {
         rest = 1;
         return { ...i, ult: true };
@@ -228,7 +262,7 @@ export function magnaBrain(rng: Rng): Brain {
         return { ...i, punch: true, held: { punch: hold > 0 } };
       }
       if (f.cool <= 0) {
-        rest = 0.7 + rng() * 0.8;
+        rest = 0.9 + rng() * 0.9;
         return { ...i, power: true };
       }
       if (b.show!.leapWait <= 0 && (gap(target, f) > 7 || target.y > f.y + 3)) {
@@ -236,7 +270,7 @@ export function magnaBrain(rng: Rng): Brain {
         return { ...i, jump: true };
       }
     }
-    if (gap(target, f) < 3) return i;
+    if (gap(target, f) < f.r + 2.4) return i;
     const w = walk(b, f, { x: target.x, y: f.y, z: target.z }, dt);
     return { ...i, mx: w.mx * 0.8, mz: w.mz * 0.8 };
   };

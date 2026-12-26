@@ -85,6 +85,11 @@ test('one volunteers as Magna Carta, and a phone that leaves is taken over', asy
   await expect(host.locator('.card')).toHaveCount(4);
   await expect(ben.getByRole('button', { name: 'Arie' })).toBeVisible();
   await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
+  // She has more buttons than the heroes, each with its own recharge.
+  await expect(anna.getByRole('button', { name: 'Beben' })).toHaveCount(0);
+  await expect(ben.locator('.extra').first()).not.toHaveClass(/wait/, { timeout: 60_000 });
+  await press(ben, 'Beben');
+  await expect(ben.locator('.extra').first()).toHaveClass(/wait/, { timeout: 30_000 });
   await shot(ben, 'phone-magna'); await shot(host, 'heroes-boss');
   await ben.context().close();
   await expect(host.locator('.bossbar span')).toHaveText(/^Magna Carta · Akt/, { timeout: 30_000 });

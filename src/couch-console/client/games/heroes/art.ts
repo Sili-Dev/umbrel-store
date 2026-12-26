@@ -39,7 +39,7 @@ async function battle() {
   const n = num('n', 4);
   const b = new Battle({ mode: q.has('boss') ? 'boss' : 'ffa', heroes: crew([...Array(n).keys()]) }, rng);
   const scene = stage(b, q.has('lobby'));
-  const until = num('t', 12);
+  let until = num('t', 12);
   const act = num('act', 0);
   const minds = new Map(b.fighters.map((f) => [f, brainFor(f, rng)]));
   let event = q.get('event');
@@ -49,6 +49,8 @@ async function battle() {
     const there = !act || b.show!.act >= act;
     if (there) since += 1 / 60;
     if (since > until) break;
+    // With `swing`: as soon as somebody hangs on a thread.
+    if (q.has('swing') && since < until - 1 && b.fighters.some((f) => f.swing)) until = since + 0.45;
     if (event && since > until - num('lead', 2)) {
       startEvent(b, event as never);
       event = null;

@@ -145,6 +145,8 @@ export class HeroFigure {
   /** How far something is charged, and how often a foot came down. */
   charge = 0;
   steps = 0;
+  /** At the end: 1 jumps for joy, 2 claps, 3 only stands there. */
+  cheer = 0;
   private wide: number;
   private id: HeroId;
   private cape: THREE.Mesh | null = null;
@@ -324,6 +326,18 @@ export class HeroFigure {
       if (this.id === 'web' && f.airUsed && f.vy > -6) Object.assign(p, { r: [0.35, 2.2, 0.35], l: [-0.6, 1.2, -0.2], fl: [-0.25, 0.6, 0.45], fr: [0.25, 0.3, 0.5], tip: -0.2 });
       if (this.id === 'thunder' && f.airUsed && f.vy > -6) Object.assign(p, { r: [0.4, 2, 0.7], tip: -0.45 });
       if (f.dive) Object.assign(p, { l: [-0.35 * w, 0.95, 0.55], r: [0.35 * w, 0.95, 0.55], fl: [-0.25, 0.65, -0.2], fr: [0.25, 0.65, -0.2], lean: 0.8 });
+    }
+    if (f.swing) {
+      const s = f.swing;
+      const ahead = ((s.x - f.x) * Math.cos(f.heading) + (s.z - f.z) * Math.sin(f.heading)) / Math.max(1, s.long);
+      // Hangs on one arm; the legs go forward for the kick.
+      Object.assign(p, { r: [0.12, 2.35, 0.1], l: [-0.65, 1.2, -0.35], fl: [-0.2, 0.45, 0.65 - ahead * 0.5], fr: [0.2, 0.3, 0.45 - ahead * 0.6], lean: -0.1, tip: -Math.max(-0.9, Math.min(0.9, ahead)) });
+    }
+    if (this.cheer) {
+      const beat = Math.sin(time * 9 + this.group.id);
+      if (this.cheer === 1) Object.assign(p, { l: [-0.55 * w, 2.15 + beat * 0.12, 0.1], r: [0.55 * w, 2.15 - beat * 0.12, 0.1], lift: Math.abs(Math.sin(time * 5)) * 0.3, lean: -0.1 });
+      else if (this.cheer === 2) Object.assign(p, { l: [-0.14 - Math.abs(beat) * 0.2, 1.35, 0.6], r: [0.14 + Math.abs(beat) * 0.2, 1.35, 0.6] });
+      else Object.assign(p, { l: [-0.42 * w, 1, 0.12], r: [0.42 * w, 1, 0.12], roll: Math.sin(time * 1.6) * 0.05 });
     }
     if (f.climb) {
       const a = f.y * 3.4;
@@ -806,7 +820,11 @@ export class MagnaFigure {
     // Arms: up for magic, round for the blow.
     const loaded = a && !a.done ? charged(f) : 0;
     const sweep = a?.move === 'sweep' ? (a.done ? 1 : -1 - loaded * 0.5) : 0;
-    const high = a && (a.move === 'pull' || a.move === 'ring' || a.move === 'aria' || a.move === 'whip') ? 1 : 0;
+    const high = a && (a.move === 'pull' || a.move === 'ring' || a.move === 'aria' || a.move === 'whip' || a.move === 'drag' || a.move === 'rain') ? 1 : 0;
+    // For the quake she rises, and comes down with everything.
+    const stomp = a?.move === 'quake' ? (a.done ? -0.35 * Math.max(0, 1 - (a.t - a.hit) * 3) : Math.sin((a.t / a.hit) * Math.PI * 0.85) * 2.2) : 0;
+    this.diva.position.y += stomp;
+    this.suit.position.y = Math.max(0, stomp * 0.7);
     this.arms.forEach((o, i) => {
       const n = i ? 1 : -1;
       const z = n * (high * 0.55 + Math.sin(time * 2.4 + i) * 0.12);
@@ -836,6 +854,6 @@ export class MagnaFigure {
       o.rotation.y = -spin;
     }
     this.flash = Math.max(0, this.flash - dt * 6);
-    for (const m of this.all) m.emissiveIntensity = 0.22 + this.flash * 0.9 + loaded * (0.5 + Math.sin(time * 40) * 0.2);
+    for (const m of this.all) m.emissiveIntensity = 0.22 + this.flash * 0.9 + (s.pulse > 0 ? 0.9 + Math.sin(time * 50) * 0.7 : 0) + loaded * (0.5 + Math.sin(time * 40) * 0.2);
   }
 }

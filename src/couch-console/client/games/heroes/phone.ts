@@ -6,6 +6,8 @@ import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { COMBOS, HEROES, KINDS, MOVES } from './cast.ts';
 import { portrait } from './faces.ts';
 import type { HeroesView } from './view.ts';
+import { AGAIN } from './magna.ts';
+import type { Extra } from './sim.ts';
 
 type Fight = Extract<HeroesView, { phase: 'fight' | 'magna' }>;
 
@@ -59,11 +61,14 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     buttons = [punch, jump, power, ult];
     const loads = hero ? hero.body.swing : 1;
     for (const b of [punch, power]) b.el.prepend(h('i.load', { style: { '--load': `${0.65 + loads * 0.35}s` } }));
+    // She has three more than the heroes.
+    const more = hero ? [] : (Object.entries({ quake: 'Beben', drag: 'Sog', rain: 'Schrottregen' }) as [Extra, string][]).map(([k, label]) => ({ k, b: button(k, label) }));
+    for (const { k, b } of more) b.el.classList.add('extra'), b.el.style.setProperty('--cool', `${AGAIN[k]}s`), buttons.push(b);
     const left = joystick('Laufen', () => push());
     stick = left.at;
     const hint = h('p.hint', { 'aria-live': 'polite' });
     if (hero) power.el.style.setProperty('--cool', `${hero.cool}s`);
-    ctx.root.replaceChildren(h('div.gloves.volt', { style: { '--hero': hero?.hex ?? '#ff4fd8' } }, left.el, h('div.keys', null, ult.el, jump.el, power.el, punch.el), hint));
+    ctx.root.replaceChildren(h('div.gloves.volt', { style: { '--hero': hero?.hex ?? '#ff4fd8' } }, left.el, h('div.keys', { class: hero ? 'keys' : 'keys diva' }, more.map((m) => m.b.el), ult.el, jump.el, power.el, punch.el), hint));
     let state = 'free';
     let charge = 0;
     return (v: Fight) => {
@@ -74,6 +79,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
         b.el.classList.toggle('loaded', v.charge === 2);
       }
       power.el.classList.toggle('wait', !v.ready);
+      if (v.phase === 'magna') for (const { k, b } of more) b.el.classList.toggle('wait', v.waits[k]);
       power.el.classList.toggle('glow', v.phase === 'fight' && !!v.combo);
       if (v.phase === 'fight') {
         power.set(v.carry ? 'Werfen' : hero!.force);
@@ -107,10 +113,11 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       leader && v.mode === 'boss' ? h('div.two', { role: 'group', 'aria-label': 'Bösewicht' }, choice('Computer', v.villain === 'cpu', { t: 'villain', m: 'cpu' }), choice('Jemand von uns', v.villain === 'human', { t: 'villain', m: 'human' })) : null,
       v.mode === 'boss' && v.villain === 'human' ? choice(v.want ? 'Du hast dich gemeldet' : 'Ich will der Bösewicht sein', v.want, { t: 'want' }) : null,
       h('h2', null, `Das kann ${c.name}`),
-      h('ul.moves', null, move(c.air, 'Sprung, dann noch einmal Sprung'), move(c.force, `Kraft, alle ${String(c.cool).replace('.', ',')} Sekunden`), move('Voll aufgeladen', c.full), move(c.finish, 'Schlag, Schlag, Kraft'), move(c.ult, 'Ultimate: an Lichtern und mit Treffern aufladen'), c.city ? move('Stadt als Waffe', c.city) : null),
+      h('ul.moves', null, move(c.air, c.id === 'web' ? 'Im Sprung noch einmal Sprung und halten. Loslassen fliegt weiter, bis zu fünfmal' : 'Sprung, dann noch einmal Sprung'), move(c.force, `Kraft, alle ${String(c.cool).replace('.', ',')} Sekunden`), move('Voll aufgeladen', c.full), move(c.finish, 'Schlag, Schlag, Kraft'), move(c.ult, 'Ultimate: an Lichtern und mit Treffern aufladen'), c.city ? move('Stadt als Waffe', c.city) : null),
       h('h2', null, 'Für alle'),
       h('ul.combos', null, MOVES.map(([keys, name, what]) => h('li', null, h('span', null, keys.map((k) => h('kbd', { 'data-k': k }, k))), h('b', null, name), h('small', null, what)))),
       v.mode === 'boss' ? h('h2', null, 'Kräfte kombinieren') : null,
+      v.mode === 'boss' ? h('p.tip', null, 'Bleib nicht an ihr stehen: Sträubt sie sich, entlädt sie sich gleich. Und wer Magna Carta spielt, hat drei Angriffe mehr: Beben, Sog und Schrottregen.') : null,
       v.mode === 'boss' ? h('p.tip', null, 'Leuchtet Magna Carta, trifft sie mit einer Kraft oder einem Finale:') : null,
       v.mode === 'boss' ? h('ul.mix', null, Object.values(COMBOS).filter((x) => x.of.includes(c.kind)).map((x) => {
         const other = x.of[0] === c.kind ? x.of[1] : x.of[0];
@@ -138,8 +145,10 @@ export default function create(ctx: PhoneCtx): PhoneGame {
         if (v.phase === 'watch') page(h('div.bob', null, pawn(ctx.me.color)), h('p.big', null, 'Der Kampf läuft schon.'), h('p', null, 'Beim nächsten bist du dabei.'));
         if (v.phase === 'results')
           page(h('h1', null, v.title), h('p.big', null, v.text),
+            v.award ? h('div.award', null, h('b', null, v.award.title), h('span', null, v.award.text)) : null,
             leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'again' }) }, 'Noch ein Kampf') : null,
-            leader ? h('button.slab', { onclick: () => ctx.send({ t: 'menu' }) }, 'Zurück zum Menü') : h('p', null, 'Gleich geht es weiter.'));
+            leader ? h('button.slab', { onclick: () => ctx.send({ t: 'menu' }) }, 'Zurück zum Menü') : h('p', null, 'Gleich geht es weiter.'),
+            v.facts.length ? h('dl.facts', null, v.facts.map(([name, value]) => h('div', null, h('dt', null, name), h('dd', null, value)))) : null);
       }
       if (fight) paint?.(v);
     },

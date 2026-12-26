@@ -1,5 +1,6 @@
 import { buildCity, D, inside, W, type Block, type Hole, type House, type Light, type Prop } from './city.ts';
 import { combo, HEROES, PLAIN, type ComboId, type Hero, type Kind } from './cast.ts';
+import { smash, stepWrecks, type Slab } from './wreck.ts';
 import { stepEvents, type CityEvent } from './events.ts';
 import { control as controlMagna, magnaHurt, newShow, stepMagna, type Show } from './magna.ts';
 import { airMove, finish, force, igniteCombo, ultimate, stepUlts } from './powers.ts';
@@ -14,6 +15,7 @@ export interface Who {
   /** Index of the hero; -1 is Magna Carta, -2 one of her fans. */
   hero: number;
 }
+export type Extra = 'quake' | 'drag' | 'rain';
 export interface Input {
   mx: number;
   mz: number;
@@ -21,14 +23,16 @@ export interface Input {
   jump: boolean;
   power: boolean;
   ult: boolean;
+  /** Only Magna Carta can do these. */
+  more?: Extra | null;
   /** Buttons that are still down. */
-  held?: { punch?: boolean; power?: boolean };
+  held?: { punch?: boolean; power?: boolean; jump?: boolean };
 }
 export const REST: Input = { mx: 0, mz: 0, punch: false, jump: false, power: false, ult: false };
 
 /** `ko` waits to come back or to be helped up, `out` no longer takes part for now. */
 export type State = 'free' | 'stun' | 'down' | 'ko' | 'out';
-export type Move = 'punch' | 'force' | 'finish' | 'ult' | 'throw' | 'sweep' | 'leap' | 'pull' | 'ring' | 'aria' | 'whip' | 'bite';
+export type Move = 'punch' | 'force' | 'finish' | 'ult' | 'throw' | 'sweep' | 'leap' | 'pull' | 'ring' | 'aria' | 'whip' | 'bite' | Extra;
 export interface Act {
   move: Move;
   t: number;
@@ -44,6 +48,30 @@ export interface Act {
   held?: number;
 }
 
+/** What is told about somebody at the end. */
+export interface Stat {
+  taken: number;
+  /** The hardest single hit. */
+  best: number;
+  combos: number;
+  /** Attacks let go fully charged. */
+  full: number;
+  lights: number;
+  saves: number;
+  thrown: number;
+  ults: number;
+  /** Seconds in the air. */
+  aloft: number;
+}
+/** A thread, how long it is, and whom the feet have hit on the way. */
+export interface Swing {
+  x: number;
+  y: number;
+  z: number;
+  long: number;
+  t: number;
+  hits: Set<Fighter>;
+}
 export interface Fighter {
   who: Who;
   team: number;
@@ -76,6 +104,8 @@ export interface Fighter {
   aloft: number;
   airUsed: number;
   fly: number;
+  /** Hangs on a thread from up there. */
+  swing: Swing | null;
   dash: number;
   hidden: number;
   dive: boolean;
@@ -108,6 +138,7 @@ export interface Fighter {
   kos: number;
   falls: number;
   dealt: number;
+  stat: Stat;
   last: { by: Fighter; t: number } | null;
   /** How far the blow that is being dealt was charged, 0 to 1. */
   charge: number;
@@ -146,7 +177,7 @@ export interface Shot {
   ghost?: boolean;
 }
 export interface Zone {
-  kind: 'storm' | 'arrows' | 'meteor' | 'net' | 'crash' | 'wet' | 'puppet';
+  kind: 'storm' | 'arrows' | 'meteor' | 'net' | 'crash' | 'wet' | 'puppet' | 'rift' | 'scrapfall';
   x: number;
   y: number;
   z: number;
@@ -182,8 +213,11 @@ export interface Shout {
   y: number;
   z: number;
   size: number;
-  text: string;
   hex?: string;
+  /** Whose power, or which event: it looks and sounds different. */
+  id?: string;
+  /** Which way a wall looks. */
+  way?: [number, number];
   /** The other end of a flash. */
   to?: [number, number, number];
 }
@@ -204,6 +238,8 @@ interface HurtOptions {
 
 export const GRAVITY = 26;
 export const JUMP = 12;
+/** As fast as anybody gets on a thread. */
+const SWING = 17;
 export const DRAIN = 1.5;
 export const LIGHT_OFF = 25;
 export const LONG = 180;
@@ -216,7 +252,7 @@ const TAXI_BACK = 15;
 export const numb = (heroes: number) => 1.6 + 0.4 * heroes;
 /** Found by letting computers play: how much of the damage counts, for whom. */
 const AMONG_HEROES = 0.72;
-const fromMagna = (heroes: number) => 0.255 + 0.036 * heroes;
+const fromMagna = (heroes: number) => 0.36 + 0.018 * heroes;
 
 export const cap = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -226,8 +262,8 @@ export const mid = (f: Fighter) => f.y + f.h * 0.55;
 export function newFighter(who: Who, team: number, sort: Fighter['sort'], hp: number, r = 0.55, h = 2): Fighter {
   return {
     who, team, sort, hero: sort === 'hero' ? HEROES[who.hero]! : null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: Math.PI / 2, r, h, hp, max: hp, ult: 0, cool: 0,
-    state: 'free', t: 0, act: null, combo: 0, comboT: 0, on: null, air: false, aloft: 0, airUsed: 0, fly: 0, dash: 0, hidden: 0, dive: false, climb: false, safe: 0, steady: 0,
-    rage: 0, calm: 0, giant: 0, confuse: 0, wet: 0, mark: null, numb: 0, carry: null, lost: 0, sense: 0, warn: 0, arrow: 0, drain: 0, light: null, help: 0, beam: 0, kos: 0, falls: 0, dealt: 0, last: null, charge: 0, early: null,
+    state: 'free', t: 0, act: null, combo: 0, comboT: 0, on: null, air: false, aloft: 0, airUsed: 0, fly: 0, swing: null, dash: 0, hidden: 0, dive: false, climb: false, safe: 0, steady: 0,
+    rage: 0, calm: 0, giant: 0, confuse: 0, wet: 0, mark: null, numb: 0, carry: null, lost: 0, sense: 0, warn: 0, arrow: 0, drain: 0, light: null, help: 0, beam: 0, kos: 0, falls: 0, dealt: 0, stat: { taken: 0, best: 0, combos: 0, full: 0, lights: 0, saves: 0, thrown: 0, ults: 0, aloft: 0 }, last: null, charge: 0, early: null,
   };
 }
 export const bodyOf = (f: Fighter) => f.hero?.body ?? PLAIN;
@@ -253,6 +289,7 @@ export class Battle {
   lights: Light[];
   props: Prop[];
   holes: Hole[];
+  slabs: Slab[] = [];
   fighters: Fighter[] = [];
   shots: Shot[] = [];
   zones: Zone[] = [];
@@ -296,8 +333,8 @@ export class Battle {
     if (boss) this.show = newShow(this, setup.villain ?? { id: -99, name: 'Magna Carta', color: 7, human: false, hero: -1 }, setup.heroes.length);
   }
 
-  shout(kind: string, x: number, y: number, z: number, text = '', size = 1, more: Partial<Shout> = {}) {
-    this.log.push({ kind, x, y, z, text, size, ...more });
+  shout(kind: string, x: number, y: number, z: number, size = 1, more: Partial<Shout> = {}) {
+    this.log.push({ kind, x, y, z, size, ...more });
   }
   pick<T>(list: T[]): T {
     return list[Math.floor(this.rng() * list.length)]!;
@@ -322,12 +359,12 @@ export class Battle {
   }
 
   /** The highest thing under (x, z) that is not above y; null over a hole. */
-  floor(x: number, z: number, y: number): { top: number; on: Block | null } | null {
+  floor(x: number, z: number, y: number, floats = false): { top: number; on: Block | null } | null {
     let top = -Infinity;
     let on: Block | null = null;
     for (const b of this.blocks) if (b.top <= y + 0.35 && b.top > top && inside(b, x, z)) [top, on] = [b.top, b];
     if (on) return { top, on };
-    return this.holes.some((h) => inside(h, x, z)) ? null : { top: 0, on: null };
+    return this.holes.some((h) => !(floats && h.slab) && inside(h, x, z)) ? null : { top: 0, on: null };
   }
 
   hurt(e: Fighter, n: number, by: Fighter, o: HurtOptions = {}): boolean {
@@ -336,7 +373,7 @@ export class Battle {
     if (o.shot && e.state === 'free') {
       const front = Math.cos(turnTo(e, from) - e.heading);
       if (e.hero?.id === 'vanguard' && !e.air && !e.act && e.lost <= 0 && front > 0.35) {
-        this.shout('block', e.x + Math.cos(e.heading) * 0.7, mid(e), e.z + Math.sin(e.heading) * 0.7, 'Klong!');
+        this.shout('block', e.x + Math.cos(e.heading) * 0.7, mid(e), e.z + Math.sin(e.heading) * 0.7);
         return false;
       }
       if (e.hero?.id === 'web' && e.sense <= 0) {
@@ -344,7 +381,7 @@ export class Battle {
         e.warn = 0;
         const a = turnTo(e, from) + (this.rng() < 0.5 ? 1 : -1) * 1.4;
         Object.assign(e, { vx: Math.cos(a) * 11, vz: Math.sin(a) * 11, dash: 0.16 });
-        this.shout('dodge', e.x, e.y + 2, e.z, 'Gespürt!');
+        this.shout('dodge', e.x, e.y + 2, e.z);
         return false;
       }
     }
@@ -355,10 +392,12 @@ export class Battle {
     if (e.state === 'down') dmg *= 0.6;
     if (e.sort === 'magna') dmg = magnaHurt(this, e, dmg);
     const at = { x: e.x - Math.cos(turnTo(from, e)) * e.r * 0.6, y: Math.min(mid(e), Math.max(e.y + 0.6, by.y + 1.4)), z: e.z - Math.sin(turnTo(from, e)) * e.r * 0.6 };
-    if (!o.soft) this.shout(dmg >= 14 || o.down ? 'bang' : 'hit', at.x, at.y, at.z, dmg >= 14 ? this.pick(['Zack!', 'Wumms!', 'Bäm!', 'Krach!']) : '', cap(dmg / 14, 0.5, 2.2));
+    if (!o.soft) this.shout(dmg >= 14 || o.down ? 'bang' : 'hit', at.x, at.y, at.z, cap(dmg / 14, 0.5, 2.2));
     e.hp -= dmg;
     e.calm = 0;
     by.dealt += dmg;
+    e.stat.taken += dmg;
+    by.stat.best = Math.max(by.stat.best, dmg);
     by.ult = Math.min(100, by.ult + Math.min(6, 1 + n * 0.13) * (this.dark > 0 ? 3 : 1) * (by.sort === 'magna' ? 0.5 : 1));
     if (e.hero?.id === 'gamma') e.rage += dmg * 0.4;
     if (by.hero?.id === 'gamma') Object.assign(by, { rage: by.rage + n * 0.12, calm: 0 });
@@ -415,7 +454,7 @@ export class Battle {
     Object.assign(e, { hp: 0, state: 'ko', t: this.mode === 'ffa' ? BACK : WAIT_HELP, act: null, fly: 0, dive: false, beam: 0, giant: 0, hidden: 0, confuse: 0, mark: null, lost: 0, help: 0, rage: 0, drain: 0, light: null });
     e.falls++;
     if (by && by.team !== e.team) by.kos++;
-    this.shout('ko', e.x, e.y + 1, e.z, e.sort === 'fan' ? '' : 'K. o.!', e.sort === 'fan' ? 0.7 : 1.6);
+    this.shout('ko', e.x, e.y + 1, e.z, e.sort === 'fan' ? 0.7 : 1.6);
     if (e.sort === 'fan') this.fighters.splice(this.fighters.indexOf(e), 1);
     if (this.sudden && by?.sort === 'hero' && this.mode === 'ffa') this.finishFight(by);
   }
@@ -449,13 +488,14 @@ export class Battle {
     p.fall = { x: cap(p.x + Math.cos(a) * far, -W + 1, W - 1), z: cap(p.z + Math.sin(a) * far, -D + 1, D - 1), by };
     p.turn = -a;
     Object.assign(p, { state: 'fall', t: 0.75 });
-    this.shout('creak', p.x, p.y + 2, p.z, 'Knarz!');
+    this.shout('creak', p.x, p.y + 2, p.z);
   }
   throwProp(p: Prop, by: Fighter, at: Fighter | null, power: Kind | null, scale = 1) {
     const dmg = { taxi: 26, tank: 28, lamp: 15, board: 19, rubble: 14 }[p.kind] * scale;
     const s = this.shoot('prop', by, at, 19, { dmg, power, r: p.kind === 'taxi' || p.kind === 'tank' ? 1.3 : 0.8, steer: 2.4, down: true, t: 1.7 });
     Object.assign(s, { prop: p, y: Math.max(p.y, by.y + 1.4) });
     p.state = 'fly';
+    by.stat.thrown++;
     return s;
   }
 
@@ -498,6 +538,7 @@ export class Battle {
     if (!this.over) this.clock += dt;
     this.power(dt);
     for (const b of this.blocks) b.dx = b.dy = b.dz = 0;
+    stepWrecks(this, dt);
     if (!this.over) stepEvents(this, dt);
     if (this.show) stepMagna(this, dt);
     for (const f of [...this.fighters]) this.live(f, this.over ? REST : (inputs.get(f.who.id) ?? REST), dt);
@@ -520,13 +561,13 @@ export class Battle {
       if (this.dark <= 0) {
         this.dark = 0;
         for (const l of this.lights) l.off = 0;
-        this.shout('dawn', 0, 5, 0, 'Strom ist da!', 2);
+        this.shout('dawn', 0, 5, 0, 2);
       }
     } else if (this.lights.filter((l) => !l.off).length < this.lights.length / 5) this.blackout();
   }
   blackout(long = 10) {
     this.dark = long;
-    this.shout('dark', 0, 5, 0, 'Stromausfall!', 2.2);
+    this.shout('dark', 0, 5, 0, 2.2);
   }
 
   private judge() {
@@ -567,6 +608,7 @@ export class Battle {
     // Against her it is a long evening: whoever stays out of trouble recovers.
     if (this.mode === 'boss' && f.sort === 'hero' && f.state === 'free' && f.calm > 4) f.hp = Math.min(f.max, f.hp + 4 * dt);
 
+    if (f.state !== 'free' || this.over) f.swing = null;
     if (f.state === 'out') return;
     if (f.state === 'ko') {
       this.lie(f, dt);
@@ -604,12 +646,15 @@ export class Battle {
     if (f.sort !== 'hero') return;
     const helper = this.fighters.find((e) => e.sort === 'hero' && e.state === 'free' && gap(e, f) < 2.2 && Math.abs(e.y - f.y) < 1.5);
     f.help = helper ? f.help + dt : Math.max(0, f.help - dt);
-    if (f.help >= HELP) this.revive(f);
+    if (f.help >= HELP) {
+      if (helper) helper.stat.saves++;
+      this.revive(f);
+    }
     else if (!helper && (f.t -= dt) <= 0) f.state = 'out';
   }
   revive(f: Fighter) {
     Object.assign(f, { state: 'free', hp: f.max * 0.5, safe: 2, help: 0, t: 0, last: null });
-    this.shout('warp', f.x, f.y + 1, f.z, 'Wieder da!');
+    this.shout('warp', f.x, f.y + 1, f.z);
   }
 
   private suck(f: Fighter, dt: number) {
@@ -622,10 +667,11 @@ export class Battle {
     if (f.light !== l) [f.light, f.drain] = [l, 0];
     if ((f.drain += dt) < DRAIN) return;
     l.off = LIGHT_OFF;
+    f.stat.lights++;
     f.ult = Math.min(100, f.ult + 12);
     f.light = null;
     f.drain = 0;
-    this.shout('sap', l.x, l.y + 2.5, l.z, '', 1, { to: [f.x, mid(f), f.z] });
+    this.shout('sap', l.x, l.y + 2.5, l.z, 1, { to: [f.x, mid(f), f.z] });
   }
 
   begin(f: Fighter, move: Move, long: number, hit: number, n = 0, key: Act['key'] = null) {
@@ -636,6 +682,7 @@ export class Battle {
     if (i.ult && f.ult >= 100 && f.hero && !(f.act?.move === 'ult')) {
       this.drop(f);
       f.ult = 0;
+      f.stat.ults++;
       ultimate(this, f);
       return;
     }
@@ -663,6 +710,7 @@ export class Battle {
       return;
     }
     if (i.punch) {
+      f.swing = null;
       if (f.carry) return this.begin(f, 'throw', 0.35, 0.12, 0, 'punch');
       if (f.air && f.aloft > 0.12 && !f.fly && f.sort === 'hero' && f.y - (this.floor(f.x, f.z, f.y)?.top ?? 0) > 0.8) {
         Object.assign(f, { dive: true, vy: -17, act: null });
@@ -705,21 +753,23 @@ export class Battle {
         a.t = a.hit;
         a.held! += dt;
         const now = charged(f);
-        if (!before && now) this.shout('charge', f.x, f.y + 1, f.z, '', 1, { hex: f.hero?.hex });
-        if (before < 1 && now >= 1) this.shout('full', f.x, f.y + 1, f.z, '', 1, { hex: f.hero?.hex });
+        if (!before && now) this.shout('charge', f.x, f.y + 1, f.z, 1, { hex: f.hero?.hex, id: f.hero?.id });
+        if (before < 1 && now >= 1) this.shout('full', f.x, f.y + 1, f.z, 1, { hex: f.hero?.hex, id: f.hero?.id });
         if (a.move === 'punch') f.comboT = Math.max(f.comboT, 0.75 * bodyOf(f).swing);
         return;
       }
       f.charge = charged(f);
+      if (f.charge >= 1) f.stat.full++;
       if (f.charge > 0) {
         const e = this.aim(f, a.move === 'punch' ? 4 : a.move === 'finish' ? 6 : 20, a.move === 'punch');
         if (e) f.heading = turnTo(f, e);
-        this.shout('release', f.x + Math.cos(f.heading), f.y + 1.2, f.z + Math.sin(f.heading), f.charge >= 1 && a.move === 'punch' ? 'Volle Wucht!' : '', 0.7 + f.charge, { hex: f.hero?.hex });
+        this.shout('release', f.x + Math.cos(f.heading), f.y + 1.2, f.z + Math.sin(f.heading), 0.7 + f.charge, { hex: f.hero?.hex, id: f.hero?.id });
       }
       a.done = true;
       if (a.move === 'punch') this.blow(f, a.n);
       else if (a.move === 'force') {
         f.cool = f.hero!.cool;
+        this.shout('force', f.x + Math.cos(f.heading), f.y + 1.3, f.z + Math.sin(f.heading), 1 + f.charge, { hex: f.hero!.hex, id: f.hero!.id });
         force(this, f);
       } else if (a.move === 'finish') finish(this, f);
       else if (a.move === 'throw' && f.carry) {
@@ -732,7 +782,7 @@ export class Battle {
         f.cool = f.hero?.cool ?? 2;
       } else if (a.move === 'bite') {
         const e = this.aim(f, 1.4, true);
-        if (e && Math.abs(e.y - f.y) < 1.8) this.hurt(e, 5, f, { push: 4 });
+        if (e && Math.abs(e.y - f.y) < 1.8) this.hurt(e, 4, f, { push: 4 });
       }
       // Magna Carta's blow lands later in this step; she needs it until then.
       if (f.sort !== 'magna') f.charge = 0;
@@ -753,7 +803,49 @@ export class Battle {
       if (d > reach || e.y > f.y + f.h || e.y + e.h < f.y || (d > 0.3 && Math.cos(turnTo(f, e) - f.heading) < 0.3)) continue;
       some = this.hurt(e, ((n === 3 ? 9 : 5) + c * 15) * (f.hero?.power ?? 1), f, heavy ? { push: 9 + c * 9, up: 5 + c * 3, down: true } : { push: 2.5 }) || some;
     }
+    // Bare walls and, from heavy fists, the street give way, too.
+    if (heavy) smash(this, f.x + Math.cos(f.heading) * 1.4, f.y + 1.2, f.z + Math.sin(f.heading) * 1.4, ((n === 3 ? 9 : 5) + c * 22) * bodyOf(f).mass, bodyOf(f).mass > 1.35 ? 0.6 + c * 1.6 : 0, f);
     if (!some) this.shout('miss', f.x + Math.cos(f.heading), f.y + 1.3, f.z + Math.sin(f.heading));
+  }
+
+  /** Swinging: a weight on a thread that also steers. */
+  private sway(f: Fighter, i: Input, dt: number) {
+    const s = f.swing!;
+    s.t += dt;
+    f.vy -= GRAVITY * dt;
+    f.vx += i.mx * 15 * dt;
+    f.vz += i.mz * 15 * dt;
+    // The thread is drawn in until the feet clear the ground.
+    const low = this.floor(f.x, f.z, f.y)?.top ?? 0;
+    s.long = Math.max(3, Math.min(s.long, Math.max(s.y - low - 1.1, s.long - 11 * dt)));
+    const next = { x: f.x + f.vx * dt - s.x, y: f.y + f.vy * dt - s.y, z: f.z + f.vz * dt - s.z };
+    const d = Math.hypot(next.x, next.y, next.z);
+    if (d > s.long) {
+      const [nx, ny, nz] = [next.x / d, next.y / d, next.z / d];
+      const out = f.vx * nx + f.vy * ny + f.vz * nz;
+      const back = Math.min(9, (d - s.long) / dt);
+      const k = Math.max(0, out) + back * 0.35;
+      f.vx -= nx * k;
+      f.vy -= ny * k;
+      f.vz -= nz * k;
+    }
+    const v = Math.hypot(f.vx, f.vy, f.vz);
+    if (v > SWING) [f.vx, f.vy, f.vz] = [(f.vx / v) * SWING, (f.vy / v) * SWING, (f.vz / v) * SWING];
+    if (Math.hypot(f.vx, f.vz) > 1) f.heading = Math.atan2(f.vz, f.vx);
+    // Feet first through whoever is in the way.
+    if (v > 7) for (const e of [...this.foes(f)]) {
+      if (s.hits.has(e) || gap(e, f) > e.r + f.r + 0.5 || e.y > f.y + f.h || e.y + e.h < f.y - 0.3) continue;
+      s.hits.add(e);
+      this.hurt(e, 9, f, { push: 12, up: 5, down: true });
+    }
+    // Lets go with the button, or on its own high up on the other side.
+    const held = i.held?.jump || s.t < 0.3;
+    const up = f.vy > 0 && f.y > s.y - s.long * 0.45 && s.t > 0.5;
+    if (held && !up && s.t < 3) return;
+    f.swing = null;
+    f.vy = Math.max(f.vy, 0) + 5;
+    f.dash = 0.4;
+    this.shout('letgo', f.x, f.y + 1, f.z, 1, { hex: f.hero?.hex });
   }
 
   private move(f: Fighter, i: Input, dt: number) {
@@ -771,7 +863,8 @@ export class Battle {
     if (f.fly > 0) speed = 11;
     if (f.lost > 0 && f.hero?.id === 'titan') speed *= 0.75;
     if (this.show?.ring && f.team === 0 && f.hero?.metal && gap(f, this.show.ring) < this.show.ring.r) speed *= 0.8;
-    if (free && !f.dash) {
+    if (f.swing) this.sway(f, i, dt);
+    else if (free && !f.dash) {
       // In the air there is less grip.
       const k = 1 - Math.exp(-dt * (f.fly > 0 ? 10 : f.air ? cap(grip * 0.5, 3, 4) : grip));
       f.vx += (i.mx * m * speed - f.vx) * k;
@@ -794,11 +887,25 @@ export class Battle {
       f.x += f.on.dx;
       f.z += f.on.dz;
     }
+    // She is as solid as a wall.
+    const diva = this.show && f.sort !== 'magna' && f.state !== 'ko' ? this.fighters.find((e) => e.sort === 'magna' && e.state !== 'ko') : null;
+    if (diva && f.y < diva.y + diva.h && f.y + f.h > diva.y && gap(diva, f) < diva.r + f.r) {
+      const a = gap(diva, f) > 0.01 ? turnTo(diva, f) : f.heading + Math.PI;
+      f.x = diva.x + Math.cos(a) * (diva.r + f.r);
+      f.z = diva.z + Math.sin(a) * (diva.r + f.r);
+    }
     // Walls
     for (const b of this.houses) {
       if (f.y >= b.top - 0.35 || !inside(b, f.x, f.z, Math.min(f.r, 0.9))) continue;
       const r = Math.min(f.r, 0.9);
       const [px, pz] = [b.hx + r - Math.abs(f.x - b.x), b.hz + r - Math.abs(f.z - b.z)];
+      // Thrown against it.
+      const speed = Math.hypot(f.vx, f.vz);
+      if (f.dash > 0 && speed > 10 && !f.swing && (f.state === 'down' || (f.last && f.last.t > 5.6))) {
+        smash(this, f.x, f.y + 1, f.z, speed * 1.6);
+        this.shout('slam', f.x, f.y + 1, f.z);
+        f.dash = 0;
+      }
       let into = 0;
       if (px < pz) {
         const s = Math.sign(f.x - b.x) || 1;
@@ -810,7 +917,7 @@ export class Battle {
         into = -i.mz * s;
       }
       if (free && into > 0.4 && f.hero?.id === 'web') {
-        Object.assign(f, { climb: true, vy: 7.5, air: true, dive: false });
+        Object.assign(f, { climb: true, swing: null, vy: 7.5, air: true, dive: false });
         // Over the edge at the top.
         if (f.y > b.top - 0.7) f.vy = 9;
       }
@@ -833,13 +940,14 @@ export class Battle {
       f.air = true;
       if (f.hero?.id === 'hex') f.vy = 0.6;
       else if (f.sort === 'hero') f.vy = f.fly > 1.4 ? 5.5 : 0;
-    } else if (!f.climb) f.vy -= GRAVITY * dt * (f.dive ? 1.6 : body.fall);
+    } else if (!f.climb && !f.swing) f.vy -= GRAVITY * dt * (f.dive ? 1.6 : body.fall);
     f.y += f.vy * dt;
-    const g = this.floor(f.x, f.z, Math.max(oldY, f.y) + (f.air ? 0 : 0.1));
+    const g = this.floor(f.x, f.z, Math.max(oldY, f.y) + (f.air ? 0 : 0.1), f.sort === 'magna');
     if (g && f.y <= g.top && f.vy <= 0) {
       const hard = f.air && f.vy < -9;
       if (f.air) this.land(f, hard);
       f.y = g.top;
+      f.swing = null;
       f.vy = 0;
       f.air = false;
       f.on = g.on;
@@ -854,7 +962,10 @@ export class Battle {
         f.vy = Math.min(0, f.vy);
       }
     }
-    if (f.air) f.aloft += dt;
+    if (f.air) {
+      f.aloft += dt;
+      if (free) f.stat.aloft += dt;
+    }
     if (f.y < -4) {
       if (f.sort !== 'hero') return this.rescue(f);
       f.safe = 0;
@@ -863,7 +974,7 @@ export class Battle {
       if (f.state === 'ko') return;
       f.safe = 0;
       f.hp -= 15;
-      this.shout('fall', f.x, f.y + 1.5, f.z, 'Autsch!');
+      this.shout('fall', f.x, f.y + 1.5, f.z);
       if (f.hp <= 0) {
         if (by === f) f.last = null;
         this.knockout(f);
@@ -876,13 +987,15 @@ export class Battle {
       f.dive = false;
       f.dash = 0;
       const big = f.sort === 'magna';
-      this.shout('boom', f.x, f.y, f.z, '', big ? 2 : 0.8);
+      this.shout('boom', f.x, f.y, f.z, big ? 2 : 0.8);
       this.blast(f, f.x, f.y, f.z, big ? 3.6 : 1.9, big ? 13 : 10 * (f.hero?.power ?? 1), { push: 7, down: true });
+      smash(this, f.x, f.y, f.z, big ? 60 : 15 * bodyOf(f).mass * (f.giant > 0 ? 2 : 1), big ? 3.2 : 1.4, f);
       this.begin(f, 'punch', 0.3, 9, 0);
     } else if (f.hero?.id === 'gamma' && f.airUsed && f.state === 'free') {
-      this.shout('boom', f.x, f.y, f.z, 'Rumms!', 1.2);
+      this.shout('boom', f.x, f.y, f.z, 1.2);
       this.blast(f, f.x, f.y, f.z, 2.8, 10, { push: 8, down: true });
-    } else if (hard) this.shout('land', f.x, f.y, f.z, '', bodyOf(f).mass);
+      smash(this, f.x, f.y, f.z, f.giant > 0 ? 50 : 26, 2, f);
+    } else if (hard) this.shout('land', f.x, f.y, f.z, bodyOf(f).mass);
   }
 
   private stepProps(dt: number) {
@@ -902,11 +1015,11 @@ export class Battle {
         const y = g?.top ?? 0;
         const f = by as Fighter;
         if (p.kind === 'tank') {
-          this.shout('splash', x, y, z, 'Platsch!', 2);
+          this.shout('splash', x, y, z, 2);
           this.blast(f, x, y, z, 3.2, 24, { push: 12, down: true, power: f.hero?.kind ?? null });
           this.zones.push({ kind: 'wet', x, y, z, r: 5.5, wait: 0, long: 15, every: 0.4, next: 0, dmg: 0, by: f, power: null });
         } else {
-          this.shout('crash', x, y, z, 'Schepper!', 1.4);
+          this.shout('crash', x, y, z, 1.4);
           this.blast(f, x, y, z, 2.3, 16, { push: 7, down: true, power: f.hero?.kind ?? null });
         }
         this.vanish(p);
@@ -981,7 +1094,7 @@ export class Battle {
           this.blast(s.by, e.x, e.y, e.z, 2.6, 12, { push: 8, down: true });
         }
         if (hit && s.n && s.kind === 'web') {
-          this.shout('net', e.x, e.y, e.z, '', 0.5);
+          this.shout('net', e.x, e.y, e.z, 0.5);
           this.blast(s.by, e.x, e.y, e.z, 3.5, 7, { stun: 1.9 });
         }
         if (s.bounces > 0) {
@@ -999,7 +1112,7 @@ export class Battle {
   }
   private arrowHit(s: Shot, e: Fighter, hit: boolean) {
     if (s.n === 0) {
-      this.shout('blast', s.x, s.y, s.z, 'Bumm!', 0.9);
+      this.shout('blast', s.x, s.y, s.z, 0.9);
       this.blast(s.by, s.x, e.y, s.z, 2.4, 8, { push: 8, down: true });
     } else if (s.n === 2 && hit && e.sort !== 'magna' && e.state !== 'ko') {
       const a = turnTo(e, s.by);
@@ -1011,12 +1124,16 @@ export class Battle {
     const i = this.shots.indexOf(s);
     if (i >= 0) this.shots.splice(i, 1);
     if (s.prop) {
-      this.shout('crash', s.x, s.y, s.z, why === 'hit' ? 'Schepper!' : '', 1.2);
+      smash(this, s.x, s.y, s.z, 30, 1);
+      this.shout('crash', s.x, s.y, s.z, 1.2);
       this.vanish(s.prop);
     } else if (s.kind === 'arrow' && s.n === 0 && why !== 'hit') {
-      this.shout('blast', s.x, s.y, s.z, '', 0.8);
+      this.shout('blast', s.x, s.y, s.z, 0.8);
       this.blast(s.by, s.x, s.y - 1, s.z, 2.2, 8, { push: 7 });
-    } else if (why !== 'far') this.shout('spark', s.x, s.y, s.z);
+    } else if (why !== 'far') {
+      if (why === 'wall') smash(this, s.x, s.y, s.z, s.dmg);
+      this.shout('spark', s.x, s.y, s.z);
+    }
   }
 
   private stepZones(dt: number) {
@@ -1033,12 +1150,14 @@ export class Battle {
         } else if (z.roam) {
           const e = this.pick(this.foes(z.by).filter((e) => e.state !== 'ko'));
           if (e) {
-            this.shout('bolt', e.x, e.y, e.z, '', 1.2);
+            this.shout('bolt', e.x, e.y, e.z, 1.2);
             this.hurt(e, z.dmg, z.by, { power: z.power, push: 3 });
           }
         } else {
-          this.shout(z.kind, z.x, z.y, z.z, '', z.r / 3);
-          this.blast(z.by, z.x, z.y, z.z, z.r, z.dmg, { power: z.power, soft: z.kind === 'arrows', down: z.down ?? false, ...(z.stun && { stun: z.stun }), ...(z.kind === 'meteor' && { push: 6 }) });
+          this.shout(z.kind, z.x, z.y, z.z, z.r / 3);
+          this.blast(z.by, z.x, z.y, z.z, z.r, z.dmg, { power: z.power, soft: z.kind === 'arrows', down: z.down ?? false, ...(z.stun && { stun: z.stun }), ...((z.kind === 'meteor' || z.kind === 'scrapfall' || z.kind === 'rift') && { push: 6, up: 6 }) });
+          if (z.kind === 'meteor' || z.kind === 'scrapfall') smash(this, z.x, z.y, z.z, 26, 1);
+          if (z.kind === 'rift') smash(this, z.x, z.y, z.z, 60, 0.6);
         }
       }
       if (z.long <= 0) this.zones.splice(this.zones.indexOf(z), 1);

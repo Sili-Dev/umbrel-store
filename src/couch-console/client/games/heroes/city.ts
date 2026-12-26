@@ -1,5 +1,7 @@
 // The crossing on Broadway. +x is right, +z is towards the camera, y is up. In metres.
 
+import type { Dent } from './wreck.ts';
+
 /** Half the size of the map: 44 by 32, for any number of people. */
 export const W = 22;
 export const D = 16;
@@ -27,12 +29,18 @@ export interface House extends Block {
   /** Metres it still has to sink. */
   sink: number;
   broken: boolean;
+  /** What its walls still stand, how many storeys it has lost, and where pieces are missing. */
+  hp: number;
+  stage: number;
+  dents: Dent[];
 }
 export interface Hole {
   x: number;
   z: number;
   hx: number;
   hz: number;
+  /** A slab that broke out; it comes back. */
+  slab?: boolean;
 }
 /** A lamp or neon sign. Whoever stands at (x, z) can drain it. */
 export interface Light {
@@ -70,7 +78,7 @@ export function buildCity() {
     const steps = at.map((ax, i) => ({ x: ax, z: face + side * 0.9, top: 2 * (i + 1) }));
     for (const s of steps) awnings.push({ ...block('awning', s.x, s.z, 1.6, 0.9, s.top), house: houses.length });
     const last = at.at(-1)!;
-    houses.push({ ...block('house', x, z, hx, hz, top, true), steps: [...steps, { x: last, z: face - side * 1.6, top }], sink: 0, broken: false });
+    houses.push({ ...block('house', x, z, hx, hz, top, true), steps: [...steps, { x: last, z: face - side * 1.6, top }], sink: 0, broken: false, hp: 210, stage: 0, dents: [] });
   };
   house(-14, -10.5, 7.5, 5, 6, 1, [-18.5, -15.2]);
   house(14, -10.5, 7.5, 5, 8, 1, [18.6, 15.2, 11.8]);
