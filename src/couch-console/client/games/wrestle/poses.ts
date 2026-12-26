@@ -17,8 +17,11 @@ export interface Aim {
   firm: number;
 }
 
+/** What a pose depends on. Other games have animals that are no fighters. */
+export type Doer = Pick<Fighter, 'char' | 'vx' | 'vz' | 'ground' | 'air' | 'state' | 'item' | 'chain' | 'glide' | 'act'> & { who: { id: number }; holding: unknown; body: { walk: number } };
+
 /** What the muscles of a fighter are trying to do. */
-export function aim(f: Fighter, time: number, cheer: boolean): Aim {
+export function aim(f: Doer, time: number, cheer: boolean): Aim {
   const s = sizes(f.char);
   const speed = Math.hypot(f.vx, f.vz);
   const a = f.act;

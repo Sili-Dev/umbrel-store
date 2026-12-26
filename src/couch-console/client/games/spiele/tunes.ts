@@ -1,0 +1,25 @@
+import type { Song } from '../wrestle/songs.ts';
+
+// Marching in, choosing, and an evening at the beach.
+export const TUNES = {
+  lobby: {
+    bpm: 112, lead: 'organ', second: 'lead', comp: 'accordion', low: 'tuba',
+    compBar: '....x.......x...', lowBar: '1.......5.......', kick: 'x.......x.......', snare: '....x..x....x.xx', hat: 'x...x...x...x...',
+    a: { chords: 'C G Am F', tune: 'g4.4 c5.3 d5.1 e5.6 -.2 | d5.3 e5.1 d5.4 b4.6 -.2 | c5.4 e5.3 d5.1 c5.4 a4.4 | a4.3 c5.1 f5.4 e5.4 d5.4' },
+    b: { chords: 'F C G C', tune: 'a5.4 g5.2 f5.2 a5.6 -.2 | g5.4 e5.2 c5.2 g5.6 -.2 | f5.3 e5.1 d5.4 g5.4 b4.4 | c5.4 e5.4 c5.6 -.2' },
+  },
+  wahl: {
+    bpm: 132, swing: 0.2, lead: 'pluck', second: 'chime', comp: 'pluck', low: 'bass',
+    compBar: '1.5.3.5.1.5.3.5.', lowBar: '1.....1.5.....5.', kick: 'x.....x.x.......', snare: '........x.......', hat: 'x.x.x.x.x.x.x.x.',
+    a: { chords: 'Am Dm E Am', tune: 'e5.2 a5.2 -.2 e5.2 c5.4 e5.4 | f5.2 a5.2 -.2 f5.2 d5.4 f5.4 | e5.2 g#5.2 -.2 e5.2 b4.4 d5.4 | c5.2 b4.2 a4.4 -.4 e5.4' },
+    b: { chords: 'F G E E', tune: 'c5.4 f5.4 a5.6 -.2 | b5.4 g5.4 d5.6 -.2 | g#5.2 e5.2 g#5.2 b5.2 e5.8 | g#5.2 b5.2 g#5.2 e5.2 b4.6 -.2' },
+  },
+  // Steel drums and a lazy bass, that is: chime and pluck.
+  volley: {
+    bpm: 126, swing: 0.12, lead: 'chime', second: 'organ', comp: 'pluck', low: 'bass',
+    compBar: '..x...x...x..x..', lowBar: '1..1..5.1..5..8.', kick: 'x...x...x...x...', snare: '......x.......x.', hat: '..x...x...x...x.',
+    a: { chords: 'C F G C', tune: 'e5.3 g5.3 c6.2 b5.2 g5.2 e5.4 | f5.3 a5.3 c6.2 a5.4 f5.4 | g5.3 b5.3 d6.2 b5.2 g5.2 d5.4 | e5.3 d5.3 c5.2 g5.6 -.2' },
+    b: { chords: 'Am F C G', tune: 'c6.3 a5.3 e5.2 a5.4 c6.4 | a5.3 f5.3 c5.2 f5.4 a5.4 | g5.3 e5.3 c5.2 e5.4 g5.4 | b5.3 a5.3 g5.2 d5.6 -.2' },
+  },
+} satisfies Record<string, Song>;
+export type TuneName = keyof typeof TUNES;

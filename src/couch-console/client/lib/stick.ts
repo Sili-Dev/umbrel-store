@@ -43,8 +43,8 @@ export function joystick(label: string, onRelease: () => void) {
   return { el, at };
 }
 
-/** A big button that reacts as soon as it is touched. */
-export function pad(cls: string, label: string, press: () => void) {
+/** A big button that reacts as soon as it is touched, and if wanted when it is let go. */
+export function pad(cls: string, label: string, press: () => void, release?: () => void) {
   const text = h('b', null, label);
   const el = h(`button.${cls}`, null, text);
   el.onpointerdown = () => {
@@ -52,7 +52,10 @@ export function pad(cls: string, label: string, press: () => void) {
     el.classList.add('down');
     navigator.vibrate?.(12);
   };
-  el.onpointerup = el.onpointercancel = el.onpointerleave = () => el.classList.remove('down');
+  el.onpointerup = el.onpointercancel = el.onpointerleave = () => {
+    if (el.classList.contains('down')) release?.();
+    el.classList.remove('down');
+  };
   el.oncontextmenu = (e) => e.preventDefault();
   return { el, set: (t: string) => text.textContent !== t && (text.textContent = t) };
 }

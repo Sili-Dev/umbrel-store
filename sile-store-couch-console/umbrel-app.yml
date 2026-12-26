@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.6.0"
+version: "0.7.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -12,7 +12,7 @@ description: >-
   anything.
 
 
-  Four games are included. Stille Kritzelpost (3 to 8 players): write a
+  Five games are included. Stille Kritzelpost (3 to 8 players): write a
   sentence, draw it, guess what the drawing was, and watch the stories fall
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with computer opponents, items and drifting. Wabbel-Wrestling
@@ -20,19 +20,23 @@ description: >-
   items, a special move for each animal, music and sound. Helden unter Strom
   (1 to 8 players): eight superheroes in a rainy neon city, either everyone
   against everyone or all together against the villain Magna Carta, with powers
-  that combine and ultimates charged at the lights of the city.
+  that combine and ultimates charged at the lights of the city. Wabbel-Spiele
+  (1 to 8 players): sports with the wobbly animals. Before each round everyone
+  votes on the phone, every vote is a lot, and one lot is drawn. The first sport
+  is beach volleyball.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  A new game: Helden unter Strom. Eight superheroes, each with their own
-  powers, fight in a city full of neon that changes all the time: the subway
-  breaks through the street, water towers fall, roofs come down. Play everyone
-  against everyone, or all together against Magna Carta, a diva with a very big
-  magnet. She is played by the computer or by one of you, and her armour only
-  comes off when two heroes combine their powers.
+  A new game: Wabbel-Spiele, summer and winter sports with the wobbly animals.
+  Before each round everyone votes on the phone. Every vote is a lot, and one
+  lot is drawn, so the more of you want a sport, the likelier it gets played.
+  It starts with beach volleyball for 1 to 8 players: hit the ball when the ring
+  closes, smash, block, and use the special move of your animal. Computers fill
+  up the teams, and gulls, gusts and a melon get in the way unless you switch
+  them off. Boxing and ice hockey come next.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

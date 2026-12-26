@@ -2,6 +2,7 @@ import type { GameInfo } from './types.ts';
 import drawCover from './draw/cover.svg';
 import heroesCover from './heroes/art/cover.webp';
 import kartCover from './kart/cover.svg';
+import spieleCover from './spiele/art/cover.webp';
 import wrestleCover from './wrestle/art/cover.webp';
 
 export const GAMES: GameInfo[] = [
@@ -44,6 +45,16 @@ export const GAMES: GameInfo[] = [
     cover: heroesCover,
     host: () => import('./heroes/host.ts'),
     phone: () => import('./heroes/phone.ts'),
+  },
+  {
+    id: 'spiele',
+    name: 'Wabbel-Spiele',
+    tagline: 'Sport mit Wackeltieren. Stimmt ab, was gespielt wird. Den Anfang macht Volleyball.',
+    min: 1,
+    max: 8,
+    cover: spieleCover,
+    host: () => import('./spiele/host.ts'),
+    phone: () => import('./spiele/phone.ts'),
   },
 ];
 

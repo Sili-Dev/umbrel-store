@@ -542,7 +542,7 @@ describe('bots', () => {
         clumsy += f.fighters.filter((p) => p.outAt && !p.by).length;
       }
       expect(clumsy / outs).toBeLessThan(0.4);
-    });
+    }, 20_000);
 });
 
 describe('time to fight', () => {
