@@ -3,6 +3,7 @@ import './heroes.css';
 import { h, pawnHex, PAWNS } from '../../lib/dom.ts';
 import { sound } from '../../lib/sound.ts';
 import { Band } from '../wrestle/music.ts';
+import { cleanBots, computers, howMany, type Bots, type BotsView } from '../bots.ts';
 import type { HostCtx, HostGame } from '../types.ts';
 import { Ambience } from './ambience.ts';
 import { awards, clock as minutes, ranking as order, type Award } from './awards.ts';
@@ -19,7 +20,7 @@ import { kos, type HeroesView, type Mode } from './view.ts';
 
 const DT = 1 / 60;
 const MAX = 8;
-/** With fewer people, computers join until there are this many heroes. */
+/** Unless the leader wants it otherwise, computers join until there are this many heroes. */
 const CROWD = 4;
 const EXTRAS = Object.values(VILLAINS).flatMap((v) => Object.keys(v.extras)) as Extra[];
 const BUTTONS = ['punch', 'jump', 'power', 'ult', ...EXTRAS] as const;
@@ -29,6 +30,7 @@ type Button = (typeof BUTTONS)[number];
 const chosen = new Map<number, number>();
 let mode: Mode = 'ffa';
 let villain: 'cpu' | 'human' = 'cpu';
+let bots: Bots = 'auto';
 let lastVillain = 0;
 let place: Choice = 'broadway';
 let lastPlace: PlaceId | null = null;
@@ -87,6 +89,15 @@ export default function create(ctx: HostCtx): HostGame {
     return c;
   }
 
+  /** The villain does not count. */
+  function botsView(): BotsView {
+    const n = here().length;
+    const rogue = mode === 'boss' && villain === 'human';
+    const heroes = n - (rogue ? 1 : 0);
+    const o = { auto: CROWD - heroes, min: rogue ? (heroes ? 0 : 1) : mode === 'ffa' && n === 1 ? 1 : 0, max: MAX - n };
+    return { want: bots, n: howMany(bots, o), min: o.min, max: o.max, note: o.min ? 'Allein brauchst du mindestens einen Gegner.' : 'Auto füllt auf vier Helden auf.' };
+  }
+
   function toLobby() {
     phase = 'lobby';
     band.song('lobby');
@@ -98,7 +109,7 @@ export default function create(ctx: HostCtx): HostGame {
   function showLobby() {
     const people = here();
     for (const p of people) heroOf(p.id);
-    const key = JSON.stringify([mode, place, villain, [...wants], people.map((p) => [p.id, p.name, p.color, heroOf(p.id)])]);
+    const key = JSON.stringify([mode, botsView().n, place, villain, [...wants], people.map((p) => [p.id, p.name, p.color, heroOf(p.id)])]);
     if (key === lineup) return;
     lineup = key;
     battle = new Battle({ mode: 'ffa', place: place === 'random' ? 'broadway' : place, heroes: people.map((p) => ({ id: p.id, name: p.name, color: p.color, human: true, hero: heroOf(p.id) })) });
@@ -112,8 +123,6 @@ export default function create(ctx: HostCtx): HostGame {
     scene.lobby = true;
     scene.load(battle);
     const boss = ctx.players().find((p) => p.id === ctx.leader())?.name ?? 'Jemand';
-    const heroes = people.length - (mode === 'boss' && villain === 'human' ? 1 : 0);
-    const bots = Math.max(0, CROWD - heroes);
     const names = people.filter((p) => wants.has(p.id)).map((p) => p.name);
     const evil = place === 'random' ? null : VILLAINS[PLACES[place].villain];
     panel.className = 'neon lobby';
@@ -122,7 +131,7 @@ export default function create(ctx: HostCtx): HostGame {
       h('p.where', null, h('b', null, mode === 'ffa' ? 'Alle gegen alle' : `Alle gegen ${evil?.name ?? 'den Bösewicht'}`),
         h('span', null, place === 'random' ? 'Ort: Überraschung' : `Ort: ${PLACES[place].name}`), h('br'),
         mode === 'ffa' ? 'Drei Minuten. Wer die meisten K. o. schafft, gewinnt.' : villain === 'cpu' ? 'Den Bösewicht spielt der Computer.' : names.length ? `Bösewicht wird: ${names.join(' oder ')}.` : 'Einer von euch wird der Bösewicht. Wer will, meldet sich am Handy.'),
-      h('p.how', null, 'Such dir auf dem Handy eine Figur aus.', h('br'), `${boss} startet.`, bots ? h('small', null, bots === 1 ? '1 Computer macht mit.' : `${bots} Computer machen mit.`) : null),
+      h('p.how', null, 'Such dir auf dem Handy eine Figur aus.', h('br'), `${boss} startet.`, h('small', null, computers(botsView().n, 'macht mit', 'machen mit'))),
     );
     ctx.refresh();
   }
@@ -141,7 +150,7 @@ export default function create(ctx: HostCtx): HostGame {
     who = people.filter((p) => p !== evil).map((p) => ({ id: p.id, name: p.name, color: p.color, human: true, hero: heroOf(p.id) }));
     const colors = PAWNS.map((_, i) => i).filter((c) => !people.some((p) => p.color === c));
     const free = HEROES.map((_, i) => i).filter((c) => !who.some((w) => w.hero === c));
-    for (let i = 0; who.length < CROWD; i++) who.push({ id: -1 - i, name: 'Computer', color: colors[i] ?? i, human: false, hero: free.splice(Math.floor(Math.random() * free.length), 1)[0]! });
+    for (let i = 0, n = botsView().n; i < n; i++) who.push({ id: -1 - i, name: 'Computer', color: colors[i] ?? i, human: false, hero: free.splice(Math.floor(Math.random() * free.length), 1)[0]! });
     const at = place === 'random' ? pick(PLACE_IDS.filter((p) => p !== lastPlace)) : place;
     lastPlace = at;
     const rogue: Who | null = evil && { id: evil.id, name: evil.name, color: evil.color, human: true, hero: -1 };
@@ -352,7 +361,7 @@ export default function create(ctx: HostCtx): HostGame {
   }
 
   function viewFor(id: number): HeroesView {
-    if (phase === 'lobby') return { phase, hero: heroOf(id), taken: taken(id), mode, place, villain, want: wants.has(id) };
+    if (phase === 'lobby') return { phase, hero: heroOf(id), taken: taken(id), mode, place, villain, want: wants.has(id), bots: botsView() };
     const w = who.find((x) => x.id === id);
     if (!w) return { phase: 'watch' };
     const f = battle.fighters.find((x) => x.who.id === id);
@@ -383,7 +392,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown; m?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; m?: unknown; n?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
@@ -392,6 +401,11 @@ export default function create(ctx: HostCtx): HostGame {
         if (boss && m.t === 'mode' && (m.m === 'ffa' || m.m === 'boss')) mode = m.m;
         if (boss && m.t === 'place' && (m.m === 'random' || PLACE_IDS.includes(m.m as PlaceId))) place = m.m as Choice;
         if (boss && m.t === 'villain' && (m.m === 'cpu' || m.m === 'human')) villain = m.m;
+        if (boss && m.t === 'bots') {
+          bots = cleanBots(m.n) ?? bots;
+          // „Auto“ and the same number look alike on the big screen, but not on the phone.
+          ctx.refresh();
+        }
         if (boss && m.t === 'start') return begin();
         return showLobby();
       }

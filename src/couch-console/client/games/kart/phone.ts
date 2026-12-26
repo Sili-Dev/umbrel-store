@@ -1,8 +1,9 @@
 import './kart.css';
 import { h, pawn } from '../../lib/dom.ts';
+import { botsRow } from '../bots.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { ITEM_NAMES, itemIcon } from './icons.ts';
-import { tally, type KartView } from './view.ts';
+import { stopwatch, tally, type KartView } from './view.ts';
 
 /** How far the thumb moves for full lock. */
 const REACH = 62;
@@ -87,10 +88,13 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       const key = v.phase === 'drive' ? 'drive' : JSON.stringify([v, leader]);
       if (key !== shown) {
         shown = key;
+        if (v.phase === 'lobby')
+          return wait(h('h1', null, 'Seifenkisten-Cup'), h('p', null, v.drives ? 'Wische zum Lenken. Gas gibt dein Kart von selbst.' : 'Diesmal fahren vier andere. Im nächsten Rennen bist du früh dran.'),
+            ...(leader ? [...botsRow(v.bots, ctx.send), h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, 'Rennen starten')] : [h('p', null, 'Gleich geht es los.')]));
         if (v.phase === 'watch') return wait(h('div.bob', null, pawn(ctx.me.color)), h('p.big', null, 'Diesmal fahren vier andere.'), h('p', null, 'Im nächsten Rennen bist du früh dran.'));
         if (v.phase === 'finished') return wait(h('h1', null, `Platz ${v.place}!`), h('p', null, 'Die anderen fahren noch.'));
         if (v.phase === 'results')
-          return wait(h('h1', null, v.place ? `Platz ${v.place}` : 'Rennen vorbei'), h('p.big', null, `${tally(v.points)} heute`),
+          return wait(h('h1', null, v.time !== null ? stopwatch(v.time) : v.place ? `Platz ${v.place}` : 'Rennen vorbei'), h('p.big', null, v.time !== null ? 'So schnell warst du.' : `${tally(v.points)} heute`),
             leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'again' }) }, 'Nächstes Rennen') : null,
             leader ? h('button.slab', { onclick: () => ctx.send({ t: 'menu' }) }, 'Zurück zum Menü') : h('p', null, 'Gleich geht es weiter.'));
         itemButton = h('button.item', { onpointerdown: () => ctx.send({ t: 'use' }), oncontextmenu: (e: Event) => e.preventDefault() });

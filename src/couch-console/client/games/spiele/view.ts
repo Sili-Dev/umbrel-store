@@ -1,3 +1,4 @@
+import type { Bots, BotsView } from '../bots.ts';
 import type { Level, Says } from './play.ts';
 
 export interface Options {
@@ -6,10 +7,11 @@ export interface Options {
   mishaps: boolean;
   /** Up to four people play together against computers. */
   together: boolean;
+  bots: Bots;
 }
 /** What a phone shows. */
 export type SpieleView =
-  | { phase: 'lobby'; char: number; opts: Options; people: number }
+  | { phase: 'lobby'; char: number; opts: Options; people: number; bots: BotsView }
   | { phase: 'vote'; open: boolean[]; mine: number | null; round: number; rounds: number }
   | { phase: 'draw'; won: number | null; mine: number | null }
   | { phase: 'how'; sport: number; char: number; team: 0 | 1 | null }

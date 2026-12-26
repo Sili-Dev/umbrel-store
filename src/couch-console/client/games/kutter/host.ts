@@ -1,10 +1,12 @@
 import '../wrestle/wrestle.css';
 import './kutter.css';
-import { h, pawnHex } from '../../lib/dom.ts';
+import { h, pawnHex, PAWNS } from '../../lib/dom.ts';
 import { sound } from '../../lib/sound.ts';
+import { cleanBots, computers, howMany, type Bots, type BotsView } from '../bots.ts';
 import type { HostCtx, HostGame } from '../types.ts';
 import { Band } from '../wrestle/music.ts';
 import { awards } from './awards.ts';
+import { helpers } from './bots.ts';
 import { CHARS } from './chars.ts';
 import { portrait } from './faces.ts';
 import { CHECKPOINT, GOAL, START } from './land.ts';
@@ -14,6 +16,7 @@ import { cleanStick, DT, REST, Trip, type Input } from './sim.ts';
 import { clock, type Award, type KutterView } from './view.ts';
 
 const MAX = 8;
+const BOTS = ['Knut', 'Olga', 'Hansi', 'Frieda', 'Emil', 'Trude', 'Willi'];
 /** Birds that everybody hears when it happens to them. */
 const LOUD = ['tumble', 'throw', 'ring', 'grab'];
 
@@ -21,11 +24,13 @@ interface Pad { x: number; z: number; main: boolean; second: boolean; mainTaps: 
 
 // For the whole evening, until the page is loaded anew.
 const chosen = new Map<number, number>();
+let bots: Bots = 'auto';
 
 export default function create(ctx: HostCtx): HostGame {
   const scene = new Scene();
   let phase: 'lobby' | 'play' | 'arrived' | 'results' = 'lobby';
   let trip = new Trip([]);
+  let minds = helpers();
   let lineup = '';
   let after = 0;
   let prizes = new Map<number, Award>();
@@ -74,6 +79,11 @@ export default function create(ctx: HostCtx): HostGame {
   }
   const who = (p: { id: number; name: string; color: number }) => ({ id: p.id, name: p.name, color: p.color, char: charOf(p.id) });
 
+  function botsView(): BotsView {
+    const max = MAX - here().length;
+    return { want: bots, n: howMany(bots, { auto: 0, min: 0, max }), min: 0, max, note: 'Computer schieben, kurbeln und flicken. Sie steuern nur, wenn es niemand tut. Auto heißt hier: keine.' };
+  }
+
   function toLobby() {
     phase = 'lobby';
     band.song('hafen');
@@ -85,7 +95,7 @@ export default function create(ctx: HostCtx): HostGame {
   }
   function showLobby() {
     const people = here();
-    const key = JSON.stringify(people.map((p) => [p.id, p.name, p.color, charOf(p.id)]));
+    const key = JSON.stringify([botsView().n, people.map((p) => [p.id, p.name, p.color, charOf(p.id)])]);
     if (key === lineup) return;
     lineup = key;
     trip = new Trip(people.map(who));
@@ -100,14 +110,17 @@ export default function create(ctx: HostCtx): HostGame {
     panel.replaceChildren(
       h('h1', null, 'Kutter über Land'),
       h('p.where', null, h('b', null, 'Die Düne'), 'Der alte Kutter muss zurück ans Meer. Alle packen an, niemand hat eine feste Aufgabe.'),
-      h('p.how', null, 'Such dir auf dem Handy einen Vogel aus.', h('br'), `${boss?.name ?? 'Jemand'} startet.`),
+      h('p.how', null, 'Such dir auf dem Handy einen Vogel aus.', h('br'), `${boss?.name ?? 'Jemand'} startet.`, h('small', null, computers(botsView().n, 'packt mit an', 'packen mit an'))),
     );
   }
 
   function begin() {
     const people = here();
     if (!people.length) return;
-    trip = new Trip(people.map(who));
+    const colors = PAWNS.map((_, i) => i).filter((c) => !people.some((p) => p.color === c));
+    const crew = Array.from({ length: botsView().n }, (_, i) => ({ id: -1 - i, name: BOTS[i]!, color: colors[i]!, char: (people.length + i) % CHARS.length }));
+    trip = new Trip([...people.map(who), ...crew]);
+    minds = helpers();
     pads.clear();
     sent.clear();
     scene.lobby = false;
@@ -145,6 +158,10 @@ export default function create(ctx: HostCtx): HostGame {
     ctx.refresh();
   }
 
+  function step() {
+    const helping = phase === 'play' ? minds(trip) : null;
+    trip.step(DT, trip.birds.map((b) => (helping ? helping.get(b.who.id) ?? reading(b.who.id) : REST)));
+  }
   const reading = (id: number): Input => {
     const p = pads.get(id);
     return p ? { x: p.x, z: p.z, main: p.main, second: p.second, mainTap: p.mainTaps > 0, secondTap: p.secondTaps > 0, exit: p.exit } : REST;
@@ -178,7 +195,7 @@ export default function create(ctx: HostCtx): HostGame {
     const inputs = trip.birds.map((b) => (phase === 'play' ? reading(b.who.id) : REST));
     if (phase !== 'lobby') {
       for (rest += dt; rest >= DT; rest -= DT) {
-        trip.step(DT, trip.birds.map((b) => (phase === 'play' ? reading(b.who.id) : REST)));
+        step();
         // Every tap counts once.
         for (const p of pads.values()) {
           p.mainTaps = Math.max(0, p.mainTaps - 1);
@@ -200,6 +217,7 @@ export default function create(ctx: HostCtx): HostGame {
     if (tip.textContent !== help) tip.textContent = help;
     // Phones hear about changes only, not 60 times a second.
     for (const b of trip.birds) {
+      if (b.who.id < 0) continue;
       const v = JSON.stringify(viewFor(b.who.id));
       if (sent.get(b.who.id) === v) continue;
       sent.set(b.who.id, v);
@@ -209,7 +227,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   function viewFor(id: number): KutterView {
     const b = trip.birds.find((x) => x.who.id === id);
-    if (phase === 'lobby' || !b) return { phase: 'lobby', char: charOf(id) };
+    if (phase === 'lobby' || !b) return { phase: 'lobby', char: charOf(id), bots: botsView() };
     if (phase === 'results') return { phase, char: b.who.char, time: clock(trip.time), award: prizes.get(id)! };
     const loud = b.mode === 'held' || b.mode === 'tumble' || !!trip.boat.tipped;
     const hint = trip.boat.tipped ? 'Der Kutter liegt auf der Seite. Hin und aufrichten!'
@@ -231,7 +249,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
@@ -240,6 +258,11 @@ export default function create(ctx: HostCtx): HostGame {
           chosen.set(id, m.i as number);
           showLobby();
           ctx.refresh(id);
+        }
+        if (boss && m.t === 'bots') {
+          bots = cleanBots(m.n) ?? bots;
+          showLobby();
+          ctx.refresh();
         }
         if (boss && m.t === 'start') begin();
         return;
@@ -268,8 +291,15 @@ export default function create(ctx: HostCtx): HostGame {
       if (phase === 'lobby') return showLobby();
       if (phase !== 'play') return;
       // Whoever comes later floats in on a lifebuoy; whoever is away sleeps on deck.
-      for (const p of here()) if (!trip.birds.some((b) => b.who.id === p.id) && trip.birds.length < MAX) trip.join(who(p));
+      for (const p of here()) {
+        if (trip.birds.some((b) => b.who.id === p.id)) continue;
+        // On a full cutter a computer makes room.
+        const spare = trip.birds.findLast((b) => b.who.id < 0);
+        if (trip.birds.length >= MAX && spare) trip.leave(spare.who.id);
+        if (trip.birds.length < MAX) trip.join(who(p));
+      }
       for (const b of trip.birds) {
+        if (b.who.id < 0) continue;
         const on = !!ctx.players().find((p) => p.id === b.who.id)?.connected;
         if (!on) pads.delete(b.who.id);
         trip.sleep(b.who.id, !on);

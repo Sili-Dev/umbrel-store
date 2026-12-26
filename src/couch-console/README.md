@@ -6,11 +6,13 @@ controllers: scan the QR code, pick a name and a colour, play. Nothing to instal
 | Game | Players | |
 |------|---------|--|
 | Stille Kritzelpost | 3–8 | Write, draw, guess, and watch the stories fall apart |
-| Seifenkisten-Cup | 1–8, four at a time | 3D kart race on a split screen with bots, items and drifting |
-| Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, nine maps that grow with the crowd, a special for each animal, music and sound |
-| Helden unter Strom | 1–8, computers fill up to four heroes | 3D superhero battle in the neon night: everyone against everyone, or all heroes together against a villain (computer or a person) in three acts. Three places, chosen on the phone or by chance, each with its own villain, dangers, dark soundtrack and background noises: Broadway with Magna Carta, the storm harbour with Käpt'n Kraken, and a haunted fair with Don Jackpot, whose wheel of fortune decides his attacks. Eight heroes that each move and hit with their own weight, blows and powers that charge while the button is held, powers that combine, streets and houses that break, a villain with more attacks than the heroes, a podium with awards at the end, ultimates charged at the lights of the city, music and sound |
-| Wabbel-Spiele | 1–8, computers fill up both teams | Many sports in one game. Before each round everyone votes on the phone, every vote is a lot, and one lot is drawn. Beach volleyball, basketball, ice hockey, a snowball fight and a bobsleigh race, two against two up to four against four, boxing, one against one in up to four rings at once, skiing and biking, everyone down the mountain at the same time, diving from a tower, everyone at once before a jury, and sumo in fat suits on a ring that gets smaller. Mishaps such as gulls, bananas and a second puck can be switched off |
-| Kutter über Land | 1–8, all together | 3D co-op: a crew of sea birds hauls an old fishing cutter on wheels across a dune. Everyone walks about freely and drives, pushes, cranks the anchor winch, lays planks, mends leaks or throws a colleague. One stage so far, the dune; music and sound |
+| Seifenkisten-Cup | 1–8, four at a time | 3D kart race on a split screen with computers or without, items and drifting |
+| Wabbel-Wrestling | 1–8, with or without computers | 3D brawl of wobbly animals: combos, items, nine maps that grow with the crowd, a special for each animal, music and sound |
+| Helden unter Strom | 1–8, with or without computers | 3D superhero battle in the neon night: everyone against everyone, or all heroes together against a villain (computer or a person) in three acts. Three places, chosen on the phone or by chance, each with its own villain, dangers, dark soundtrack and background noises: Broadway with Magna Carta, the storm harbour with Käpt'n Kraken, and a haunted fair with Don Jackpot, whose wheel of fortune decides his attacks. Eight heroes that each move and hit with their own weight, blows and powers that charge while the button is held, powers that combine, streets and houses that break, a villain with more attacks than the heroes, a podium with awards at the end, ultimates charged at the lights of the city, music and sound |
+| Wabbel-Spiele | 1–8, with or without computers | Many sports in one game. Before each round everyone votes on the phone, every vote is a lot, and one lot is drawn. Beach volleyball, basketball, ice hockey, a snowball fight and a bobsleigh race, two against two up to four against four, boxing, one against one in up to four rings at once, skiing and biking, everyone down the mountain at the same time, diving from a tower, everyone at once before a jury, and sumo in fat suits on a ring that gets smaller. Mishaps such as gulls, bananas and a second puck can be switched off |
+| Kutter über Land | 1–8, all together, with computers if you like | 3D co-op: a crew of sea birds hauls an old fishing cutter on wheels across a dune. Everyone walks about freely and drives, pushes, cranks the anchor winch, lays planks, mends leaks or throws a colleague. One stage so far, the dune; music and sound |
+
+In every game but Stille Kritzelpost the leader sets on the phone whether computers play along and how many.
 
 ## How it works
 
@@ -27,6 +29,8 @@ Each game runs in the browser of the big screen and tells every phone what to sh
 1. Make `client/games/<id>/` with a `host.ts` (state and picture), a `phone.ts`
    (controls) and a cover, 5:6. The interfaces are in `client/games/types.ts`.
 2. List it in `client/games/registry.ts`.
+
+For computers use `botsRow` and `howMany` from `client/games/bots.ts`, so the row in the lobby is the same everywhere.
 
 Keep the rules in a file of their own without any DOM, like `draw/logic.ts` or
 `kart/sim.ts`, so they can be tested. Three things to know:

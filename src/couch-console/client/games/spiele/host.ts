@@ -2,12 +2,13 @@ import '../wrestle/wrestle.css';
 import './spiele.css';
 import { h, pawn, pawnHex, PAWNS } from '../../lib/dom.ts';
 import { sound } from '../../lib/sound.ts';
+import { cleanBots, computers, howMany, type BotsView } from '../bots.ts';
 import type { HostCtx, HostGame } from '../types.ts';
 import { CHARS } from '../wrestle/chars.ts';
 import { portrait } from '../wrestle/faces.ts';
 import { Band } from '../wrestle/music.ts';
 import { cleanStick } from '../wrestle/sim.ts';
-import { draw, lots, mix, open, Table, teamSize, VOTE_TIME } from './evening.ts';
+import { draw, lots, mix, open, sides, Table, teamSize, VOTE_TIME } from './evening.ts';
 import { KITS } from './kits.ts';
 import { Ears } from './noises.ts';
 import { athlete, COUNTDOWN, DT, idle, REST, type Athlete, type Brain, type Game, type Input, type Who } from './play.ts';
@@ -27,7 +28,7 @@ const [AFTER, TABLE, HOW, AGAIN] = [4.5, 7, 9, 4];
 
 // For the whole evening, until the page is loaded anew.
 const chosen = new Map<number, number>();
-const opts: Options = { rounds: 5, level: 1, mishaps: true, together: false };
+const opts: Options = { rounds: 5, level: 1, mishaps: true, together: false, bots: 'auto' };
 const known = new Set<number>();
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
@@ -108,6 +109,11 @@ export default function create(ctx: HostCtx): HostGame {
   }
   /** All people in one team against the computers. Whoever is alone always is. */
   const united = (n: number) => n === 1 || (opts.together && n <= 4);
+  function botsView(): BotsView {
+    const n = here().length;
+    const o = { auto: 0, min: n && united(n) ? 1 : 0, max: MAX - n };
+    return { want: opts.bots, n: howMany(opts.bots, o), min: o.min, max: o.max, note: n === 1 ? 'Allein brauchst du mindestens einen Gegner.' : 'Auto füllt passend zur Sportart auf. Fehlt jemand für eine Sportart, hilft ein Computer aus.' };
+  }
   const save = () => ctx.save({ table: table.save(), opts, last, wins });
 
   /** People in one or two rows before the court, looking at the sofa. */
@@ -139,7 +145,7 @@ export default function create(ctx: HostCtx): HostGame {
   }
   function showLobby() {
     const people = here();
-    const key = JSON.stringify([opts, boss(), people.map((p) => [p.id, p.name, p.color, charOf(p.id)])]);
+    const key = JSON.stringify([opts, botsView().n, boss(), people.map((p) => [p.id, p.name, p.color, charOf(p.id)])]);
     if (key === shown) return;
     shown = key;
     line(people.map((p) => p.id));
@@ -148,7 +154,7 @@ export default function create(ctx: HostCtx): HostGame {
     panel.replaceChildren(
       h('h1', null, 'Wabbel-Spiele'),
       h('p.where', null, h('b', null, `${opts.rounds} Runden`), coop ? people.length > 1 ? 'Alle zusammen gegen die Computer.' : 'Du spielst mit und gegen Computer.' : 'Vor jeder Runde stimmt ihr ab.', h('small', null, `Computer: ${LEVELS[opts.level]} · Pannen: ${opts.mishaps ? 'an' : 'aus'}`)),
-      h('p.how', null, 'Such dir auf dem Handy eine Figur aus.', h('br'), `${boss()} startet.`),
+      h('p.how', null, 'Such dir auf dem Handy eine Figur aus.', h('br'), `${boss()} startet.`, h('small', null, opts.bots === 'auto' ? 'Computer füllen auf.' : computers(botsView().n, 'spielt mit', 'spielen mit'))),
     );
     ctx.refresh();
   }
@@ -200,7 +206,8 @@ export default function create(ctx: HostCtx): HostGame {
     coop = united(ids.length);
     const teams: [number[], number[]] = coop ? [ids, []] : mix(ids, table.points, Math.random);
     // On their own people only need someone if one is left over; together everyone meets several computers.
-    const size: [number, number] = s.single ? (coop ? [ids.length, Math.max(3, ids.length, (s.field ?? 0) - ids.length)] : [0, 0].map(() => Math.ceil(Math.max(ids.length, s.field ?? 0) / 2)) as [number, number]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
+    const some = opts.bots === 'auto' ? null : sides([teams[0].length, teams[1].length], botsView().n, s, coop);
+    const size: [number, number] = some ? some.size : s.single ? (coop ? [ids.length, Math.max(3, ids.length, (s.field ?? 0) - ids.length)] : [0, 0].map(() => Math.ceil(Math.max(ids.length, s.field ?? 0) / 2)) as [number, number]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
     const colors = PAWNS.map((_, i) => i).filter((c) => !list.some((p) => p.color === c));
     const beasts = CHARS.map((_, i) => i).filter((c) => !ids.some((id) => charOf(id) === c)).sort(() => Math.random() - 0.5);
     let bots = 0;
@@ -220,7 +227,7 @@ export default function create(ctx: HostCtx): HostGame {
     const names = (l: Who[]) => h('span', null, l.map((w) => w.name).join(', '));
     const side = (k: 0 | 1) => h('div.squad', { style: { '--hex': TEAMS[k].hex } }, h('b', null, `Team ${TEAMS[k].name}`), names(who.filter((w) => w.team === k)));
     panel.className = 'panel howto';
-    panel.replaceChildren(h('h1', null, s.name), h('div.squads', null, own() ? h('div.squad', { style: { '--hex': s.hex } }, h('b', null, 'Alle gegen alle'), names(who)) : [side(0), side(1)]), h('ol', null, s.how.map(([key, what]) => h('li', null, h('kbd', null, key), h('span', null, what)))), h('p', null, s.legs));
+    panel.replaceChildren(h('h1', null, s.name), h('div.squads', null, own() ? h('div.squad', { style: { '--hex': s.hex } }, h('b', null, 'Alle gegen alle'), names(who)) : [side(0), side(1)]), h('ol', null, s.how.map(([key, what]) => h('li', null, h('kbd', null, key), h('span', null, what)))), some?.extra ? h('p', null, some.extra === 1 ? 'Hier fehlt jemand: 1 Computer hilft aus.' : `Hier fehlen noch welche: ${some.extra} Computer helfen aus.`) : '', h('p', null, s.legs));
   }
   /** Nobody is in a team. */
   const own = () => SPORTS[sport]!.single && !coop;
@@ -389,7 +396,7 @@ export default function create(ctx: HostCtx): HostGame {
     const p = game?.players.find((x) => x.who.id === id);
     switch (phase) {
       case 'lobby':
-        return { phase, char: charOf(id), opts, people: here().length };
+        return { phase, char: charOf(id), opts, people: here().length, bots: botsView() };
       case 'vote':
         return { phase, open: open(READY, last), mine: votes.get(id) ?? null, round: table.round + 1, rounds: opts.rounds };
       case 'draw':
@@ -431,11 +438,12 @@ export default function create(ctx: HostCtx): HostGame {
     if (o.level === 0 || o.level === 1 || o.level === 2) opts.level = o.level;
     if (typeof o.mishaps === 'boolean') opts.mishaps = o.mishaps;
     if (typeof o.together === 'boolean') opts.together = o.together;
+    opts.bots = cleanBots(o.bots) ?? opts.bots;
   }
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown; o?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; o?: unknown; n?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const leads = id === ctx.leader();
       if (phase === 'lobby') {
@@ -445,6 +453,10 @@ export default function create(ctx: HostCtx): HostGame {
         }
         if (leads && m.t === 'opts' && m.o && typeof m.o === 'object') {
           setOptions(m.o);
+          showLobby();
+        }
+        if (leads && m.t === 'bots') {
+          setOptions({ bots: m.n });
           showLobby();
         }
         if (leads && m.t === 'start' && here().length) toVote();

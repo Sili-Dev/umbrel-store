@@ -11,6 +11,10 @@ export interface Sport {
   single: boolean;
   /** Computers fill up to so many, however few people there are. */
   field?: number;
+  /** So many each team needs; without it one is enough. */
+  least?: number;
+  /** One against one: nobody may be left over. */
+  even?: boolean;
   /** What stands on the stick, if it is not walking. */
   stick?: string;
   /** Explained in a few lines before it starts. */
@@ -20,7 +24,7 @@ export interface Sport {
 }
 export const SPORTS: Sport[] = [
   {
-    id: 'volley', name: 'Volleyball', season: 'Sommer', hex: '#ffc928', ready: true, single: false,
+    id: 'volley', name: 'Volleyball', season: 'Sommer', hex: '#ffc928', ready: true, single: false, least: 2,
     how: [
       ['Ball', 'Drück, wenn sich der Ring schließt. Die dritte Berührung geht übers Netz.'],
       ['Sprung, dann Ball', 'Schmettern! Triff am höchsten Punkt. Der Stick zielt.'],
@@ -29,7 +33,7 @@ export const SPORTS: Sport[] = [
     legs: 'Lauf mit dem Stick zum Ring. Wer länger loslässt, geht langsam von selbst hin.',
   },
   {
-    id: 'boxen', name: 'Boxen', season: 'Halle', hex: '#8fc0ff', ready: true, single: true,
+    id: 'boxen', name: 'Boxen', season: 'Halle', hex: '#8fc0ff', ready: true, single: true, even: true,
     how: [
       ['Schlag', 'Ohne Stick eine Gerade, zur Seite ein Haken, nach vorn ein Kinnhaken. Wechsle ab: Drei verschiedene Treffer sind eine Kombo!'],
       ['Schlag halten', 'Ausholen! Voll geladen bricht er jede Deckung. Eine Gerade bremst dich dabei, ein Haken oder Kinnhaken bricht dich ab.'],

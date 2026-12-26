@@ -122,3 +122,8 @@ input, textarea { width: 100%; padding: .75em .9em; border: 3px solid var(--ink)
 .seated .top .pawn { height: 2.2rem; width: 2.2rem; padding: .3rem; border-radius: 50%; background: var(--paper); }
 .seated .bob { width: 11rem; height: 11rem; border-radius: 50%; background: var(--paper); display: grid; place-items: center; } .seated .bob .pawn { height: 7.5rem; }
 @media (hover: none) { .kick { opacity: 1; } }
+/* How many computers play along */
+.many { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); gap: .5rem; }
+.many button { min-height: 48px; border: 3px solid var(--ink); border-radius: .9rem; background: #fffdf680; font-weight: 700; padding: .3rem; } .many [aria-pressed='true'] { background: var(--ink); color: var(--paper); } .many button:disabled { opacity: .35; cursor: default; }
+.page .many, .page .note { width: 100%; max-width: 24rem; } .page h2 { font-size: 1.3rem; }
+.many + .note { font-weight: 600; font-size: .95rem; margin-top: -.3rem; }
