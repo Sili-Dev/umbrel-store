@@ -11,7 +11,7 @@ export const HELP = { after: 0.9, pace: 0.55 };
 export const GRAVITY = 21;
 /** Seconds before it starts. */
 export const COUNTDOWN = 3;
-export type SportId = 'volley' | 'boxen' | 'hockey' | 'basket' | 'snow' | 'ski' | 'bike';
+export type SportId = 'volley' | 'boxen' | 'hockey' | 'basket' | 'snow' | 'ski' | 'bike' | 'dive';
 export type Level = 0 | 1 | 2;
 /** 0 late or early, 1 good, 2 perfect. */
 export type Grade = 0 | 1 | 2;

@@ -10,9 +10,10 @@ import { CAP, Volley, WIN } from '../client/games/spiele/volley.ts';
 import { chord, score, tune, type Song } from '../client/games/wrestle/songs.ts';
 import { CHARS } from '../client/games/wrestle/chars.ts';
 import { KEEP, Basketball, type Baller } from '../client/games/spiele/basket.ts';
+import { Diving, JUMP, ROUNDS, type Diver } from '../client/games/spiele/dive.ts';
 import { FENCE, LOAD as WIND, LONG, middle, Race, REACH, type Rider } from '../client/games/spiele/race.ts';
 import { COLD, FROZEN, HANDS, Snowfight, type Thrower } from '../client/games/spiele/snow.ts';
-import { box, crew, hoops, ice, match, race, seeded, snow } from './spiele.play.ts';
+import { box, crew, dive, hoops, ice, match, race, seeded, snow } from './spiele.play.ts';
 
 describe('the evening', () => {
   it('each vote is a lot', () => {
@@ -610,6 +611,103 @@ describe.each(['ski', 'bike'] as const)('down the mountain: %s', (kind) => {
   });
 });
 
+describe('diving', () => {
+  it.each([3, 4])('teams of %i dive three times, and it ends', (n) => {
+    const { g, t } = dive(n, n * 13, [1, 1], (g) => {
+      for (const p of g.players) expect(Number.isFinite(p.x + p.y + p.z + p.tilt + p.turn)).toBe(true);
+    });
+    expect(g.done).toBe(true);
+    expect(t).toBeLessThan(90);
+    for (const p of g.players) {
+      expect(p.leaps).toHaveLength(ROUNDS);
+      expect(p.total).toBe(p.leaps.reduce((a, l) => a + l.points, 0));
+    }
+  });
+  /** Everyone on the board, this many seconds before the jump. */
+  function boards(before: number, round = 0) {
+    const g = new Diving(crew(2), { rng: seeded(5), bodies: false, mishaps: false });
+    while (g.phase !== 'board') g.step(DT, []);
+    if (round) {
+      g.round = round;
+      (g as unknown as { climb(): void }).climb();
+    }
+    while (g.t < JUMP - before) g.step(DT, []);
+    const at = (lane: number) => g.players.find((p) => p.lane === lane)!;
+    const go = (p: Diver, a: Partial<Input>) => g.step(DT, g.players.map((o) => (o === p ? { ...REST, ...a } : REST)));
+    return { g, at, go };
+  }
+  it('jumping right on the count goes highest', () => {
+    const high = [-0.03, 0.15, 0.32].map((late) => {
+      const { at, go } = boards(-late);
+      go(at(0), { main: true, mainUp: true });
+      expect(at(0).place).toBe('air');
+      return at(0).start;
+    });
+    expect(high).toEqual([2, 1, 0]);
+    // During the count nothing happens yet.
+    const { at, go } = boards(1.5);
+    go(at(0), { main: true });
+    expect(at(0).place).toBe('board');
+  });
+  it('a shove makes the neighbour sway, two in a row throw off, and the stick holds against it', () => {
+    const { g, at, go } = boards(5);
+    go(at(1), { second: true, mx: 1 });
+    for (let i = 0; i < 40; i++) go(at(1), {});
+    expect(at(2).tilt).toBeGreaterThan(0.35);
+    expect(at(0).tilt).toBe(0);
+    for (let i = 0; i < 60; i++) go(at(2), { mx: at(2).tilt > 0.05 ? -1 : 0 });
+    expect(Math.abs(at(2).tilt)).toBeLessThan(0.1);
+    for (let n = 0; n < 3 && at(2).place === 'board'; n++) {
+      go(at(1), { second: true, mx: 1 });
+      for (let i = 0; i < 68; i++) go(at(1), {});
+    }
+    expect(at(2).place).not.toBe('board');
+    expect(g.log.some((e) => e.kind === 'topple')).toBe(true);
+  });
+  /** Jumps in time, holds, and lets go once it would get in straight. */
+  function leap(round: number, more: (g: Diving, p: Diver) => Partial<Input>, goal = 1) {
+    const { g, at, go } = boards(0, round);
+    const p = at(0);
+    go(p, { main: true, ...more(g, p) });
+    while (p.place === 'air') {
+      const half = Math.round((p.turn + 0.8 + 1.3 * g.left(p)) / Math.PI);
+      go(p, { mainUp: goal > 0 && p.small && half >= goal && g.crooked(p) < 0.1, ...more(g, p) });
+    }
+    return p.leaps[0]!;
+  }
+  it('held it turns, let go in time it gets in clean, held too long it is a bomb', () => {
+    const good = leap(0, () => ({}), 3);
+    expect(good).toMatchObject({ half: 3, how: 'fine', name: '1,5-facher Salto' });
+    expect(Math.min(...good.marks)).toBeGreaterThan(8);
+    const bomb = leap(0, () => ({}), 0);
+    expect(bomb.how).toBe('bomb');
+    expect(bomb.points).toBeLessThan(good.points / 2);
+  });
+  it('the harder the more points; backwards and twists are written down', () => {
+    let done = false;
+    const twist = leap(2, (_, p) => ({ mz: 1, second: p.air > 0.3 && !done && (done = true) }), 5);
+    expect(twist).toMatchObject({ half: 5, back: true, twists: 1, name: '2,5-facher Salto rückwärts mit Schraube' });
+    expect(twist.hard).toBeGreaterThan(leap(2, () => ({}), 5).hard);
+  });
+  it('the shark never belly-flops', () => {
+    const g = new Diving(crew(2).map((w) => ({ ...w, char: 3 })), { rng: seeded(3), bodies: false, mishaps: false });
+    while (g.phase !== 'board') g.step(DT, []);
+    for (const p of g.players) p.charge = 1;
+    while (g.players.some((p) => p.place !== 'water')) g.step(DT, g.players.map((p) => ({ ...REST, main: g.t > JUMP, extra: p.place === 'air' })));
+    for (const p of g.players) expect(p.leaps[0]).toMatchObject({ how: 'fine' });
+  });
+  it('people are ranked by points, and equal ones share a place', () => {
+    const g = new Diving(crew(3).map((w, i) => ({ ...w, id: i < 3 ? i + 1 : -i })), { rng: seeded(2), bodies: false });
+    g.players.forEach((p, i) => (p.total = [120, 150, 120, 200, 10, 10][i]!));
+    expect(g.result().ranks).toMatchObject([{ id: 2, place: 1, text: '150 Punkte' }, { id: 1, place: 2 }, { id: 3, place: 2 }]);
+  });
+  it('better computers win', () => {
+    let won = 0;
+    for (let s = 1; s <= 6; s++) won += dive(3, s * 19, [2, 0]).g.order()[0]!.who.team === 0 ? 1 : 0;
+    expect(won).toBeGreaterThan(4);
+  });
+});
+
 describe('what is heard', () => {
   it.each(Object.entries(TUNES) as [string, Song][])('%s: all bars are full', (_, s) => {
     const bar = s.kick.length;
@@ -623,12 +721,13 @@ describe('what is heard', () => {
     }
     expect(score(s).length).toBe(bar * 32);
   });
-  it('knows a noise, or silence on purpose, for everything that happens', () => {
+  // More than thirty whole matches
+  it('knows a noise, or silence on purpose, for everything that happens', { timeout: 30_000 }, () => {
     for (const n of Object.values(HEARD)) if (n) expect(Object.keys(NOISES)).toContain(n);
     const kinds = new Set<string>();
     for (let s = 1; s < 7; s++) for (const e of match(4, s * 7, [2, 2]).g.log) kinds.add(e.kind);
-    for (let s = 1; s < 5; s++) for (const e of [...box(4, s * 7, [2, 1]).g.log, ...ice(3, s * 7, [2, 2]).g.log, ...hoops(3, s * 7, [2, 2]).g.log, ...snow(3, s * 7, [2, 2]).g.log, ...race(s % 2 ? 'ski' : 'bike', 4, s * 7, [2, 2]).g.log]) kinds.add(e.kind);
-    expect(kinds.size).toBeGreaterThan(65);
+    for (let s = 1; s < 5; s++) for (const e of [...box(4, s * 7, [2, 1]).g.log, ...ice(3, s * 7, [2, 2]).g.log, ...hoops(3, s * 7, [2, 2]).g.log, ...snow(3, s * 7, [2, 2]).g.log, ...race(s % 2 ? 'ski' : 'bike', 4, s * 7, [2, 2]).g.log, ...dive(4, s * 7, [2, 0]).g.log]) kinds.add(e.kind);
+    expect(kinds.size).toBeGreaterThan(75);
     expect([...kinds].filter((k) => !(k in HEARD))).toEqual([]);
   });
 });

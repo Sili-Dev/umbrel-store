@@ -4,6 +4,9 @@ import { Basketball } from './basket.ts';
 import { brain as boxer } from './box.bots.ts';
 import { hall } from './box.show.ts';
 import { Boxing } from './box.ts';
+import { brain as diver } from './dive.bots.ts';
+import { pool } from './dive.show.ts';
+import { Diving } from './dive.ts';
 import { brain as skater } from './hockey.bots.ts';
 import { lake } from './hockey.show.ts';
 import { Hockey } from './hockey.ts';
@@ -37,4 +40,5 @@ export const KITS: Record<SportId, Kit<Game>> = {
   snow: kit({ make: (who, o) => new Snowfight(who, o), brain: (rng, level) => thrower(rng, level), show: village }),
   ski: kit({ make: (who, o) => new Race('ski', who, o), brain: (rng, level) => racer(rng, level), show: mountain('ski') }),
   bike: kit({ make: (who, o) => new Race('bike', who, o), brain: (rng, level) => racer(rng, level), show: mountain('bike') }),
+  dive: kit({ make: (who, o) => new Diving(who, o), brain: (rng, level) => diver(rng, level), show: pool }),
 };

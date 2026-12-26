@@ -4,6 +4,8 @@ import { brain as boxer } from '../client/games/spiele/box.bots.ts';
 import { Boxing } from '../client/games/spiele/box.ts';
 import { brain as skater } from '../client/games/spiele/hockey.bots.ts';
 import { Hockey } from '../client/games/spiele/hockey.ts';
+import { brain as diver } from '../client/games/spiele/dive.bots.ts';
+import { Diving } from '../client/games/spiele/dive.ts';
 import { DT, type Brain, type Game, type Level, type Options, type Who } from '../client/games/spiele/play.ts';
 import { brain as racer } from '../client/games/spiele/race.bots.ts';
 import { Race, type Ride } from '../client/games/spiele/race.ts';
@@ -48,4 +50,8 @@ export function snow(n: number, seed: number, levels: [Level, Level] = [1, 1], e
 export function race(kind: Ride, n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Race) => void, o: Options = {}) {
   const rng = seeded(seed);
   return run(new Race(kind, crew(n), { rng, bodies: false, ...o }), rng, racer, levels, each);
+}
+export function dive(n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Diving) => void, o: Options = {}) {
+  const rng = seeded(seed);
+  return run(new Diving(crew(n), { rng, bodies: false, ...o }), rng, diver, levels, each);
 }

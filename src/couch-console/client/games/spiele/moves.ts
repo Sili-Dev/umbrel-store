@@ -230,3 +230,54 @@ export function ride(p: Athlete & { steer: number; tuck: number; stunt: { t: num
   if (!p.ground && p.stunt?.t) return { ...a, lift, firm: 1.6, pitch: -Math.min(1, p.stunt.t / 0.62) * Math.PI * 2 };
   return { ...a, lift, firm: 1.7 };
 }
+
+/** From the board into the water. */
+export function plunge(p: Athlete & { place: string; tilt: number; tuck: number; turn: number; way: number; twist: number; wet: number }, time: number, cheer: boolean): Aim {
+  const own = p.act?.move === 'shove' ? p.act : null;
+  const a = fightAim({ ...p, vx: 0, vz: 0, air: 0, state: 'free', act: null }, time, false);
+  const s = sizes(p.char);
+  const { pose } = a;
+  const side = p.tilt;
+  if (p.place === 'water') {
+    // Treading water, or waving.
+    const w = Math.sin(time * 5 + p.who.id);
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      pose[`hand${n}`] = cheer ? [0.15, s.crown + 0.45 + Math.sin(time * 9 + k) * 0.15, k * 0.4] : [0.35 + w * k * 0.12, s.chest + 0.05, k * 0.62];
+      pose[`elbow${n}`] = [0.15, s.chest + 0.02, k * 0.45];
+      pose[`foot${n}`] = [w * k * 0.2, 0.05, k * 0.18];
+    }
+    return { ...a, firm: 1.6, pitch: p.turn ? p.turn * p.way : 0 };
+  }
+  if (p.place === 'board') {
+    // Arms out to both sides, and they row when it gets close.
+    const row = Math.sin(time * 14) * Math.min(1, Math.abs(side) * 2) * 0.3;
+    pose.chest[2] += side * 0.24;
+    pose.head[2] += side * 0.42;
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      pose[`hand${n}`] = [0.12, s.chest + 0.08 + row * k - side * k * 0.3, k * 0.7 + side * 0.2];
+      pose[`elbow${n}`] = [0.05, s.chest + 0.02, k * 0.45 + side * 0.15];
+    }
+    if (own) {
+      const k = p.chain % 2 === 1 ? -1 : 1;
+      const n = k < 0 ? 'L' : 'R';
+      const out = pulse(own.t / own.long, 0.25, 0.5, 0.5);
+      pose[`hand${n}`] = [0.15, s.chest, k * lerp(0.4, 1.35, out)];
+      pose[`elbow${n}`] = [0.05, s.chest + 0.05, k * lerp(0.35, 0.75, out)];
+      pose.head[2] += k * 0.25 * out;
+      pose.chest[2] += k * 0.2 * out;
+    }
+    return { ...a, firm: 1.8 };
+  }
+  const t = p.tuck;
+  const mix = (x: P3, y: P3): P3 => [lerp(x[0], y[0], t), lerp(x[1], y[1], t), lerp(x[2], y[2], t)];
+  // Stretched like an arrow, or knees at the chin.
+  pose.chest = mix([0, s.chest, side * 0.2], [0.16, s.chest - 0.08, 0]);
+  pose.head = mix([0, s.crown, side * 0.35], [0.36, s.crown - 0.24, 0]);
+  for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+    pose[`hand${n}`] = mix([0.06, s.crown + 0.62, k * 0.1 + side * 0.4], [0.55, s.hip + 0.02, k * 0.2]);
+    pose[`elbow${n}`] = mix([0.04, s.crown + 0.12, k * 0.3 + side * 0.3], [0.32, s.chest - 0.2, k * 0.42]);
+    pose[`knee${n}`] = mix([0, s.hip - s.thigh, k * 0.1 - side * 0.15], [0.48, s.hip + 0.1, k * 0.17]);
+    pose[`foot${n}`] = mix([-0.05, 0, k * 0.08 - side * 0.35], [0.36, s.hip - 0.3, k * 0.15]);
+  }
+  return { ...a, firm: 2.2, pitch: p.turn * p.way, twist: p.twist * Math.PI * 2 };
+}
