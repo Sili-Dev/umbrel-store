@@ -6,9 +6,11 @@ import type { Dent } from './wreck.ts';
 export const W = 22;
 export const D = 16;
 export const ROOF_DROP = 2.5;
+/** The carousel of the fair. */
+export const DISC = { x: 0, z: -10.4, r: 4.3 };
 
 export interface Block {
-  kind: 'house' | 'awning' | 'crane' | 'chunk' | 'cargo' | 'pier' | 'raft';
+  kind: 'house' | 'awning' | 'crane' | 'chunk' | 'cargo' | 'pier' | 'raft' | 'gondola';
   x: number;
   z: number;
   hx: number;
@@ -53,7 +55,7 @@ export interface Light {
   /** Seconds until it burns again; 0 is on. */
   off: number;
 }
-export type PropKind = 'taxi' | 'lamp' | 'board' | 'tank' | 'rubble' | 'crate';
+export type PropKind = 'taxi' | 'lamp' | 'board' | 'tank' | 'rubble' | 'crate' | 'horse';
 export interface Prop {
   kind: PropKind;
   x: number;

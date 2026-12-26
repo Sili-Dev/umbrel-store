@@ -4,6 +4,7 @@ import { smash } from './wreck.ts';
 import { cap, gap, JUMP, newFighter, turnTo, type Act, type Battle, type Extra, type Fighter, type Input, type Who } from './sim.ts';
 import { krakenRules } from './kraken.ts';
 import { magnaRules } from './magna.ts';
+import { jackpotRules, type Reel } from './jackpot.ts';
 import { VILLAINS, type VillainId } from './villains.ts';
 
 // What all villains have in common: a fighter like the others, only larger, and with a show in three acts.
@@ -35,10 +36,13 @@ export interface Rules {
   act(b: Battle, m: Fighter, s: Show): void;
   /** How much of a blow counts. */
   weak?(b: Battle, m: Fighter, power: string | null): number;
+  /** Something hit it; and a button was pressed while it was busy. */
+  struck?(b: Battle, m: Fighter, s: Show, dmg: number): void;
+  during?(b: Battle, m: Fighter, s: Show, i: Input): void;
   /** Whether a computer would do this now. */
   wise(b: Battle, m: Fighter, k: Extra, near: number): boolean;
 }
-export const rulesOf = (id: VillainId): Rules => (id === 'kraken' ? krakenRules : magnaRules);
+export const rulesOf = (id: VillainId): Rules => ({ magna: magnaRules, kraken: krakenRules, jackpot: jackpotRules })[id];
 
 export interface Show {
   act: 1 | 2 | 3;
@@ -62,6 +66,8 @@ export interface Show {
   fans: number;
   /** Whom it holds up in the air, for how long, and how much it takes until it lets go. */
   held: { f: Fighter; t: number; hp: number } | null;
+  /** The wheel of fortune while it turns. */
+  reel: Reel | null;
   chunks: { block: Block; hole: Hole; x: number; top: number; t: number }[];
   heroes: number;
   /** Grows while somebody stays close to her; then she bristles, and it bursts. */
@@ -78,7 +84,7 @@ export function newShow(b: Battle, who: Who, heroes: number): Show {
   Object.assign(m, { x: 0, z: -1.5, cool: 2 });
   b.fighters.push(m);
   const wait = Object.fromEntries(Object.entries(VILLAINS[b.villain].extras).map(([k, x]) => [k, x.first]));
-  return { act: 1, turn: 0, plates: 0, open: 0, ring: null, ringWait: 6, stolen: null, whip: null, whipWait: 3, leapWait: 0, wait, fan: 9, fans: 0, held: null, chunks: [], heroes, crowd: 0, pulse: 0, touch: new Map() };
+  return { act: 1, turn: 0, plates: 0, open: 0, ring: null, ringWait: 6, stolen: null, whip: null, whipWait: 3, leapWait: 0, wait, fan: 9, fans: 0, held: null, reel: null, chunks: [], heroes, crowd: 0, pulse: 0, touch: new Map() };
 }
 export const villainOf = (b: Battle) => b.fighters.find((f) => f.sort === 'villain');
 const limit = (m: Fighter, act: number) => m.max * [0.66, 0.33, 0][act - 1]!;
@@ -88,6 +94,8 @@ export function villainHurt(b: Battle, m: Fighter, dmg: number, power: string | 
   const s = b.show!;
   if (s.turn > 0) return 0;
   dmg *= rulesOf(b.villain).weak?.(b, m, power) ?? 1;
+  // The wheel stands out above the armour.
+  rulesOf(b.villain).struck?.(b, m, s, dmg);
   if (s.plates > 0) dmg *= 0.45;
   else if (s.open > 0) dmg *= 1.5;
   if (s.act < 3) dmg = Math.min(dmg, Math.max(0, m.hp - limit(m, s.act)));
@@ -98,6 +106,7 @@ export function villainHurt(b: Battle, m: Fighter, dmg: number, power: string | 
 export function villainCombo(b: Battle, m: Fighter, electric: boolean, size: number) {
   const s = b.show!;
   if (electric) rulesOf(b.villain).release(b, s);
+  rulesOf(b.villain).struck?.(b, m, s, 999);
   if (s.plates <= 0) return;
   s.plates = Math.max(0, s.plates - size);
   b.shout('plate', m.x, m.y + 4, m.z, 1.6);
@@ -271,7 +280,8 @@ export function lift(b: Battle, kind: Block['kind'], at: readonly (readonly [num
 
 export function control(b: Battle, m: Fighter, i: Input) {
   const s = b.show!;
-  if (b.over || s.turn > 0 || m.act) return;
+  if (b.over || s.turn > 0) return;
+  if (m.act) return rulesOf(b.villain).during?.(b, m, s, i);
   const face = (range: number) => {
     const e = b.aim(m, range, true);
     if (e) m.heading = turnTo(m, e);

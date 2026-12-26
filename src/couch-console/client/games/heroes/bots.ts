@@ -1,5 +1,7 @@
 import { inside } from './city.ts';
 import { SURGE } from './harbour.ts';
+import { onCarousel } from './jackpot.ts';
+import { RAIL, WHEEL } from './fair.ts';
 import { SWIRL } from './kraken.ts';
 import { rulesOf } from './show.ts';
 import { VILLAINS } from './villains.ts';
@@ -119,7 +121,7 @@ export function heroBrain(rng: Rng): Brain {
       think = 0.35 + rng() * 0.5;
       mood = rng();
       place = null;
-      const cost = (e: Fighter) => gap(f, e) + Math.abs(e.y - f.y) * 1.5 + (e.hidden > 0 ? 20 : 0) + (e.safe > 0.5 ? 8 : 0) + (e.sort === 'fan' ? 3 : 0) - (e.sort === 'villain' ? 5 : 0) + rng() * 5;
+      const cost = (e: Fighter) => gap(f, e) + Math.abs(e.y - f.y) * 1.5 + (e.hidden > 0 ? 20 : 0) + (e.safe > 0.5 ? 8 : 0) + (e.sort === 'fan' ? 3 : 0) - (e.sort === 'villain' ? (b.show?.reel ? 14 : 5) : 0) + rng() * 5;
       target = foes.map((e) => ({ e, c: cost(e) })).sort((p, q) => p.c - q.c)[0]?.e ?? null;
       if (b.mode === 'boss') {
         const down = b.fighters.find((e) => e.sort === 'hero' && e.state === 'ko' && gap(e, f) < 24 && e.t > 1 && !b.fighters.some((o) => o !== f && o !== e && o.sort === 'hero' && o.state === 'free' && gap(o, e) < gap(f, e) - 0.5));
@@ -181,7 +183,7 @@ export function heroBrain(rng: Rng): Brain {
         const a = turnTo(m, f);
         return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
       }
-      const z = b.zones.find((z) => z.wait > 0 && (z.kind === 'rift' || z.kind === 'scrapfall' || z.kind === 'arm') && z.by.team !== f.team && gap(f, z) < z.r + 0.6 && Math.abs(z.y - f.y) < 3);
+      const z = b.zones.find((z) => z.wait > 0 && (z.kind === 'rift' || z.kind === 'scrapfall' || z.kind === 'arm' || z.kind === 'coin' || z.kind === 'bomb') && z.by.team !== f.team && gap(f, z) < z.r + 0.6 && Math.abs(z.y - f.y) < 3);
       if (z && mood < 0.75) {
         const a = gap(f, z) > 0.1 ? turnTo(z, f) : f.heading;
         return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
@@ -191,7 +193,14 @@ export function heroBrain(rng: Rng): Brain {
         const a = turnTo(s, f);
         return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
       }
+      for (const x of b.shots) if ((x.kind === 'bumper' || x.kind === 'horse') && x.by.team !== f.team && !f.air && gap(x, f) < 3 && (f.x - x.x) * x.vx + (f.z - x.z) * x.vz > 0) {
+        dodge = 0.5;
+        if (rng() < 0.6) return { ...i, jump: true };
+      }
       const e = b.event;
+      const lane = e?.kind === 'coaster' ? RAIL.z : e?.kind === 'wheel' ? WHEEL.z : null;
+      if (e && lane !== null && mood < 0.75 && f.y < 2 && Math.abs(f.z - lane) < 2.5 && (e.ride === undefined || ((f.x - e.ride) * e.dir > -4 && Math.abs(f.x - e.ride) < 16))) return { ...i, mz: f.z > lane ? 1 : -1 };
+      if (e?.kind === 'carousel' && mood < 0.8 && f.y < 1 && onCarousel(f)) return { ...i, mz: 1, mx: f.x > 0 ? 0.3 : -0.3 };
       if (e?.kind === 'cargo' && mood < 0.7 && Math.abs(f.z - e.z) < 2.4 && f.y < 2 && (!e.block || ((f.x - e.block.x) * e.block.dx > 0 && Math.abs(f.x - e.block.x) < 7))) return { ...i, mz: f.z > e.z ? 1 : -1 };
       if (e?.kind === 'pier' && e.warn > 0 && e.block && inside(e.block, f.x, f.z)) return { ...i, mz: e.z < 0 ? 1 : -1 };
       if (e && e.warn > 0 && e.kind === 'subway' && Math.abs(f.z - e.z) < 3 && f.y < 2) return { ...i, mx: 0, mz: f.z > e.z ? 1 : -1 };

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.11.0"
+version: "0.12.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -42,6 +42,24 @@ releaseNotes: >-
   over soft sand and the ditch, mend leaks, or throw a colleague. If the cutter
   tips over, everybody lifts it up again. One or two players get some help, six
   or more get a second anchor. In the end there is an award for everyone.
+
+
+  New in 0.11.0: a third place for Helden unter Strom, the haunted fair. A coaster races right
+  through it, the big wheel tears itself loose and rolls across the ground, the
+  carousel goes mad and throws people off, and ghosts come out of the ghost
+  train.
+
+
+  Its villain is Don Jackpot. His wheel of fortune decides what he does next:
+  cards, falling coins, bombs, drum waves or the lucky seven. Hit him hard while
+  it turns and it tips over to the blank, and he sees stars. Whoever plays him
+  on the phone presses once more to stop the wheel. He also vanishes and turns
+  up behind you, and sends bumper cars after everybody.
+
+
+  The fair has its own dark waltz, one more tune for each of his three acts, and
+  sounds of its own. On slow computers the superhero game switches to a simpler
+  picture much sooner.
 
 
   New in 0.10.0: a second place for Helden unter Strom, the storm harbour. Cranes swing

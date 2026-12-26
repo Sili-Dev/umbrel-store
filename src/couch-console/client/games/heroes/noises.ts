@@ -402,6 +402,129 @@ export const NOISES = {
     boom(k, 0.1, 1);
     k.noise({ from: 5200, to: 240, long: 2.2, vol: 1.3 });
   },
+  // The fair and its owner
+  coaster: (k) => {
+    k.noise({ from: 220, to: 1500, q: 1.6, long: 2.4, vol: 1.3, attack: 0.9 });
+    for (let i = 0; i < 16; i++) k.noise({ type: 'bandpass', from: 700 + (i % 2) * 260, q: 5, at: i * 0.11, long: 0.05, vol: 0.9 });
+    for (const f of [698, 831, 988]) k.tone({ from: f * 0.75, to: f * 1.2, at: 0.5, long: 1.4, vol: 0.05, attack: 0.3, shake: [8, 34] });
+  },
+  rollout: (k) => {
+    for (const at of [0, 0.22, 0.5]) k.tone({ wave: 'triangle', from: 1480 - at * 900, to: 700, at, long: 0.5, vol: 0.28, attack: 0.002 });
+    k.tone({ wave: 'sawtooth', from: 210, to: 58, long: 1.8, vol: 1, attack: 0.1, mouth: 420, shake: [11, 40] });
+    boom(k, 0.7, 1.2);
+  },
+  trundle: (k) => {
+    boom(k, 0, 0.6);
+    k.tone({ wave: 'sawtooth', from: 130, to: 92, long: 0.5, vol: 0.6, mouth: 380, shake: [14, 18] });
+  },
+  rebound: (k) => {
+    boom(k, 0, 1.2);
+    for (const f of [92, 217, 349, 611]) k.tone({ wave: 'triangle', from: f, to: f * 0.96, long: 1.6, vol: 0.3, attack: 0.002 });
+  },
+  whirl: (k) => {
+    for (const [i, f] of [494, 587, 740, 988, 1175, 1480].entries()) for (const d of [1, 1.02]) k.tone({ wave: 'triangle', from: f * d, to: f * d * 1.05, at: i * 0.17, long: 0.4, vol: 0.12, attack: 0.02, shake: [9, 14] });
+    k.noise({ type: 'bandpass', from: 220, to: 1300, q: 1.6, long: 2.2, vol: 1, attack: 1.5 });
+  },
+  flung: (k) => {
+    k.noise({ type: 'bandpass', from: 500, to: 2400, q: 1.5, long: 0.4, vol: 1.1, attack: 0.08 });
+    k.tone({ from: 260, to: 720, long: 0.4, vol: 0.35 });
+  },
+  gallop: (k) => {
+    for (const at of [0, 0.09, 0.2]) k.noise({ type: 'bandpass', from: 520 - at * 700, q: 5, at, long: 0.06, vol: 1.6 });
+    k.tone({ wave: 'sawtooth', from: 900, to: 420, long: 0.5, vol: 0.2, attack: 0.05, mouth: 1300, shake: [17, 110] });
+  },
+  ghosts: (k) => {
+    for (const [i, f] of [233, 311, 370].entries()) k.tone({ from: f * 0.7, to: f * 1.6, at: i * 0.25, long: 1.7, vol: 0.26, attack: 0.5, shake: [5, 28] });
+    k.noise({ type: 'bandpass', from: 380, to: 1700, q: 5, long: 2, vol: 0.9, attack: 0.8 });
+  },
+  spook: (k) => {
+    for (const f of [415, 440, 587]) k.tone({ from: f * 1.7, to: f * 0.6, long: 0.6, vol: 0.2, attack: 0.02, shake: [13, 50] });
+    k.noise({ type: 'bandpass', from: 2400, to: 500, q: 2, long: 0.4, vol: 0.6 });
+  },
+  spin: (k) => {
+    k.tone({ wave: 'sawtooth', from: 65, to: 130, long: 0.6, vol: 0.7, mouth: 420 });
+    for (const [i, f] of [392, 466, 554].entries()) k.tone({ wave: 'triangle', from: f, at: i * 0.1, long: 0.3, vol: 0.22, attack: 0.004 });
+  },
+  /** One nail passes the hand. */
+  tock: (k) => {
+    k.noise({ type: 'bandpass', from: 1700, q: 7, long: 0.035, vol: 1.5 });
+    k.tone({ wave: 'triangle', from: 880, to: 620, long: 0.05, vol: 0.3, attack: 0.001 });
+  },
+  field: (k) => {
+    for (const f of [622, 1245, 1864]) k.tone({ wave: 'triangle', from: f, long: 0.9, vol: 0.18, attack: 0.002 });
+    k.tone({ from: 90, to: 50, long: 0.25, vol: 0.8 });
+  },
+  tilt: (k) => {
+    k.tone({ wave: 'sawtooth', from: 340, to: 90, long: 0.6, vol: 0.7, mouth: 600, shake: [18, 60] });
+    k.noise({ type: 'bandpass', from: 2200, to: 600, q: 4, long: 0.3, vol: 1.2 });
+  },
+  // He has lost: a trombone could not say it better.
+  blank: (k) => {
+    for (const [i, f] of [196, 185, 175, 131].entries()) k.tone({ wave: 'sawtooth', from: f, to: i === 3 ? 104 : f * 0.97, at: i * 0.27, long: i === 3 ? 1.1 : 0.27, vol: 0.62, attack: 0.02, mouth: 620, shake: [6, i === 3 ? 7 : 2] });
+    boom(k, 0.81, 0.8);
+  },
+  cards: (k) => {
+    for (let i = 0; i < 7; i++) k.noise({ type: 'bandpass', from: 2300 + i * 260, to: 1100, q: 3, at: i * 0.035, long: 0.07, vol: 1.1 });
+  },
+  shuffle: (k) => {
+    for (let i = 0; i < 12; i++) k.noise({ type: 'bandpass', from: 1500 + i * 110, q: 5, at: i * 0.028, long: 0.03, vol: 0.9 });
+  },
+  coins: (k) => {
+    for (let i = 0; i < 9; i++) k.tone({ wave: 'triangle', from: 1900 + ((i * 7) % 5) * 260, at: i * 0.06, long: 0.3, vol: 0.13, attack: 0.001 });
+    k.tone({ from: 70, to: 150, long: 0.6, vol: 0.5, attack: 0.3 });
+  },
+  coin: (k) => {
+    boom(k, 0, 0.5);
+    for (const f of [830, 1390, 2210]) k.tone({ wave: 'triangle', from: f, to: f * 0.985, long: 0.6, vol: 0.2, attack: 0.001 });
+  },
+  fuses: (k) => {
+    k.noise({ type: 'highpass', from: 4200, long: 1.4, vol: 0.4, attack: 0.1 });
+    for (let i = 0; i < 6; i++) k.tone({ wave: 'square', from: 740 + i * 40, at: i * 0.22, long: 0.05, vol: 0.12 });
+  },
+  bomb: (k) => {
+    boom(k, 0, 1.2);
+    k.noise({ from: 3400, to: 120, long: 0.7, vol: 1 });
+  },
+  drums: (k) => {
+    for (let i = 0; i < 4; i++) k.tone({ from: 118, to: 46, at: i * 0.19, long: 0.32, vol: 1.1 }), k.noise({ from: 800, to: 160, at: i * 0.19, long: 0.1, vol: 0.6 });
+  },
+  drumroll: (k) => {
+    for (let i = 0; i < 14; i++) k.noise({ type: 'bandpass', from: 1300, q: 1.2, at: i * 0.036, long: 0.05, vol: 0.4 + i * 0.05 });
+  },
+  poof: (k) => {
+    k.noise({ from: 2600, to: 200, long: 0.7, vol: 1.1 });
+    k.tone({ from: 700, to: 90, long: 0.35, vol: 0.5 });
+    for (const f of [1245, 1661]) k.tone({ wave: 'triangle', from: f, to: f * 1.4, at: 0.05, long: 0.4, vol: 0.12, attack: 0.002 });
+  },
+  cars: (k) => {
+    for (const f of [98, 131]) k.tone({ wave: 'square', from: f * 0.7, to: f * 1.6, long: 1.1, vol: 0.34, attack: 0.05, mouth: 700, shake: [24, 10] });
+    zap(k, 0.1, 0.4);
+    k.tone({ wave: 'square', from: 415, at: 0.25, long: 0.18, vol: 0.16 });
+  },
+  // Every bell in the house
+  jackpot: (k) => {
+    for (let i = 0; i < 18; i++) k.tone({ wave: 'triangle', from: i % 2 ? 1175 : 1480, at: i * 0.075, long: 0.16, vol: 0.2, attack: 0.001 });
+    k.tone({ wave: 'sawtooth', from: 49, to: 196, long: 1.5, vol: 0.8, mouth: 480, shake: [12, 9] });
+  },
+  payout: (k) => {
+    boom(k, 0, 1.4);
+    for (const f of [98, 146.8, 233, 311]) k.tone({ wave: 'sawtooth', from: f, long: 1.6, vol: 0.34, attack: 0.02, mouth: 900 });
+    for (let i = 0; i < 16; i++) k.tone({ wave: 'triangle', from: 1700 + ((i * 7) % 6) * 240, at: i * 0.07, long: 0.3, vol: 0.12, attack: 0.001 });
+  },
+  'act-jackpot': (k) => {
+    // He laughs, and the organ falls down the stairs.
+    for (let i = 0; i < 8; i++) k.tone({ wave: 'sawtooth', from: 235 - i * 9, to: 150 - i * 7, at: 0.25 + i * 0.2, long: 0.17, vol: 1, attack: 0.02, mouth: 640 });
+    for (const [i, f] of [784, 740, 622, 554, 466, 392, 311, 233].entries()) k.tone({ wave: 'triangle', from: f, at: i * 0.12, long: 0.35, vol: 0.2, attack: 0.02, shake: [7, 12] });
+    boom(k, 0, 1.2);
+  },
+  'whip-jackpot': (k) => {
+    k.tone({ wave: 'sawtooth', from: 80, to: 180, long: 1, vol: 0.8, mouth: 500, shake: [10, 12] });
+    k.noise({ type: 'bandpass', from: 400, to: 1600, q: 1.6, at: 1, long: 2, vol: 1.1, attack: 0.5 });
+  },
+  'sweep-jackpot': (k) => {
+    k.noise({ type: 'bandpass', from: 500, to: 2200, q: 2.4, long: 0.32, vol: 1.1, attack: 0.1 });
+    k.noise({ type: 'bandpass', from: 1500, q: 7, at: 0.2, long: 0.05, vol: 1.4 });
+  },
   'act-kraken': (k) => {
     for (const f of [41.2, 58.3, 82.4]) k.tone({ wave: 'sawtooth', from: f * 1.3, to: f, at: 0.15, long: 2.4, vol: 0.8, attack: 0.1, mouth: 340, shake: [6, 5] });
     k.noise({ type: 'bandpass', from: 420, to: 150, q: 2, at: 0.15, long: 2.2, vol: 1.2, attack: 0.2 });
@@ -419,7 +542,7 @@ export const NOISES = {
 export type NoiseName = keyof typeof NOISES;
 
 /** Where the name of what happens is not the name of the noise; null is silent. */
-export const SAME: Record<string, NoiseName | null> = { blast: 'crash', meteor: 'crash', storm: null, net: 'rope', ring: 'pull', whip: 'subway', team: 'ult', rift: null, 'force-titan': null, 'force-gamma': null, 'combo-geist': 'ghost', 'combo-albtraum': 'ghost', 'combo-marionette': 'puppet', 'combo-kokon': 'wrap', 'combo-schleuder': 'fling', 'combo-meteor': 'rumble', force: 'fling' };
+export const SAME: Record<string, NoiseName | null> = { 'pay-cards': 'cards', 'pay-coins': 'coins', 'pay-bombs': 'fuses', 'pay-drums': 'drums', 'pay-seven': 'jackpot', blast: 'crash', meteor: 'crash', storm: null, net: 'rope', ring: 'pull', whip: 'subway', team: 'ult', rift: null, 'force-titan': null, 'force-gamma': null, 'combo-geist': 'ghost', 'combo-albtraum': 'ghost', 'combo-marionette': 'puppet', 'combo-kokon': 'wrap', 'combo-schleuder': 'fling', 'combo-meteor': 'rumble', force: 'fling' };
 export function noiseFor(kind: string, id?: string): NoiseName | null {
   const own = `${kind}-${id}`;
   if (own in SAME) return SAME[own]!;

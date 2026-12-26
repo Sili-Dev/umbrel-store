@@ -66,5 +66,33 @@ export const TUNES = {
     a: { chords: 'Dm Bb Gm A', tune: 'd5.3 e5.3 f5.6 | d5.6 bb4.3 f5.3 | g5.6 d5.3 bb4.3 | a5.6 e5.6' },
     b: { chords: 'Eb Dm Eb A', tune: 'g5.6 eb5.6 | f5.6 d5.6 | bb5.6 g5.3 eb5.3 | c#5.6 e5.6' },
   },
+  // The fair: a waltz for nobody, on a music box that is running down.
+  fair: {
+    bpm: 92, loud: 0.62, lead: 'box', second: 'steam', comp: 'steam', low: 'growl', pad: 'strings', drone: 'drone', room: 0.55,
+    compBar: '....x...x...', lowBar: '1...........', kick: '............', snare: '............', hat: '............', boom: 'x...........', tick: '....x...x...',
+    a: { chords: 'Em C Am B', tune: 'b4.4 e5.4 g5.4 | f#5.2 e5.2 c5.4 g4.4 | a4.4 c5.4 e5.4 | d#5.6 b4.6' },
+    b: { chords: 'Am Em F B', tune: 'c5.4 b4.2 a4.2 e5.4 | g5.4 e5.4 b4.4 | a5.4 g5.2 f5.2 c5.4 | b4.4 d#5.4 f#5.4' },
+  },
+  // Step right up: he dances, and the ground gives a little.
+  jackpot1: {
+    bpm: 116, loud: 0.5, lead: 'steam', second: 'cello', comp: 'stab', low: 'growl', pad: 'choir', drone: 'drone', room: 0.45,
+    compBar: '....x...x...', lowBar: '1.......5...', kick: 'x...........', snare: '....x...x...', hat: '..x...x...x.', boom: 'x...........', clank: '........x...', tick: 'x.x.x.x.x.x.',
+    a: { chords: 'Gm Gm Ab D', tune: 'g4.4 bb4.2 d5.2 g5.4 | f#5.4 g5.2 d5.2 bb4.4 | c5.4 eb5.4 ab5.4 | f#5.6 d5.6' },
+    b: { chords: 'Cm Gm Ab D', tune: 'eb5.4 d5.2 c5.2 g4.4 | d5.4 bb4.4 g4.4 | ab4.4 c5.4 eb5.4 | d5.4 f#5.4 a5.4' },
+  },
+  // The one-armed bandit: iron feet, and the reels never stop.
+  jackpot2: {
+    bpm: 86, loud: 0.5, lead: 'horn', second: 'steam', comp: 'stab', low: 'growl', pad: 'choir', drone: 'drone', room: 0.5,
+    compBar: 'x...x...x.x.x...', lowBar: '1...1...1.1.5...', kick: 'x.......x.x.....', snare: none, hat: none, boom: 'x.......x.x.....', clank: '....x.......x...', tick: 'xxxxxxxxxxxxxxxx',
+    a: { chords: 'Gm Ab Gm Ab', tune: 'g4.4 g4.4 bb4.4 d5.4 | c5.6 ab4.2 eb5.8 | d5.4 bb4.4 g4.4 d5.4 | eb5.8 c5.4 ab4.4' },
+    b: { chords: 'Eb D Cm D', tune: 'g4.4 bb4.4 eb5.8 | d5.8 a4.4 f#4.4 | eb5.4 c5.4 g4.8 | a4.4 d5.4 f#5.8' },
+  },
+  // Double or nothing: the waltz runs away with him.
+  jackpot3: {
+    bpm: 182, loud: 0.48, lead: 'steam', second: 'choir', comp: 'stab', low: 'growl', pad: 'strings', room: 0.4,
+    compBar: '....x...x...', lowBar: '1...1...5...', kick: 'x...........', snare: '....x...x.x.', hat: 'x.x.x.x.x.x.', boom: 'x.......x...', clank: '....x.......',
+    a: { chords: 'Bm G Em F#', tune: 'b4.2 d5.2 f#5.4 b5.4 | a5.2 g5.2 d5.4 b4.4 | e5.2 g5.2 b5.4 g5.4 | f#5.4 c#5.4 a#4.4' },
+    b: { chords: 'Em Bm C F#', tune: 'g5.4 f#5.2 e5.2 b4.4 | f#5.4 d5.4 b4.4 | e5.4 g5.4 c5.4 | c#5.4 f#5.4 a#5.4' },
+  },
 } satisfies Record<string, Song>;
 export type TuneName = keyof typeof TUNES;

@@ -2,7 +2,7 @@ import type { Extra } from './sim.ts';
 
 // Who waits where, as far as phones and the big screen have to tell about it. The rules are in magna.ts and so on.
 
-export type VillainId = 'magna' | 'kraken';
+export type VillainId = 'magna' | 'kraken' | 'jackpot';
 export interface Button {
   label: string;
   /** Seconds until it can be done again, and until the first time. */
@@ -20,6 +20,8 @@ export interface Rogue {
   power: string;
   ult: string;
   extras: Partial<Record<Extra, Button>>;
+  /** What the button says while pressing it again ends the attack. */
+  stop?: Partial<Record<Extra, string>>;
   /** What covers it, and what one sees when that is gone. */
   shell: string;
   open: string;
@@ -41,12 +43,21 @@ export const VILLAINS: Record<VillainId, Rogue> = {
     about: 'Ein uralter Tiefseetaucher mit sechs Riesenarmen. Er packt Helden, wirft Fracht und flutet den Hafen.',
     tips: ['Hat er jemanden gepackt, schlagt auf ihn ein: Dann lässt er los.', 'Im Wasser trifft ihn Energie viel stärker.', 'Über Wellen springst du, bei Flut bist du oben schneller.'],
   },
+  jackpot: {
+    name: 'Don Jackpot', whom: 'ihn', hex: '#ffbe1a', ready: 'Dein Jackpot ist bereit!', acts: ['Hereinspaziert!', 'Der einarmige Bandit', 'Alles oder nichts'], power: 'Karten', ult: 'Jackpot',
+    extras: { spin: { label: 'Glücksrad', cool: 8, first: 4 }, trick: { label: 'Zaubertrick', cool: 10, first: 7 }, cars: { label: 'Autoscooter', cool: 12, first: 9 } },
+    stop: { spin: 'Stopp!' },
+    shell: 'Goldpanzer', open: 'Der Münzschacht steht offen! Drauf!',
+    about: 'Der Herr des Geister-Rummels. Sein Glücksrad entscheidet, was als Nächstes passiert: Karten, Münzregen, Bomben, Trommelwirbel oder die Sieben.',
+    tips: ['Dreht sich sein Glücksrad, schlagt fest auf ihn ein: Dann kippt es auf die Niete, und er sieht Sterne.', 'Solange er Sterne sieht, trifft ihn alles viel stärker.', 'Über Autoscooter und Trommelwellen springst du.'],
+  },
 };
 
-export type PlaceId = 'broadway' | 'harbour';
+export type PlaceId = 'broadway' | 'harbour' | 'fair';
 export const PLACES: Record<PlaceId, { name: string; villain: VillainId; about: string; saved: string }> = {
   broadway: { name: 'Broadway', villain: 'magna', about: 'Neonnacht mit U-Bahn, Kran und Wassertürmen', saved: 'Die Stadt ist gerettet!' },
   harbour: { name: 'Sturmhafen', villain: 'kraken', about: 'Wellen, Container und ein Frachter im Sturm', saved: 'Der Hafen ist gerettet!' },
+  fair: { name: 'Geister-Rummel', villain: 'jackpot', about: 'Achterbahn, Riesenrad und ein Karussell, das durchdreht', saved: 'Der Spuk ist vorbei!' },
 };
 /** `random` is a surprise every time. */
 export type Choice = PlaceId | 'random';
