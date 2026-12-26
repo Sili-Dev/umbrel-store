@@ -1,4 +1,4 @@
-import type { Level } from './volley.ts';
+import type { Level, Says } from './play.ts';
 
 export interface Options {
   rounds: 3 | 5 | 7;
@@ -12,12 +12,13 @@ export type SpieleView =
   | { phase: 'lobby'; char: number; opts: Options; people: number }
   | { phase: 'vote'; open: boolean[]; mine: number | null; round: number; rounds: number }
   | { phase: 'draw'; won: number | null; mine: number | null }
-  | { phase: 'how'; sport: number; char: number; team: 0 | 1 }
+  | { phase: 'how'; sport: number; char: number; team: 0 | 1 | null }
   | { phase: 'watch' }
-  | { phase: 'play'; char: number; team: 0 | 1; serve: boolean; hint: Hint; charge: number; armed: boolean }
-  | { phase: 'after'; won: boolean; score: [number, number]; got: number; star: boolean }
+  /** `team`: null where everyone is on their own. */
+  | { phase: 'play'; sport: number; char: number; team: 0 | 1 | null; says: Says; charge: number; armed: boolean }
+  /** `place`: where everyone is on their own. Then `score` is [their points, nothing]. */
+  | { phase: 'after'; won: boolean; place: number | null; score: [number, number]; got: number; star: boolean }
   | { phase: 'table'; place: number | null; points: number; left: number }
   /** `together`: how many rounds were won, if everyone was in the same team. */
   | { phase: 'final'; place: number | null; points: number; together: number | null };
-export type Hint = '' | 'serve' | 'power' | 'turn' | 'mate' | 'down';
 export const points = (n: number) => (n === 1 ? '1 Punkt' : `${n} Punkte`);

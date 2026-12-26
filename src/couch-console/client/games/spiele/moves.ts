@@ -1,21 +1,21 @@
 import type { P3 } from '../wrestle/animals.ts';
 import { aim as fightAim, lerp, pulse, type Aim } from '../wrestle/poses.ts';
 import { sizes } from '../wrestle/rig.ts';
-import type { Player } from './volley.ts';
+import type { Athlete } from './play.ts';
 
 // How the animals hold themselves while they play. Running, cheering and the specials come from the wrestling.
 
-const OWN = ['dig', 'set', 'smash', 'block', 'dive', 'toss', 'miss'] as const;
-export type OwnMove = (typeof OWN)[number];
-/** Moves whose poses the wrestling already has. */
-export type OldMove = 'zunge' | 'tauchen' | 'rutschen' | 'dusche';
+const OWN = ['dig', 'set', 'smash', 'block', 'dive', 'toss', 'miss', 'hook', 'upper', 'dodge', 'sweep', 'poke', 'check'] as const;
+type OwnMove = (typeof OWN)[number];
+/** What someone does all the time: arms up at the net, fists, gloves before the face, dizzy, a stick in both hands. */
+export type Stance = 'wall' | 'fists' | 'guard' | 'dizzy' | 'stick' | 'windup' | 'keeper';
 const isOwn = (m: string): m is OwnMove => (OWN as readonly string[]).includes(m);
 
 /** `ready`: the ball is on its way to this one. */
-export function aim(p: Player, time: number, cheer: boolean, ready: boolean): Aim {
+export function aim(p: Athlete, time: number, cheer: boolean, ready: boolean, stance: Stance | null = null): Aim {
   const { act } = p;
   const own = act && isOwn(act.move) ? act.move : null;
-  const a = fightAim({ ...p, state: 'free', act: own || !act ? null : { ...act, move: act.move as OldMove, long: 9, done: true, hit: new Set() } }, time, cheer);
+  const a = fightAim({ ...p, state: 'free', act: own || !act ? null : { ...act, move: act.move as 'punch', long: 9, done: true, hit: new Set() } }, time, cheer);
   if (cheer) return a;
   const s = sizes(p.char);
   const { pose } = a;
@@ -68,11 +68,77 @@ export function aim(p: Player, time: number, cheer: boolean, ready: boolean): Ai
       arms([0.6, s.chest - 0.2, 0.4]);
       lean(0.35);
       return a;
+    case 'hook': {
+      // Pulled back long enough to be seen.
+      const k = lerp(0, 1, (t - 0.22) / 0.12);
+      const left = p.chain % 2 === 1 ? -1 : 1;
+      const hand: P3 = [lerp(0.15, 0.85, k), s.chest + 0.2, left * lerp(0.75, -0.12, k)];
+      const elbow: P3 = [lerp(0, 0.45, k), s.chest + 0.15, left * lerp(0.6, 0.42, k)];
+      const face: P3 = [0.35, s.crown - 0.12, left * -0.16];
+      if (left > 0) Object.assign(pose, { handR: hand, elbowR: elbow, handL: face });
+      else Object.assign(pose, { handL: hand, elbowL: elbow, handR: face });
+      lean(0.2 * k);
+      return { ...a, firm: 2.4, spin: left * lerp(0.4, -0.35, k) };
+    }
+    case 'upper': {
+      const k = lerp(0, 1, (t - 0.32) / 0.13);
+      Object.assign(pose, { handR: [lerp(-0.05, 0.62, k), lerp(s.hip, s.crown + 0.35, k), lerp(0.42, 0.02, k)], elbowR: [lerp(-0.25, 0.4, k), lerp(s.hip + 0.1, s.chest + 0.15, k), 0.36], handL: [0.35, s.crown - 0.12, -0.16] });
+      lean(lerp(0.12, -0.05, k), lerp(0.24, 0, k));
+      return { ...a, firm: 2.4, spin: lerp(0.45, -0.4, k), lift: 0.12 * k };
+    }
+    case 'dodge': {
+      const k = pulse(t, 0.06, 0.18, 0.14);
+      arms([0.35, s.crown - 0.3, 0.17]);
+      lean(-0.3 * k, 0.22 * k);
+      return { ...a, firm: 2 };
+    }
+    case 'sweep':
+    case 'poke': {
+      // Both hands on the stick.
+      const k = lerp(0, 1, t / 0.1);
+      const far = own === 'poke' ? 0.75 : 0.6;
+      Object.assign(pose, { handR: [lerp(-0.25, far, k), lerp(s.chest + 0.05, s.chest - 0.3, k), lerp(0.5, -0.05, k)], elbowR: [lerp(-0.2, 0.3, k), s.chest - 0.1, 0.42], handL: [lerp(0.1, 0.4, k), s.chest - 0.05, lerp(0.2, -0.3, k)] });
+      lean(lerp(0, 0.35, k));
+      return { ...a, firm: 2.2 };
+    }
+    case 'check':
+      arms([0.35, s.chest - 0.05, 0.12], [0.3, s.chest, 0.4]);
+      lean(0.45, 0.1);
+      return { ...a, firm: 2.4, pitch: 0.25 };
     case null:
       if (act) return a;
+      if (stance === 'fists') {
+        const sway = Math.sin(time * 5 + p.who.id) * 0.03;
+        arms([0.42, s.chest + 0.12 + sway, 0.17], [0.18, s.chest - 0.12, 0.36]);
+        return a;
+      }
+      if (stance === 'guard') {
+        arms([0.4, s.crown - 0.02, 0.13], [0.3, s.chest - 0.02, 0.24]);
+        lean(0.08, 0.1);
+        return { ...a, firm: 2 };
+      }
+      if (stance === 'dizzy') {
+        const w = Math.sin(time * 7);
+        arms([0.12, s.chest - 0.35, 0.4 + w * 0.08]);
+        pose.head[2] += w * 0.16;
+        pose.chest[2] += w * 0.07;
+        lean(-0.08);
+        return { ...a, firm: 0.8 };
+      }
+      if (stance === 'stick' || stance === 'windup') {
+        const up = stance === 'windup';
+        Object.assign(pose, { handR: up ? [-0.3, s.chest + 0.1, 0.55] : [0.45, s.chest - 0.35, 0.22], elbowR: up ? [-0.25, s.chest, 0.6] : [0.12, s.chest - 0.3, 0.42], handL: up ? [0.15, s.chest, 0.25] : [0.3, s.chest - 0.1, -0.12] });
+        lean(0.2, 0.08);
+        return a;
+      }
+      if (stance === 'keeper') {
+        arms([0.35, s.chest - 0.25, 0.6], [0.1, s.chest - 0.2, 0.5]);
+        lean(0.2, 0.14);
+        return { ...a, firm: 1.8 };
+      }
       if (!p.ground) {
         // Winding up; at the net both arms go up by themselves.
-        if (p.wall) arms([0.28, s.crown + 0.6, 0.24], [0.15, s.crown + 0.15, 0.3]);
+        if (stance === 'wall') arms([0.28, s.crown + 0.6, 0.24], [0.15, s.crown + 0.15, 0.3]);
         else Object.assign(pose, { handR: [-0.3, s.crown + 0.35, 0.35], elbowR: [-0.15, s.crown, 0.5], handL: [0.5, s.crown + 0.3, -0.25], elbowL: [0.25, s.crown, -0.35] });
       } else if (ready) {
         arms([0.5, s.chest - 0.3, 0.2], [0.15, s.chest - 0.28, 0.36]);

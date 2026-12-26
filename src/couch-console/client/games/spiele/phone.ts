@@ -5,14 +5,17 @@ import { joystick, pad } from '../../lib/stick.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { CHARS } from '../wrestle/chars.ts';
 import { portrait } from '../wrestle/faces.ts';
+import type { SportId } from './play.ts';
 import { EXTRAS, SPORTS } from './sports.ts';
-import { points, type Hint, type Options, type SpieleView } from './view.ts';
+import { points, type Options, type SpieleView } from './view.ts';
 
 type Of<P extends SpieleView['phase']> = Extract<SpieleView, { phase: P }>;
-const HINTS: Record<Hint, string> = {
-  '': '', serve: 'Dein Aufschlag: Knopf halten!', power: 'Loslassen, wenn der Balken fast voll ist!', turn: 'Dein Ball!', mate: 'Jetzt ist jemand anderes dran', down: 'Uff! Gleich stehst du wieder.',
-};
 const TEAM = ['Rot', 'Blau'];
+/** What someone can do, in the words of the sport. */
+const special = (char: number, sport: number) => {
+  const id: SportId = SPORTS[sport]!.id;
+  return { name: EXTRAS[char]!.name[id], what: EXTRAS[char]![id] };
+};
 
 export default function create(ctx: PhoneCtx): PhoneGame {
   let stick = { x: 0, z: 0 };
@@ -41,23 +44,25 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   function controls(v: Of<'play'>) {
     const left = joystick('Laufen und zielen', () => push());
     stick = left.at;
-    const ball = pad('hit', 'Ball', key('ball'), key('up'));
-    const jump = pad('jump', 'Sprung', key('jump'));
-    const extra = pad('extra', EXTRAS[v.char]!.name, key('extra'));
+    const main = pad('hit', v.says.main, key('main'), key('mainUp'));
+    const second = pad('jump', v.says.second, key('second'), key('secondUp'));
+    const name = special(v.char, v.sport).name;
+    const extra = pad('extra', name, key('extra'));
     extra.el.prepend(h('i.fill'), face(v.char));
     const hint = h('p.hint', { 'aria-live': 'polite' });
-    ctx.root.replaceChildren(h(`div.gloves.sporty.team${v.team}`, null, left.el, h('div.keys', null, extra.el, jump.el, ball.el), hint));
-    let was: Hint = '';
-    return (v: Of<'play'>) => {
-      ball.set(v.serve ? 'Aufschlag' : 'Ball');
-      ball.el.classList.toggle('glow', v.hint === 'turn' || v.serve);
-      extra.el.style.setProperty('--full', `${v.armed ? 100 : v.charge}%`);
-      extra.el.classList.toggle('glow', v.charge >= 100 && !v.armed);
-      const text = v.hint ? HINTS[v.hint] : v.armed ? `${EXTRAS[v.char]!.name}: beim nächsten Ball übers Netz!` : v.charge >= 100 ? 'Dein Extra ist bereit!' : `Du spielst für Team ${TEAM[v.team]}`;
+    ctx.root.replaceChildren(h(`div.gloves.sporty${v.team === null ? '' : `.team${v.team}`}`, null, left.el, h('div.keys', null, extra.el, second.el, main.el), hint));
+    let was = '';
+    return ({ says, charge, armed, team }: Of<'play'>) => {
+      main.set(says.main);
+      second.set(says.second);
+      main.el.classList.toggle('glow', says.glow);
+      extra.el.style.setProperty('--full', `${armed ? 100 : charge}%`);
+      extra.el.classList.toggle('glow', charge >= 100 && !armed);
+      const text = says.hint || (armed ? `${name}: beim nächsten Schuss!` : charge >= 100 ? 'Dein Extra ist bereit!' : team === null ? '' : `Du spielst für Team ${TEAM[team]}`);
       if (hint.textContent !== text) hint.textContent = text;
-      hint.classList.toggle('loud', ['turn', 'serve', 'power'].includes(v.hint));
-      if (v.hint !== was && (v.hint === 'turn' || v.hint === 'serve')) navigator.vibrate?.(v.hint === 'serve' ? 120 : 35);
-      was = v.hint;
+      hint.classList.toggle('loud', says.loud);
+      if (says.loud && says.hint !== was) navigator.vibrate?.(35);
+      was = says.loud ? says.hint : '';
     };
   }
 
@@ -68,7 +73,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const choice = (name: string, list: [string, boolean, Partial<Options>][]) => [h('h2', null, name), h('div.picks', { role: 'group', 'aria-label': name }, list.map(([label, on, o]) => h('button', { 'aria-pressed': String(on), onclick: set(o) }, label)))];
     const { opts } = v;
     const page = h('div.closet', null,
-      h('section.me', null, face(v.char, '.large'), h('div', null, h('h1', null, c.name), h('p', null, h('b', null, `${EXTRAS[v.char]!.name}: `), EXTRAS[v.char]!.volley))),
+      h('section.me', null, face(v.char, '.large'), h('div', null, h('h1', null, c.name), h('ul.tricks', null, SPORTS.map((s, i) => h('li', null, h('b', null, `${special(v.char, i).name}: `), special(v.char, i).what))))),
       h('div.crew', { role: 'group', 'aria-label': 'Figur' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, face(i)))),
       ...(leader ? [
         ...choice('Runden', ([3, 5, 7] as const).map((n) => [String(n), opts.rounds === n, { rounds: n }])),
@@ -77,7 +82,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
         ...(v.people > 1 && v.people <= 4 ? choice('Teams', [['Gegeneinander', !opts.together, { together: false }], ['Alle zusammen', opts.together, { together: true }]]) : []),
       ] : []),
       h('h2', null, 'So geht’s'),
-      h('ul.combos', null, SPORTS[0]!.how.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('b', null, ''), h('small', null, what)))),
+      ...SPORTS.filter((s) => s.ready).flatMap((s) => [h('h3', null, s.name), h('ul.combos', null, s.how.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('b', null, ''), h('small', null, what))))]),
     );
     ctx.root.replaceChildren(page, h('div.ready', null, leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, 'Spiele starten') : h('p', null, 'Gleich geht es los.')));
     page.scrollTop = at;
@@ -95,11 +100,11 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       case 'draw':
         return page(h('h1', null, v.won === null ? 'Das Los entscheidet …' : `${SPORTS[v.won]!.name}!`), v.won !== null && v.mine === v.won ? h('p.big', null, 'Dein Los hat gewonnen.') : null);
       case 'how':
-        return page(face(v.char, '.medal'), h('h1', null, `Team ${TEAM[v.team]}`), h('p.big', null, `${EXTRAS[v.char]!.name}: ${EXTRAS[v.char]!.volley}`), next(leader, 'Los geht’s'));
+        return page(face(v.char, '.medal'), h('h1', null, v.team === null ? 'Alle gegen alle' : `Team ${TEAM[v.team]}`), h('p.big', null, `${special(v.char, v.sport).name}: ${special(v.char, v.sport).what}`), next(leader, 'Los geht’s'));
       case 'watch':
         return page(h('div.bob', null, pawn(ctx.me.color)), h('p.big', null, 'Die Runde läuft schon.'), h('p', null, 'Bei der nächsten bist du dabei.'));
       case 'after':
-        return page(h('h1', null, v.won ? 'Gewonnen!' : 'Diesmal nicht!'), h('p.big', null, `${v.score[0]}:${v.score[1]}`), h('p', null, `Du bekommst ${points(v.got)}${v.star ? ', einen davon für die Glanzleistung' : ''}.`));
+        return page(h('h1', null, v.won ? 'Gewonnen!' : v.place ? `Platz ${v.place}` : 'Diesmal nicht!'), h('p.big', null, v.place ? `${points(v.score[0])} im Ring` : `${v.score[0]}:${v.score[1]}`), h('p', null, `Du bekommst ${points(v.got)}${v.star ? ', einen davon für die Glanzleistung' : ''}.`));
       case 'table':
         return page(h('h1', null, v.place ? `Platz ${v.place}` : 'Willkommen!'), h('p.big', null, points(v.points)), h('p', null, v.left === 1 ? 'Noch eine Runde.' : `Noch ${v.left} Runden.`), next(leader, 'Weiter'));
       case 'final':

@@ -7,17 +7,18 @@ import { CHARS } from '../wrestle/chars.ts';
 import { portrait } from '../wrestle/faces.ts';
 import { Band } from '../wrestle/music.ts';
 import { cleanStick } from '../wrestle/sim.ts';
-import { brain } from './bots.ts';
 import { draw, lots, mix, open, Table, teamSize, VOTE_TIME } from './evening.ts';
+import { KITS } from './kits.ts';
 import { Ears } from './noises.ts';
+import { athlete, COUNTDOWN, DT, idle, REST, type Athlete, type Brain, type Game, type Input, type Who } from './play.ts';
+import { TEAMS } from './show.ts';
 import { SPORTS } from './sports.ts';
-import { Stage, TEAMS } from './stage.ts';
+import { LINE, Stage } from './stage.ts';
 import { TUNES } from './tunes.ts';
-import { points, type Hint, type Options, type SpieleView } from './view.ts';
-import { DT, REST, Volley, type Input, type Player, type Who } from './volley.ts';
+import { points, type Options, type SpieleView } from './view.ts';
 
 const MAX = 8;
-const KEYS = ['ball', 'up', 'jump', 'extra'] as const;
+const KEYS = ['main', 'mainUp', 'second', 'secondUp', 'extra'] as const;
 type Key = (typeof KEYS)[number];
 const LEVELS = ['gemütlich', 'sportlich', 'gnadenlos'];
 const BOTS = ['Knut', 'Olga', 'Hansi', 'Frieda', 'Emil', 'Trude', 'Willi', 'Berta'];
@@ -39,7 +40,14 @@ export default function create(ctx: HostCtx): HostGame {
   let phase: SpieleView['phase'] = 'lobby';
   /** Seconds in this phase. */
   let t = 0;
-  let game: Volley;
+  let game: Game | null = null;
+  /** Those who stand in the lobby and at the end. */
+  let people: Athlete[] = [];
+  let time = 0;
+  /** Everyone is in the same team this round. */
+  let coop = false;
+  /** The countdown was there; now it says that it starts. */
+  let start = false;
   let table = new Table();
   let votes = new Map<number, number>();
   let sport = 0;
@@ -49,7 +57,7 @@ export default function create(ctx: HostCtx): HostGame {
   let wins: number | null = 0;
   let gains = new Map<number, number>();
   let star: number | null = null;
-  let minds: ReturnType<typeof brain>[] = [];
+  let minds: Brain[] = [];
   const pads = new Map<number, { x: number; z: number; keys: Key[] }>();
   const sent = new Map<number, string>();
   let shown = '';
@@ -105,17 +113,16 @@ export default function create(ctx: HostCtx): HostGame {
   /** People in one or two rows before the court, looking at the sofa. */
   function line(ids: number[]) {
     const who = ids.map((id, i): Who => ({ id, name: person(id)?.name ?? '?', color: person(id)?.color ?? 0, human: true, char: charOf(id), team: (i % 2) as 0 | 1 }));
-    game = new Volley(who, { mishaps: false });
+    people = who.map(athlete);
+    game = null;
     const rows = who.length > 4 ? 2 : 1;
     const per = Math.ceil(who.length / rows);
-    game.players.forEach((p, i) => {
+    people.forEach((p, i) => {
       const row = Math.floor(i / per);
       const inRow = row ? who.length - per : per;
-      Object.assign(p, { x: ((i % per) - (inRow - 1) / 2) * 2.7 + (rows > 1 && !row ? 0.7 : 0), z: game.wide + (rows === 1 || row ? 2.4 : 0.4), heading: Math.PI / 2 });
+      Object.assign(p, { x: ((i % per) - (inRow - 1) / 2) * 2.7 + (rows > 1 && !row ? 0.7 : 0), z: LINE + (rows === 1 || row ? 2.4 : 0.4), heading: Math.PI / 2 });
     });
-    stage.lobby = true;
-    stage.aside = false;
-    stage.load(game, true);
+    stage.lineup(people);
   }
 
   // ---- Lobby ----
@@ -186,69 +193,83 @@ export default function create(ctx: HostCtx): HostGame {
   // ---- A round ----
 
   function toHow() {
-    const people = here();
-    if (!people.length) return toLobby();
-    const ids = people.map((p) => p.id);
-    const coop = united(ids.length);
+    const list = here();
+    if (!list.length) return toLobby();
+    const s = SPORTS[sport]!;
+    const ids = list.map((p) => p.id);
+    coop = united(ids.length);
     const teams: [number[], number[]] = coop ? [ids, []] : mix(ids, table.points, Math.random);
-    const size = coop ? Math.max(2, ids.length) : teamSize(ids.length);
-    const colors = PAWNS.map((_, i) => i).filter((c) => !people.some((p) => p.color === c));
+    // On their own people only need someone if one is left over; together everyone meets several computers.
+    const size: [number, number] = s.single ? (coop ? [ids.length, Math.max(3, ids.length)] : [Math.ceil(ids.length / 2), Math.ceil(ids.length / 2)]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
+    const colors = PAWNS.map((_, i) => i).filter((c) => !list.some((p) => p.color === c));
     const beasts = CHARS.map((_, i) => i).filter((c) => !ids.some((id) => charOf(id) === c)).sort(() => Math.random() - 0.5);
     let bots = 0;
     const who: Who[] = [];
     for (const team of [0, 1] as const) {
       for (const id of teams[team]) who.push({ id, name: person(id)!.name, color: person(id)!.color, human: true, char: charOf(id), team });
-      for (let i = teams[team].length; i < size; i++, bots++) who.push({ id: -1 - bots, name: BOTS[bots]!, color: colors[bots % colors.length] ?? bots, human: false, char: beasts[bots] ?? bots, team });
+      for (let i = teams[team].length; i < size[team]; i++, bots++) who.push({ id: -1 - bots, name: BOTS[bots]!, color: colors[bots % colors.length] ?? bots, human: false, char: beasts[bots] ?? bots, team });
     }
-    game = new Volley(who, { mishaps: opts.mishaps });
-    minds = game.players.map(() => brain(Math.random, opts.level));
-    stage.lobby = false;
-    stage.load(game);
-    ears.follow(game);
+    const kit = KITS[s.id];
+    const g = (game = kit.make(who, { mishaps: opts.mishaps, together: coop }, opts.level));
+    minds = g.players.map(() => kit.brain(Math.random, opts.level, ids.length === 1));
+    stage.play(g, kit.show);
+    ears.follow(g);
     band.song(null);
     pads.clear();
     go('how');
-    const s = SPORTS[sport]!;
-    const side = (k: 0 | 1) => h('div.squad', { style: { '--hex': TEAMS[k].hex } }, h('b', null, `Team ${TEAMS[k].name}`), h('span', null, game.team(k).map((p) => p.who.name).join(', ')));
+    const names = (l: Who[]) => h('span', null, l.map((w) => w.name).join(', '));
+    const side = (k: 0 | 1) => h('div.squad', { style: { '--hex': TEAMS[k].hex } }, h('b', null, `Team ${TEAMS[k].name}`), names(who.filter((w) => w.team === k)));
     panel.className = 'panel howto';
-    panel.replaceChildren(h('h1', null, s.name), h('div.squads', null, side(0), side(1)), h('ol', null, s.how.map(([key, what]) => h('li', null, h('kbd', null, key), h('span', null, what)))), h('p', null, 'Wer den Stick loslässt, läuft von selbst zum Ring.'));
+    panel.replaceChildren(h('h1', null, s.name), h('div.squads', null, own() ? h('div.squad', { style: { '--hex': s.hex } }, h('b', null, 'Alle gegen alle'), names(who)) : [side(0), side(1)]), h('ol', null, s.how.map(([key, what]) => h('li', null, h('kbd', null, key), h('span', null, what)))), h('p', null, s.legs));
   }
+  /** Nobody is in a team. */
+  const own = () => SPORTS[sport]!.single && !coop;
   function toPlay() {
     known.add(sport);
     last = sport;
-    band.song('volley');
+    band.song(SPORTS[sport]!.id);
     rest = 0;
+    start = false;
     go('play');
     shown = '';
     panel.className = 'panel board';
-    showScore();
+    showBoard();
   }
-  function showScore() {
-    const key = JSON.stringify([game.score, game.phase, game.hot, game.rally > 5 ? game.rally : 0]);
+  function showBoard() {
+    const b = game!.board();
+    const key = JSON.stringify(b);
     if (key === shown) return;
     shown = key;
-    const mp = ([0, 1] as const).filter((k) => game.phase !== 'over' && game.matchPoint(k));
-    const why = game.phase === 'point' ? `${game.point!.why === 'Punkt!' ? 'Punkt' : game.point!.why.replace('!', '.')} ${game.point!.why === 'Punkt!' ? 'für' : 'Punkt für'} ${TEAMS[game.point!.team].name}` : mp.length ? 'Matchball!' : game.rally > 5 ? `${game.rally} Berührungen${game.hot ? ': heißer Ball!' : ''}` : '';
-    panel.replaceChildren(h('div.points', null, ([0, 1] as const).map((k) => h('span', { style: { '--hex': TEAMS[k].hex } }, h('small', null, TEAMS[k].name), h('b', null, game.score[k])))), ...(why ? [h('p', null, why)] : []));
+    const clock = b.clock === null ? null : h('span.clock', null, `${Math.floor(b.clock / 60)}:${String(b.clock % 60).padStart(2, '0')}`);
+    const score = b.score?.map((n, k) => h('span', { style: { '--hex': TEAMS[k]!.hex } }, h('small', null, TEAMS[k]!.name), h('b', null, n)));
+    panel.replaceChildren(h('div.points', null, score ? [score[0]!, clock, score[1]!] : clock), ...(b.note ? [h('p', null, b.note)] : []));
   }
   function toAfter() {
-    const w = game.winner!;
-    const ids = (k: 0 | 1) => game.team(k).filter((p) => p.who.id > 0).map((p) => p.who.id);
-    const [win, lose] = [ids(w), ids(w ? 0 : 1)];
-    const best = game.star();
-    star = best && best.who.id > 0 ? best.who.id : null;
-    table.team(win, lose, star);
-    wins = wins === null || (win.length && lose.length) ? null : wins + (win.length ? 1 : 0);
-    gains = new Map([...win.map((id) => [id, 3] as const), ...lose.map((id) => [id, 1] as const)]);
+    const r = game!.result();
+    star = r.star && r.star.id > 0 ? r.star.id : null;
+    panel.className = 'panel after';
+    const shine = r.star ? [h('p', null, `Glanzleistung: ${r.star.name} mit ${r.star.did}`)] : [];
+    if (r.ranks) {
+      table.single(r.ranks, star);
+      wins = null;
+      gains = new Map(r.ranks.map(({ id, place }) => [id, Math.max(1, 4 - place)]));
+      const first = r.ranks.filter((x) => x.place === 1).map((x) => person(x.id)?.name ?? '?');
+      panel.replaceChildren(h('h1', { style: { color: 'var(--sun)' } }, `${first.join(' und ')} ${first.length > 1 ? 'gewinnen' : 'gewinnt'}!`),
+        h('p.ranks', null, r.ranks.map((x) => h('span', { style: { '--pawn': pawnHex(person(x.id)?.color ?? 0) } }, h('b', null, `${x.place}.`), ` ${person(x.id)?.name ?? '?'}: ${x.points}`))), ...shine);
+    } else {
+      const w = r.winner!;
+      const ids = (k: 0 | 1) => game!.players.filter((p) => p.who.team === k && p.who.id > 0).map((p) => p.who.id);
+      const [win, lose] = [ids(w), ids(w ? 0 : 1)];
+      table.team(win, lose, star);
+      wins = wins === null || (win.length && lose.length) ? null : wins + (win.length ? 1 : 0);
+      gains = new Map([...win.map((id) => [id, 3] as const), ...lose.map((id) => [id, 1] as const)]);
+      panel.replaceChildren(h('h1', { style: { color: TEAMS[w].hex } }, `Team ${TEAMS[w].name} gewinnt ${Math.max(...r.score)}:${Math.min(...r.score)}!`), ...shine);
+    }
     if (star !== null) gains.set(star, gains.get(star)! + 1);
     save();
     band.song(null);
     if (sound.desk) band.jingle(sound.desk, 'round');
     go('after');
-    const { kills, saves, blocks, aces } = best?.deeds ?? { kills: 0, saves: 0, blocks: 0, aces: 0 };
-    const did = [[kills, 'Punkt', 'Punkte'], [aces, 'Ass', 'Asse'], [blocks, 'Block', 'Blocks'], [saves, 'Rettung', 'Rettungen']].filter(([n]) => n).map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ');
-    panel.className = 'panel after';
-    panel.replaceChildren(h('h1', { style: { color: TEAMS[w].hex } }, `Team ${TEAMS[w].name} gewinnt ${Math.max(...game.score)}:${Math.min(...game.score)}!`), ...(best ? [h('p', null, `Glanzleistung: ${best.who.name} mit ${did}`)] : []));
   }
 
   const rows = () => h('ol', null, table.sorted().map((r, i) => {
@@ -271,7 +292,7 @@ export default function create(ctx: HostCtx): HostGame {
     if (sound.desk) band.jingle(sound.desk, 'champion');
     ctx.save(null);
     line((wins === null ? best.slice(0, 3) : best).map((r) => r.id));
-    if (wins === null) stage.podium(game.players.map((p, i) => Object.assign(p, PODIUM[i], { z: game.wide + 2.4 }) && { x: p.x, y: p.y, z: p.z }));
+    if (wins === null) stage.podium(people.map((p, i) => Object.assign(p, PODIUM[i], { z: LINE + 2.4 }) && { x: p.x, y: p.y, z: p.z }));
     stage.aside = true;
     go('final');
     const first = best.filter((r) => table.place(r.id) === 1).map((r) => person(r.id)!.name);
@@ -281,12 +302,12 @@ export default function create(ctx: HostCtx): HostGame {
 
   // ---- Every picture ----
 
-  function read(p: Player, i: number): Input {
-    if (!p.who.human) return minds[i]!(game, p);
+  function read(p: Athlete, i: number): Input {
+    if (!p.who.human) return minds[i]?.(game!, p) ?? REST;
     const q = pads.get(p.who.id);
     if (!q) return { ...REST, help: true };
     const key = q.keys.shift();
-    return { mx: q.x, mz: q.z, ball: key === 'ball', up: key === 'up', jump: key === 'jump', extra: key === 'extra', help: true };
+    return { ...REST, mx: q.x, mz: q.z, help: true, ...(key && { [key]: true }) };
   }
   function beat(left: number) {
     const n = Math.ceil(left);
@@ -329,28 +350,30 @@ export default function create(ctx: HostCtx): HostGame {
         if (t > TABLE) toVote();
     }
 
-    if (phase === 'play' || phase === 'after') {
-      // The smash that may decide it, in slow motion.
-      const slow = game.drama > 0 || (phase === 'after' && t < 1) ? 0.4 : 1;
-      game.drama = Math.max(0, game.drama - dt);
-      for (rest += dt * slow; rest >= DT; rest -= DT) game.step(DT, phase === 'play' ? game.players.map(read) : []);
+    const g = game;
+    if (g && (phase === 'play' || phase === 'after')) {
+      // What may decide it is seen in slow motion.
+      const slow = g.drama > 0 || (phase === 'after' && t < 1) ? 0.4 : 1;
+      g.drama = Math.max(0, g.drama - dt);
+      for (rest += dt * slow; rest >= DT; rest -= DT) g.step(DT, phase === 'play' ? g.players.map(read) : []);
       if (phase === 'play') {
-        showScore();
-        const left = game.phase === 'ready' ? Math.ceil(3 - game.t) : 0;
-        const text = left > 0 ? String(left) : game.phase === 'serve' && game.rallies === 1 && game.t < 0.8 ? 'Los!' : '';
+        showBoard();
+        const wait = g.phase === 'ready';
+        start = wait || (start && g.t < 0.8);
+        const text = wait ? String(Math.max(1, Math.ceil(COUNTDOWN - g.t))) : start ? 'Los!' : '';
         if (count.textContent !== text) {
           count.textContent = text;
           if (text) ears.say(sound.desk, text === 'Los!' ? 'whistle' : 'tick');
         }
-        if (game.phase === 'over' && game.t > 1.4) toAfter();
+        if (g.done) toAfter();
       }
-    } else for (rest += dt; rest >= DT; rest -= DT) game.idle(DT, (p) => phase === 'final' && (wins === null ? table.place(p.who.id) === 1 : wins * 2 > table.round));
+    } else for (rest += dt; rest >= DT; rest -= DT) idle(g?.players ?? people, DT, (time += DT), (p) => phase === 'final' && (wins === null ? table.place(p.who.id) === 1 : wins * 2 > table.round));
     ears.listen(sound.desk);
-    if (sound.desk) band.tick(sound.desk, phase === 'play' && (game.hot || game.matchPoint(0) || game.matchPoint(1)) ? 1.15 : 1);
+    if (sound.desk) band.tick(sound.desk, phase === 'play' && g?.wild ? 1.15 : 1);
     stage.render(dt, rest / DT);
 
-    if (phase !== 'play') return;
-    for (const p of game.players) {
+    if (phase !== 'play' || !g) return;
+    for (const p of g.players) {
       const { id } = p.who;
       if (id < 0) continue;
       const v = JSON.stringify(viewFor(id));
@@ -360,12 +383,6 @@ export default function create(ctx: HostCtx): HostGame {
     }
   }
 
-  function hintFor(p: Player): Hint {
-    if (game.phase === 'serve' && p === game.server) return game.power === null ? 'serve' : 'power';
-    if (p.state === 'down') return 'down';
-    if (p === game.turn) return 'turn';
-    return game.phase === 'rally' && game.ball.by === p && game.touches ? 'mate' : '';
-  }
   function viewFor(id: number): SpieleView {
     const place = table.place(id);
     const row = table.sorted().find((r) => r.id === id);
@@ -382,10 +399,15 @@ export default function create(ctx: HostCtx): HostGame {
       case 'final':
         return { phase, place, points: row?.points ?? 0, together: wins };
     }
-    if (!p) return { phase: 'watch' };
-    if (phase === 'how') return { phase, sport, char: p.who.char, team: p.who.team };
-    if (phase === 'after') return { phase, won: game.winner === p.who.team, score: p.who.team ? [game.score[1], game.score[0]] : game.score, got: gains.get(id) ?? 0, star: star === id };
-    return { phase: 'play', char: p.who.char, team: p.who.team, serve: game.phase === 'serve' && p === game.server, hint: hintFor(p), charge: Math.floor(p.charge * 20) * 5, armed: !!p.armed };
+    if (!p || !game) return { phase: 'watch' };
+    const team = own() ? null : p.who.team;
+    if (phase === 'how') return { phase, sport, char: p.who.char, team };
+    if (phase === 'after') {
+      const r = game.result();
+      const mine = r.ranks?.find((x) => x.id === id);
+      return { phase, won: mine ? mine.place === 1 : r.winner === p.who.team, place: mine?.place ?? null, score: mine ? [mine.points, 0] : p.who.team ? [r.score[1], r.score[0]] : r.score, got: gains.get(id) ?? 0, star: star === id };
+    }
+    return { phase: 'play', sport, char: p.who.char, team, says: game.says(p), charge: Math.floor(p.charge * 20) * 5, armed: !!p.armed };
   }
 
   // After a reload of the big screen the evening goes on with the next vote.
@@ -444,20 +466,20 @@ export default function create(ctx: HostCtx): HostGame {
         if (m.t === 'again') toLobby();
         if (m.t === 'menu') ctx.end();
       }
-      if (phase !== 'play' || !game.players.some((p) => p.who.id === id)) return;
+      if (phase !== 'play' || !game?.players.some((p) => p.who.id === id)) return;
       let p = pads.get(id);
       if (!p) pads.set(id, (p = { x: 0, z: 0, keys: [] }));
       if (m.t === 'stick') {
         const s = cleanStick(d);
         if (s) [p.x, p.z] = s;
       }
-      if (m.t === 'key' && KEYS.includes(m.b as Key) && p.keys.length < 4) p.keys.push(m.b as Key);
+      if (m.t === 'key' && KEYS.includes(m.b as Key) && p.keys.length < 8) p.keys.push(m.b as Key);
     },
     playersChanged() {
       if (phase === 'lobby') return showLobby();
       for (const id of votes.keys()) if (!person(id)) votes.delete(id);
       if (phase === 'vote') showVote();
-      if (phase === 'how' || phase === 'play') for (const { who } of game.players) {
+      if (phase === 'how' || phase === 'play') for (const { who } of game?.players ?? []) {
         if (who.id < 0) continue;
         // A phone that is away leaves its animal to the computer.
         who.human = !!person(who.id)?.connected;

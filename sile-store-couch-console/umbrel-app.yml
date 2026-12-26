@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.8.0"
+version: "0.9.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -22,16 +22,36 @@ description: >-
   against everyone or all together against the villain Magna Carta, with powers
   that combine and ultimates charged at the lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
-  votes on the phone, every vote is a lot, and one lot is drawn. The first sport
-  is beach volleyball.
+  votes on the phone, every vote is a lot, and one lot is drawn: beach
+  volleyball, boxing or ice hockey.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Helden unter Strom feels livelier. Hold the attack or power button to charge
-  it: the longer you hold, the harder it hits, and a fully charged power gets an
+  Two new sports in Wabbel-Spiele: boxing and ice hockey.
+
+
+  Boxing is one against one, in up to four rings at the same time and with
+  someone new in each of three fights. Straight punches, hooks and uppercuts,
+  a guard that parries at the right moment, and a count to eight that you can
+  cut short by pressing in time.
+
+
+  Ice hockey is played on a frozen lake, two against two up to four against
+  four, with computers in goal. Pass, wind up for a slap shot, or hit a pass
+  the moment it arrives. Far from the puck you can also be rude to each other.
+  If the other one answers, there is a scuffle, and the loser has to sit on the
+  penalty bench.
+
+
+  In volleyball the running assistant holds back: it waits longer, walks slowly
+  and only ever helps you to your own ball.
+
+
+  New in 0.8.0: Helden unter Strom feels livelier. Hold the attack or
+  power button to charge it: the longer you hold, the harder it hits, and a fully charged power gets an
   extra. A good hit makes you lose the charge. Every hero now has their own
   weight: Gammageddon is slow to start, turn and strike but hard to push away,
   while Black Venom and Webstrike are quick and light. Each hero stands, runs
@@ -49,21 +69,6 @@ releaseNotes: >-
   and has three attacks of her own: a quake, a pull and a rain of scrap. After
   each battle the winners stand on a podium next to a table with everybody's
   numbers and an award for each player, also on the phone.
-
-
-  New in 0.7.0: Wabbel-Spiele, summer and winter sports with the wobbly animals.
-  Before each round everyone votes on the phone. Every vote is a lot, and one
-  lot is drawn, so the more of you want a sport, the likelier it gets played.
-  It starts with beach volleyball for 1 to 8 players: hit the ball when the ring
-  closes, smash, block, and use the special move of your animal. Computers fill
-  up the teams, and gulls, gusts and a melon get in the way unless you switch
-  them off. Boxing and ice hockey come next.
-
-
-  New in 0.6.1: Open pages now notice an update and load the new version by
-  themselves: phones at once, the big screen as soon as no game is running.
-  Pages that have been open since before 0.6.1 need to be reloaded by hand one
-  last time.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

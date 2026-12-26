@@ -21,5 +21,19 @@ export const TUNES = {
     a: { chords: 'C F G C', tune: 'e5.3 g5.3 c6.2 b5.2 g5.2 e5.4 | f5.3 a5.3 c6.2 a5.4 f5.4 | g5.3 b5.3 d6.2 b5.2 g5.2 d5.4 | e5.3 d5.3 c5.2 g5.6 -.2' },
     b: { chords: 'Am F C G', tune: 'c6.3 a5.3 e5.2 a5.4 c6.4 | a5.3 f5.3 c5.2 f5.4 a5.4 | g5.3 e5.3 c5.2 e5.4 g5.4 | b5.3 a5.3 g5.2 d5.6 -.2' },
   },
+  // Brass and stomping, like walking into the ring.
+  boxen: {
+    bpm: 108, lead: 'organ', second: 'lead', comp: 'pluck', low: 'tuba',
+    compBar: '..x...x...x...x.', lowBar: '1..1....1..1.5..', kick: 'x..x....x..x....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx',
+    a: { chords: 'Am F G Am', tune: 'a4.2 a4.2 -.2 c5.2 e5.4 d5.4 | c5.2 c5.2 -.2 a4.2 f4.4 a4.4 | b4.2 b4.2 -.2 d5.2 g5.4 d5.4 | e5.3 d5.1 c5.2 b4.2 a4.6 -.2' },
+    b: { chords: 'F G Am E', tune: 'f5.4 c5.4 f5.6 -.2 | g5.4 d5.4 g5.6 -.2 | a5.3 g5.1 e5.4 c5.4 e5.4 | g#5.4 e5.4 b4.6 -.2' },
+  },
+  // The organ of an ice stadium.
+  hockey: {
+    bpm: 138, swing: 0.1, lead: 'organ', second: 'chime', comp: 'accordion', low: 'bass',
+    compBar: '..x...x...x...x.', lowBar: '1...5...1...5...', kick: 'x...x...x...x...', snare: '....x.......x..x', hat: '..x...x...x...x.',
+    a: { chords: 'C C F G', tune: 'c5.2 e5.2 g5.4 e5.4 g5.4 | c6.3 b5.1 a5.2 g5.2 e5.6 -.2 | a5.2 f5.2 c5.4 f5.4 a5.4 | g5.2 a5.2 b5.4 d6.6 -.2' },
+    b: { chords: 'Am F G C', tune: 'c6.4 a5.2 e5.2 a5.6 -.2 | a5.4 f5.2 c5.2 f5.6 -.2 | b5.4 g5.2 d5.2 g5.4 b5.4 | c6.4 g5.4 c6.6 -.2' },
+  },
 } satisfies Record<string, Song>;
 export type TuneName = keyof typeof TUNES;
