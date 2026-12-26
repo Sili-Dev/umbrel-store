@@ -24,12 +24,12 @@
 - **Timing:** Der Ring schließt sich um den Punkt, an dem der Ball ankommt. Geschlossen ist perfekt. Beim Schmettern ist es
   der höchste Punkt des Sprungs. Gute Bälle laden das Extra des Tiers.
 - **Block:** am Netz springen, ohne zu schlagen. **Hechtsprung:** „Ball“, wenn er knapp zu weit weg ist.
-- **Laufhilfe:** wer den Stick knapp eine Sekunde nicht berührt, geht langsam zum eigenen Ball. Sonst bewegt die Hilfe niemanden (seit 0.8.0 sanfter, auf Wunsch).
+- **Laufhilfe:** wer den Stick knapp eine Sekunde nicht berührt, geht langsam zum eigenen Ball. Sonst bewegt die Hilfe niemanden (seit 0.9.0 sanfter, auf Wunsch).
 - Bis 7 mit 2 Vorsprung, Schluss bei 9. Ab 8 Berührungen wird der Ball schneller. Matchball in Zeitlupe.
 - **Pannen:** Windböe, Möwe trägt den Ball weg, Wassermelone.
 - Schläge gehen nie ins Netz: Schlecht getroffen heißt langsam und ungenau. Das hält Ballwechsel am Leben.
 
-## Boxen (seit 0.8.0)
+## Boxen (seit 0.9.0)
 
 - Eins gegen eins, bis zu vier Ringe gleichzeitig, drei Kämpfe zu 45 Sekunden gegen wechselnde Gegner. Alle Punkte zählen; Plätze geben 3, 2, 1 Punkte. Allein oder zusammen: gegen Computer.
 - **Schlag:** ohne Stick Gerade, seitlich Haken, nach vorn Kinnhaken (geht durch die Deckung). Schlagen kostet Puste.
@@ -37,7 +37,7 @@
 - **Stick antippen:** ausweichen. **Am Boden:** im Takt der Zahlen drücken, sonst K. o. bei neun.
 - **Pannen:** Bananenschale, Licht aus, Riesenhandschuh für den, der hinten liegt.
 
-## Eishockey (seit 0.8.0)
+## Eishockey (seit 0.9.0)
 
 - 2 gegen 2 bis 4 gegen 4, dazu je ein Computer im Tor. Zwei Minuten, bei Gleichstand gewinnt das nächste Tor; nach 20 Sekunden gehen die Torwarte.
 - **Schuss:** tippen passt, halten holt aus. Beim Pass im richtigen Moment gedrückt: Direktschuss.

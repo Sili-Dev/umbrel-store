@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.8.0"
+version: "0.9.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -48,6 +48,27 @@ releaseNotes: >-
 
   In volleyball the running assistant holds back: it waits longer, walks slowly
   and only ever helps you to your own ball.
+
+
+  New in 0.8.0: Helden unter Strom feels livelier. Hold the attack or
+  power button to charge it: the longer you hold, the harder it hits, and a fully charged power gets an
+  extra. A good hit makes you lose the charge. Every hero now has their own
+  weight: Gammageddon is slow to start, turn and strike but hard to push away,
+  while Black Venom and Webstrike are quick and light. Each hero stands, runs
+  and fights in their own way. Computer opponents charge their attacks too, and
+  no longer wait at a dark light when the last knockout decides.
+
+
+  No more comic words on the screen: every hit, power, finish and combination
+  now has its own light, smoke, flying pieces and sound. The city breaks:
+  streets crack and fall into holes, walls lose pieces, and whole storeys come
+  down. Webstrike swings through the streets on threads.
+
+
+  Magna Carta hits much harder, bristles and bursts when you stand too close,
+  and has three attacks of her own: a quake, a pull and a rain of scrap. After
+  each battle the winners stand on a podium next to a table with everybody's
+  numbers and an award for each player, also on the phone.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

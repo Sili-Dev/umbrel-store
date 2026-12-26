@@ -39,7 +39,7 @@ async function battle() {
   const n = num('n', 4);
   const b = new Battle({ mode: q.has('boss') ? 'boss' : 'ffa', heroes: crew([...Array(n).keys()]) }, rng);
   const scene = stage(b, q.has('lobby'));
-  const until = num('t', 12);
+  let until = num('t', 12);
   const act = num('act', 0);
   const minds = new Map(b.fighters.map((f) => [f, brainFor(f, rng)]));
   let event = q.get('event');
@@ -49,6 +49,8 @@ async function battle() {
     const there = !act || b.show!.act >= act;
     if (there) since += 1 / 60;
     if (since > until) break;
+    // With `swing`: as soon as somebody hangs on a thread.
+    if (q.has('swing') && since < until - 1 && b.fighters.some((f) => f.swing)) until = since + 0.45;
     if (event && since > until - num('lead', 2)) {
       startEvent(b, event as never);
       event = null;
@@ -110,7 +112,15 @@ function portraits() {
     const f = Object.assign(b.fighters[0]!, { x: 0, y: 0, z: 0, heading: Math.PI / 2 - num('side', 0.42), safe: 0 });
     const figure = new HeroFigure(c.id, c.hex);
     scene.add(figure.group);
-    for (let k = 0; k < 90; k++) figure.update(f, b, 1 / 60, k / 60);
+    // `pose` is run, stand, blow (with `n`) or charge.
+    const pose = q.get('pose');
+    for (let k = 0; k < 90; k++) {
+      if (pose === 'run') Object.assign(f, { vx: Math.cos(f.heading) * c.speed, vz: Math.sin(f.heading) * c.speed, x: f.x + (Math.cos(f.heading) * c.speed) / 60, z: f.z + (Math.sin(f.heading) * c.speed) / 60 });
+      if (pose === 'blow') f.act = { move: 'punch', n: num('n', 1), t: 0.1, hit: 0.1, long: 1, done: true };
+      if (pose === 'charge') f.act = { move: 'punch', n: 1, t: 0.1, hit: 0.1, long: 1, done: false, key: 'punch', held: k / 50 };
+      figure.update(f, b, 1 / 60, k / 60);
+    }
+    figure.group.position.set(0, 0, 0);
     const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 100);
     const eyes = 2.02 * figure.group.scale.y;
     const far = i === 3 ? 5.4 : 4.5;

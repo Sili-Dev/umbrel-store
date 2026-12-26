@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { add, box } from '../wrestle/kit.ts';
 import type { HeroId } from './cast.ts';
-import type { Battle, Fighter } from './sim.ts';
+import { bodyOf, charged, type Act, type Battle, type Fighter } from './sim.ts';
 
 // The figures: capsules and balls on a small skeleton that is posed anew with every picture.
 // In a figure +z is ahead and +y is up; the feet are at 0.
@@ -46,6 +46,34 @@ const BUILDS: Record<HeroId, Build> = {
   deadeye: { suit: '#7a4c2c', pants: '#443f3c', trim: '#ff9d2e', face: '#e8ab80', wide: 0.95 },
   hex: { suit: '#a3203f', pants: '#5a1838', trim: '#ff3d6e', face: '#f3c3a4', wide: 0.85 },
   web: { suit: '#f4f1ea', pants: '#26304f', trim: '#ff7a1a', mask: '#f4f1ea', wide: 0.85 },
+};
+/** How somebody carries themselves. */
+interface Gait {
+  /** Knees bent, and bent forward, when standing and when running. */
+  crouch: number;
+  lean: number;
+  run: number;
+  /** Steps per metre, how far the legs go, how much the body bobs and sways. */
+  steps: number;
+  stride: number;
+  bob: number;
+  sway: number;
+  /** Hands when standing (for a body of width 1), and how far they swing. */
+  l: V3;
+  r: V3;
+  arms: number;
+  /** Feet apart. */
+  apart: number;
+}
+const GAITS: Record<HeroId, Gait> = {
+  titan: { crouch: 0, lean: 0.02, run: 0.2, steps: 2.4, stride: 0.55, bob: 0.06, sway: 0.05, l: [-0.5, 1.02, 0.18], r: [0.5, 1.02, 0.18], arms: 0.4, apart: 1.1 },
+  vanguard: { crouch: 0.08, lean: 0.1, run: 0.3, steps: 2.3, stride: 0.6, bob: 0.07, sway: 0.05, l: [-0.16, 1.28, 0.52], r: [0.5, 1.1, 0.12], arms: 0.35, apart: 1.2 },
+  thunder: { crouch: 0.02, lean: 0, run: 0.22, steps: 1.9, stride: 0.66, bob: 0.1, sway: 0.12, l: [-0.56, 0.98, 0.1], r: [0.6, 1.02, 0.28], arms: 0.45, apart: 1.35 },
+  gamma: { crouch: 0.14, lean: 0.34, run: 0.5, steps: 1.55, stride: 0.72, bob: 0.17, sway: 0.24, l: [-0.62, 0.52, 0.5], r: [0.62, 0.52, 0.5], arms: 0.55, apart: 1.1 },
+  venom: { crouch: 0.24, lean: 0.3, run: 0.62, steps: 3.1, stride: 0.74, bob: 0.03, sway: 0.02, l: [-0.3, 1.05, 0.5], r: [0.5, 0.95, -0.18], arms: 0.16, apart: 1.5 },
+  deadeye: { crouch: 0.07, lean: 0.06, run: 0.32, steps: 2.6, stride: 0.6, bob: 0.06, sway: 0.03, l: [-0.36, 1.08, 0.5], r: [0.36, 1.12, 0.16], arms: 0.3, apart: 1.25 },
+  hex: { crouch: -0.03, lean: -0.05, run: 0.36, steps: 1.2, stride: 0.16, bob: 0.02, sway: 0.09, l: [-0.72, 1.12, 0.22], r: [0.72, 1.12, 0.22], arms: 0.1, apart: 0.7 },
+  web: { crouch: 0.32, lean: 0.42, run: 0.5, steps: 2.9, stride: 0.7, bob: 0.2, sway: 0.05, l: [-0.42, 0.66, 0.55], r: [0.46, 0.7, 0.5], arms: 0.35, apart: 1.9 },
 };
 const [ARM, FORE, THIGH, SHIN] = [0.42, 0.42, 0.44, 0.46];
 
@@ -112,6 +140,13 @@ export class HeroFigure {
   private pose: Pose | null = null;
   private run = 0;
   private was = { x: 0, z: 0 };
+  /** What the body feels: speed gained, curves, and the last landing. */
+  private felt = { vx: 0, vz: 0, vy: 0, push: 0, bank: 0, knees: 0, knee: 0, air: false };
+  /** How far something is charged, and how often a foot came down. */
+  charge = 0;
+  steps = 0;
+  /** At the end: 1 jumps for joy, 2 claps, 3 only stands there. */
+  cheer = 0;
   private wide: number;
   private id: HeroId;
   private cape: THREE.Mesh | null = null;
@@ -258,19 +293,31 @@ export class HeroFigure {
 
   private want(f: Fighter, time: number): Pose {
     const w = this.wide;
-    const p: Pose = { l: [-0.42 * w, 1.2, 0.36], r: [0.42 * w, 1.15, 0.3], fl: [-0.24 * w, 0.1, 0.12], fr: [0.24 * w, 0.1, -0.14], hip: 0.92, lean: 0.06, twist: 0, roll: 0, tip: 0, lift: 0 };
-    const breathe = Math.sin(time * 3 + this.group.id) * 0.02;
-    p.hip += breathe;
+    const g = GAITS[this.id];
+    const breathe = Math.sin(time * (this.id === 'gamma' ? 2.1 : 3) + this.group.id) * (this.id === 'gamma' ? 0.05 : 0.02);
+    const apart = 0.2 * w * g.apart;
+    const p: Pose = { l: [g.l[0] * w, g.l[1] + breathe, g.l[2]], r: [g.r[0] * w, g.r[1] + breathe, g.r[2]], fl: [-apart, 0.1, 0.12], fr: [apart, 0.1, -0.14], hip: 0.92 - g.crouch + breathe, lean: g.lean, twist: 0, roll: 0, tip: 0, lift: 0 };
     const speed = Math.hypot(f.vx, f.vz);
-    if (this.id === 'thunder') p.r = [0.62, 1.1, 0.3];
     if (f.state === 'ko' || f.state === 'out' || f.state === 'down') return { ...p, l: [-0.8 * w, 1.5, 0], r: [0.8 * w, 1.6, 0], fl: [-0.35 * w, 0.1, 0.1], fr: [0.35 * w, 0.15, 0], tip: 1, lift: 0.28 * w };
     if (f.state === 'stun') return { ...p, l: [-0.3 * w, 0.85, 0.1], r: [0.3 * w, 0.85, 0.1], roll: Math.sin(time * 26) * 0.12, lean: 0.15 };
     if (!f.air && speed > 0.6) {
       const a = this.run;
-      const s = Math.min(1, speed / 6);
-      const leg = (o: number): V3 => [0.2 * w * (o ? 1 : -1), 0.1 + Math.max(0, Math.cos(a + o * Math.PI)) * 0.42 * s, Math.sin(a + o * Math.PI) * 0.58 * s];
-      const arm = (o: number): V3 => [0.48 * w * (o ? 1 : -1), 1.12 + Math.sin(a + (1 - o) * Math.PI) * 0.12, 0.12 + Math.sin(a + (1 - o) * Math.PI) * 0.42 * s];
-      Object.assign(p, { fl: leg(0), fr: leg(1), l: arm(0), r: arm(1), lean: 0.24 * s, twist: Math.sin(a) * 0.16 * s, hip: 0.9 + Math.abs(Math.sin(a)) * 0.07 * s });
+      const s = Math.min(1, speed / (f.hero!.speed * 0.9));
+      const leg = (o: number): V3 => [apart * 0.8 * (o ? 1 : -1), 0.1 + Math.max(0, Math.cos(a + o * Math.PI)) * g.stride * 0.75 * s, Math.sin(a + o * Math.PI) * g.stride * s];
+      const arm = (o: number, h: V3): V3 => {
+        const q = Math.sin(a + (1 - o) * Math.PI) * g.arms * s;
+        return [h[0] * w, h[1] + q * 0.3, h[2] + q];
+      };
+      Object.assign(p, { fl: leg(0), fr: leg(1), l: arm(0, g.l), r: arm(1, g.r), lean: g.lean + (g.run - g.lean) * s, twist: Math.sin(a) * 0.18 * s, roll: Math.sin(a) * g.sway * s, hip: 0.9 - g.crouch * 0.8 + Math.abs(Math.sin(a)) * g.bob * s });
+      // The assassin runs with her arms trailing behind her.
+      if (this.id === 'venom') Object.assign(p, { l: [-0.42, 1.15, -0.5 * s], r: [0.42, 1.15, -0.55 * s] });
+    }
+    // The witch hardly touches the ground.
+    if (this.id === 'hex' && !f.air) {
+      p.hip += 0.1 + Math.sin(time * 2.2) * 0.04;
+      p.fl[1] += 0.14 + Math.sin(time * 2.2) * 0.04;
+      p.fr[1] += 0.08 + Math.sin(time * 2.2) * 0.04;
+      if (speed > 0.6) [p.fl[2], p.fr[2]] = [-0.3, -0.42];
     }
     if (f.air) {
       Object.assign(p, { fl: [-0.24 * w, 0.42, 0.3], fr: [0.24 * w, 0.18, -0.25], l: [-0.75 * w, 1.55, 0.15], r: [0.75 * w, 1.5, 0.15], lean: 0.15 });
@@ -280,6 +327,18 @@ export class HeroFigure {
       if (this.id === 'thunder' && f.airUsed && f.vy > -6) Object.assign(p, { r: [0.4, 2, 0.7], tip: -0.45 });
       if (f.dive) Object.assign(p, { l: [-0.35 * w, 0.95, 0.55], r: [0.35 * w, 0.95, 0.55], fl: [-0.25, 0.65, -0.2], fr: [0.25, 0.65, -0.2], lean: 0.8 });
     }
+    if (f.swing) {
+      const s = f.swing;
+      const ahead = ((s.x - f.x) * Math.cos(f.heading) + (s.z - f.z) * Math.sin(f.heading)) / Math.max(1, s.long);
+      // Hangs on one arm; the legs go forward for the kick.
+      Object.assign(p, { r: [0.12, 2.35, 0.1], l: [-0.65, 1.2, -0.35], fl: [-0.2, 0.45, 0.65 - ahead * 0.5], fr: [0.2, 0.3, 0.45 - ahead * 0.6], lean: -0.1, tip: -Math.max(-0.9, Math.min(0.9, ahead)) });
+    }
+    if (this.cheer) {
+      const beat = Math.sin(time * 9 + this.group.id);
+      if (this.cheer === 1) Object.assign(p, { l: [-0.55 * w, 2.15 + beat * 0.12, 0.1], r: [0.55 * w, 2.15 - beat * 0.12, 0.1], lift: Math.abs(Math.sin(time * 5)) * 0.3, lean: -0.1 });
+      else if (this.cheer === 2) Object.assign(p, { l: [-0.14 - Math.abs(beat) * 0.2, 1.35, 0.6], r: [0.14 + Math.abs(beat) * 0.2, 1.35, 0.6] });
+      else Object.assign(p, { l: [-0.42 * w, 1, 0.12], r: [0.42 * w, 1, 0.12], roll: Math.sin(time * 1.6) * 0.05 });
+    }
     if (f.climb) {
       const a = f.y * 3.4;
       Object.assign(p, { l: [-0.35, 1.7 + Math.sin(a) * 0.3, 0.45], r: [0.35, 1.7 - Math.sin(a) * 0.3, 0.45], fl: [-0.3, 0.45 - Math.sin(a) * 0.25, 0.4], fr: [0.3, 0.45 + Math.sin(a) * 0.25, 0.4], lean: 0 });
@@ -287,13 +346,10 @@ export class HeroFigure {
     if (f.carry) Object.assign(p, { l: [-0.5 * w, 2.15, 0.05], r: [0.5 * w, 2.15, 0.05] });
     const a = f.act;
     if (a) {
-      const out = a.t > a.hit * 0.6 && a.t < a.hit + 0.16;
-      if (a.move === 'punch' && a.n) {
-        const far = 1.02 + (a.n === 3 ? 0.1 : 0);
-        if (a.n === 1) Object.assign(p, { r: out ? [0.08, 1.42, far] : [0.5 * w, 1.3, -0.15], l: [-0.35 * w, 1.35, 0.35], twist: out ? 0.6 : -0.4 });
-        if (a.n === 2) Object.assign(p, { l: out ? [-0.08, 1.42, far] : [-0.5 * w, 1.3, -0.15], r: [0.35 * w, 1.35, 0.35], twist: out ? -0.6 : 0.4 });
-        if (a.n === 3) Object.assign(p, { r: out ? [0.12, 1.95, 0.7] : [0.35 * w, 0.75, 0.05], l: [-0.4 * w, 1.1, 0.1], lean: out ? -0.15 : 0.35, hip: out ? 1 : 0.78, twist: out ? 0.5 : -0.4 });
-      }
+      const { swing } = bodyOf(f);
+      const c = this.charge;
+      const out = (a.done || !a.held) && a.t > a.hit * 0.6 && a.t < a.hit + 0.17 * swing;
+      if (a.move === 'punch' && a.n) this.blow(p, a, out, w);
       if (a.move === 'force' || a.move === 'throw') {
         const both = this.id === 'titan' || this.id === 'hex' || this.id === 'gamma' || a.move === 'throw';
         if (this.id === 'deadeye') Object.assign(p, { l: [-0.12, 1.5, 0.85], r: out ? [0.4, 1.45, -0.2] : [0.05, 1.5, 0.35], twist: 0.7 });
@@ -307,6 +363,18 @@ export class HeroFigure {
         else if (this.id === 'hex') Object.assign(p, { l: [-0.95, 1.7, 0.1], r: [0.95, 1.7, 0.1], lean: -0.15 });
         else Object.assign(p, { l: [-0.15, 1.4, a.done ? 1 : 0.1], r: [0.15, 1.45, a.done ? 1.02 : -0.2], lean: 0.35, fr: [0.25, 0.1, -0.5] });
       }
+      if (!a.done && a.held) {
+        // Drawn back further and further, until everything trembles.
+        const t = c * 0.035;
+        const shiver = () => (Math.random() - 0.5) * t;
+        p.hip -= 0.05 + c * 0.13;
+        p.twist *= 1 + c * 0.6;
+        p.lean += a.move === 'punch' ? -0.12 * c : 0;
+        for (const h of [p.l, p.r]) for (let k = 0; k < 3; k++) h[k]! += shiver() * 1.6;
+        p.fl[2] += 0.18 * c;
+        p.fr[2] -= 0.3 * c;
+        p.roll += shiver();
+      }
       if (a.move === 'ult') {
         if (f.beam > 0) Object.assign(p, { l: [-0.75, 1.1, -0.35], r: [0.75, 1.1, -0.35], lean: -0.12, fl: [-0.35, 0.1, 0.25], fr: [0.35, 0.1, -0.3] });
         else if (this.id === 'venom') Object.assign(p, { l: [-0.6, 1.5, 0.4 + Math.sin(a.t * 25) * 0.4], r: [0.6, 1.5, 0.4 - Math.sin(a.t * 25) * 0.4], fr: [0.2, 0.9, 0.6] });
@@ -316,23 +384,114 @@ export class HeroFigure {
     return p;
   }
 
+  /** Everybody hits in their own way. */
+  private blow(p: Pose, a: Act, out: boolean, w: number) {
+    const { id } = this;
+    const { n } = a;
+    // The last of a row, or a charged one.
+    const big = n === 3 || (a.held ?? 0) > 0.4;
+    if (id === 'gamma') {
+      // Wide hooks, then both fists from above.
+      if (big) Object.assign(p, out || a.done ? { l: [-0.24, 0.35, 0.95], r: [0.24, 0.35, 0.95], lean: 0.85, hip: 0.68 } : { l: [-0.34, 2.35, -0.25], r: [0.34, 2.35, -0.25], lean: -0.3, hip: 1 });
+      else {
+        const s = n === 1 ? 1 : -1;
+        const fist: V3 = out ? [-0.3 * s, 1.3, 1.05] : [1.25 * s, 1.35, -0.25];
+        const rest: V3 = [-0.75 * s, 0.75, 0.35];
+        Object.assign(p, { [s > 0 ? 'r' : 'l']: fist, [s > 0 ? 'l' : 'r']: rest, twist: (out ? 0.95 : -0.75) * s, lean: 0.3 });
+      }
+      return;
+    }
+    if (id === 'thunder') {
+      // The hammer swings right through, last from above.
+      if (big) Object.assign(p, out || a.done ? { r: [0.05, 0.5, 1], l: [-0.35, 0.85, 0.4], lean: 0.65, hip: 0.76 } : { r: [0.45, 2.3, -0.35], l: [-0.5, 1.5, 0.45], lean: -0.25, twist: -0.4 });
+      else Object.assign(p, { r: n === 1 ? (out ? [-0.45, 1.25, 0.85] : [0.95, 1.55, -0.35]) : out ? [0.85, 1.4, 0.6] : [-0.55, 1.3, 0.35], l: [-0.6, 1, -0.1], twist: (out ? 0.8 : -0.8) * (n === 1 ? 1 : -1) });
+      return;
+    }
+    if (id === 'venom') {
+      // Hand, knee, and a kick at head height.
+      if (big) Object.assign(p, { fr: out ? [0.1, 1.55, 0.95] : [0.3, 0.45, -0.55], l: [-0.6, 1.3, -0.2], r: [0.5, 1.2, -0.3], lean: out ? -0.75 : 0.35, twist: out ? 0.9 : -0.7, hip: 0.9 });
+      else if (n === 2) Object.assign(p, { fr: out ? [0.05, 0.95, 0.85] : [0.25, 0.4, -0.2], l: [-0.4, 1.4, 0.35], r: [0.4, 1.35, 0.2], lean: out ? -0.3 : 0.2 });
+      else Object.assign(p, { r: out ? [0.02, 1.35, 1.05] : [0.45, 1.25, -0.3], l: [-0.3, 1.25, 0.2], twist: out ? 0.7 : -0.6, lean: 0.3 });
+      return;
+    }
+    if (id === 'web') {
+      // Two quick ones low, then both feet.
+      if (big) Object.assign(p, out ? { fl: [-0.16, 1.1, 0.95], fr: [0.16, 1.15, 0.95], l: [-0.6, 0.5, -0.45], r: [0.6, 0.5, -0.45], lean: -1.05, hip: 0.75 } : { l: [-0.4, 0.45, 0.35], r: [0.4, 0.45, 0.35], lean: 0.75, hip: 0.5 });
+      else Object.assign(p, { [n === 1 ? 'r' : 'l']: out ? [0, 1.15, 1.05] : [0.45 * (n === 1 ? 1 : -1), 0.9, -0.3], twist: (out ? 0.7 : -0.5) * (n === 1 ? 1 : -1), hip: 0.66, lean: 0.45 });
+      return;
+    }
+    if (id === 'vanguard') {
+      // Fist, edge of the shield, and the shield with the whole body behind it.
+      if (big) Object.assign(p, { l: out ? [-0.02, 1.4, 1.05] : [-0.1, 1.2, 0.2], r: out ? [0.4, 1.1, -0.3] : [0.2, 1.2, 0.3], lean: out ? 0.5 : -0.15, twist: out ? -0.75 : 0.55, hip: out ? 0.8 : 0.74 });
+      else if (n === 2) Object.assign(p, { l: out ? [0.25, 1.45, 0.95] : [-0.9, 1.35, 0], twist: out ? -0.7 : 0.6 });
+      else Object.assign(p, { r: out ? [0.05, 1.42, 1.05] : [0.55, 1.3, -0.25], l: [-0.25, 1.3, 0.4], twist: out ? 0.6 : -0.5 });
+      return;
+    }
+    if (id === 'hex') {
+      // She does not touch anybody: the air does it.
+      if (big) Object.assign(p, { l: out ? [-0.3, 1.45, 1] : [-0.25, 1.3, 0.15], r: out ? [0.3, 1.45, 1] : [0.25, 1.3, 0.15], lean: out ? 0.2 : -0.25 });
+      else Object.assign(p, { [n === 1 ? 'r' : 'l']: out ? [0.15 * (n === 1 ? 1 : -1), 1.55, 1] : [0.7 * (n === 1 ? 1 : -1), 1.9, -0.1], twist: (out ? 0.45 : -0.35) * (n === 1 ? 1 : -1), lean: -0.08 });
+      return;
+    }
+    if (id === 'deadeye') {
+      // With the bow across the face, then a kick to make room.
+      if (big) Object.assign(p, { fr: out ? [0.05, 1, 0.95] : [0.25, 0.55, 0.1], l: [-0.6, 1.3, 0.1], r: [0.5, 1.2, -0.1], lean: out ? -0.5 : 0.15 });
+      else Object.assign(p, { l: n === 1 ? (out ? [0.4, 1.4, 0.9] : [-0.9, 1.4, 0]) : out ? [-0.75, 1.4, 0.7] : [0.4, 1.35, 0.4], twist: (out ? -0.7 : 0.7) * (n === 1 ? 1 : -1) });
+      return;
+    }
+    // The armour: straight, straight, and an uppercut with thrust.
+    if (big) Object.assign(p, { r: out ? [0.12, 2.05, 0.7] : [0.4 * w, 0.7, -0.25], l: [-0.45 * w, 1.05, 0], lean: out ? -0.18 : 0.35, hip: out ? 1.02 : 0.74, twist: out ? 0.55 : -0.55 });
+    else Object.assign(p, { [n === 1 ? 'r' : 'l']: out ? [0.06 * (n === 1 ? 1 : -1), 1.42, 1.08] : [0.5 * w * (n === 1 ? 1 : -1), 1.3, -0.2], twist: (out ? 0.6 : -0.4) * (n === 1 ? 1 : -1) });
+  }
+
+  /** Speeding up, braking, curves and landings go through the whole body. */
+  private feel(f: Fighter, dt: number, turned: number) {
+    const o = this.felt;
+    const { mass } = bodyOf(f);
+    const ahead = ((f.vx - o.vx) * Math.cos(f.heading) + (f.vz - o.vz) * Math.sin(f.heading)) / Math.max(dt, 0.004);
+    const soft = 1 - Math.exp(-dt * 9);
+    o.push += (Math.max(-28, Math.min(28, f.air ? 0 : ahead)) - o.push) * soft;
+    const speed = Math.hypot(f.vx, f.vz);
+    o.bank += (Math.max(-0.45, Math.min(0.45, (turned / Math.max(dt, 0.004)) * speed * 0.009)) - o.bank) * soft;
+    if (o.air && !f.air && o.vy < -4) o.knee = Math.min(0.42, -o.vy * 0.022 * Math.sqrt(mass));
+    o.knees += (o.knee - o.knees) * (1 - Math.exp(-dt * 30));
+    o.knee *= Math.exp((-dt * 7) / mass);
+    Object.assign(o, { vx: f.vx, vz: f.vz, vy: f.vy, air: f.air });
+    const c = f.act && !f.act.done ? charged(f) : 0;
+    this.charge = c > this.charge ? c : Math.max(c, this.charge - dt * 8);
+  }
+
   update(f: Fighter, b: Battle, dt: number, time: number) {
     const moved = Math.hypot(f.x - this.was.x, f.z - this.was.z);
     this.was = { x: f.x, z: f.z };
-    if (!f.air) this.run += Math.min(moved, 1) * 2.5;
+    if (!f.air) {
+      const before = Math.floor(this.run / Math.PI);
+      this.run += Math.min(moved, 1) * GAITS[this.id].steps * (f.giant > 0 ? 0.6 : 1);
+      if (Math.floor(this.run / Math.PI) !== before && f.state === 'free' && moved > dt * 2) this.steps++;
+    }
     const g = this.group;
     g.visible = f.state !== 'out';
     g.position.set(f.x, f.y, f.z);
     const turn = Math.PI / 2 - f.heading;
     const d = Math.atan2(Math.sin(turn - g.rotation.y), Math.cos(turn - g.rotation.y));
-    g.rotation.y += d * (1 - Math.exp(-dt * 20));
+    const turned = d * (1 - Math.exp(-dt * 20));
+    g.rotation.y += turned;
+    this.feel(f, dt, turned);
     const size = f.giant > 0 ? 1.8 : this.id === 'gamma' ? 1.12 + Math.min(0.25, f.rage / 700) : 1.05;
     g.scale.setScalar(g.scale.x + (size - g.scale.x) * (1 - Math.exp(-dt * 8)));
 
     const want = this.want(f, time);
     if (!this.pose) this.pose = want;
-    mix(this.pose, want, 1 - Math.exp(-dt * (f.act ? 34 : 17)));
-    const p = this.pose;
+    const { mass, swing } = bodyOf(f);
+    mix(this.pose, want, 1 - Math.exp((-dt * (f.act ? 34 : 17)) / (f.act ? swing : Math.sqrt(mass))));
+    // The body leans into what it feels; the pose itself stays as it was.
+    const p = { ...this.pose };
+    if (f.state === 'free' && !f.climb) {
+      p.lean += this.felt.push * 0.011;
+      p.roll -= this.felt.bank;
+      p.hip = Math.max(0.42, p.hip - this.felt.knees);
+      p.lean += this.felt.knees * 0.9;
+    }
     const w = this.wide;
 
     // The body turns about the hips, hands and feet are where the pose says.
@@ -403,7 +562,7 @@ export class HeroFigure {
     for (const m of this.all) {
       m.transparent = ghost;
       m.opacity = this.seen;
-      m.emissiveIntensity = 0.16 + this.flash * 1.6 + pulse + (f.hero!.id === 'gamma' ? Math.min(0.5, f.rage / 300) : 0);
+      m.emissiveIntensity = 0.16 + this.flash * 1.6 + pulse + this.charge * (0.45 + Math.sin(time * 40) * 0.2 * this.charge) + (f.hero!.id === 'gamma' ? Math.min(0.5, f.rage / 300) : 0);
     }
     const halo = this.halo;
     halo.position.y = 0.06;
@@ -648,7 +807,8 @@ export class MagnaFigure {
     this.suit.visible = k > 0.03;
     this.suit.scale.setScalar(Math.max(0.01, k));
     this.core.scale.setScalar(s.open > 0 ? 1.15 + Math.sin(time * 14) * 0.15 : 0.9);
-    const walk = Math.hypot(f.vx, f.vz) > 0.5 ? Math.sin(time * 5) : 0;
+    const walk = Math.hypot(f.vx, f.vz) > 0.5 ? Math.sin(time * 3.6) : 0;
+    this.suit.rotation.z = walk * 0.07;
     this.legs.forEach((l, i) => l.position.set(l.position.x, Math.max(0, walk * (i ? 1 : -1)) * 0.5, walk * (i ? 0.7 : -0.7)));
 
     const a = f.act;
@@ -658,8 +818,13 @@ export class MagnaFigure {
       p.visible = p.scale.x > 0.05;
     });
     // Arms: up for magic, round for the blow.
-    const sweep = a?.move === 'sweep' ? (a.done ? 1 : -1) : 0;
-    const high = a && (a.move === 'pull' || a.move === 'ring' || a.move === 'aria' || a.move === 'whip') ? 1 : 0;
+    const loaded = a && !a.done ? charged(f) : 0;
+    const sweep = a?.move === 'sweep' ? (a.done ? 1 : -1 - loaded * 0.5) : 0;
+    const high = a && (a.move === 'pull' || a.move === 'ring' || a.move === 'aria' || a.move === 'whip' || a.move === 'drag' || a.move === 'rain') ? 1 : 0;
+    // For the quake she rises, and comes down with everything.
+    const stomp = a?.move === 'quake' ? (a.done ? -0.35 * Math.max(0, 1 - (a.t - a.hit) * 3) : Math.sin((a.t / a.hit) * Math.PI * 0.85) * 2.2) : 0;
+    this.diva.position.y += stomp;
+    this.suit.position.y = Math.max(0, stomp * 0.7);
     this.arms.forEach((o, i) => {
       const n = i ? 1 : -1;
       const z = n * (high * 0.55 + Math.sin(time * 2.4 + i) * 0.12);
@@ -689,6 +854,6 @@ export class MagnaFigure {
       o.rotation.y = -spin;
     }
     this.flash = Math.max(0, this.flash - dt * 6);
-    for (const m of this.all) m.emissiveIntensity = 0.22 + this.flash * 0.9;
+    for (const m of this.all) m.emissiveIntensity = 0.22 + this.flash * 0.9 + (s.pulse > 0 ? 0.9 + Math.sin(time * 50) * 0.7 : 0) + loaded * (0.5 + Math.sin(time * 40) * 0.2);
   }
 }

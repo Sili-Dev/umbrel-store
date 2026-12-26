@@ -1,4 +1,5 @@
-import { D, inside, platform, ROOF_DROP, W, type Block, type Hole, type House, type Prop } from './city.ts';
+import { D, inside, platform, W, type Block, type Hole, type House, type Prop } from './city.ts';
+import { collapse } from './wreck.ts';
 import { cap, type Battle, type Fighter } from './sim.ts';
 
 // The city does not stay as it is: every now and then something happens, announced beforehand.
@@ -30,7 +31,7 @@ export interface CityEvent {
 export function startEvent(b: Battle, only?: EventKind) {
   const towers = b.props.filter((p) => p.kind === 'tank' && p.state === 'stand');
   const roofs = b.houses.filter((h) => !h.broken);
-  const can = (Object.keys(EVENTS) as EventKind[]).filter((k) => (k !== 'tank' || towers.length) && (k !== 'roof' || roofs.length) && (k !== 'subway' || !b.holes.length));
+  const can = (Object.keys(EVENTS) as EventKind[]).filter((k) => (k !== 'tank' || towers.length) && (k !== 'roof' || roofs.length) && (k !== 'subway' || !b.holes.some((h) => !h.slab)));
   const kind = only ?? b.pick(can);
   const dir = b.rng() < 0.5 ? 1 : -1;
   const e: CityEvent = { kind, warn: WARN, left: 0, x: 0, z: 0, dir, hits: new Set() };
@@ -47,21 +48,13 @@ export function startEvent(b: Battle, only?: EventKind) {
     Object.assign(e, { x: e.house.x, z: e.house.z });
   }
   b.event = e;
-  b.shout('warn', e.x, e.house?.top ?? e.prop?.y ?? 1, e.z, EVENTS[kind], 1.8);
+  b.shout('warn', e.x, e.house?.top ?? e.prop?.y ?? 1, e.z, 1.8, { id: kind });
 }
 
 /** Who gets the blame. */
 const culprit = (b: Battle) => b.fighters.find((f) => f.sort === 'magna') ?? b.city;
 
 export function stepEvents(b: Battle, dt: number) {
-  for (const h of b.houses) {
-    if (h.sink <= 0) continue;
-    const s = Math.min(h.sink, 3.2 * dt);
-    h.sink -= s;
-    h.top -= s;
-    h.dy = -s;
-    h.steps.at(-1)!.top = h.top;
-  }
   const e = b.event;
   if (!e) {
     if ((b.nextEvent -= dt) <= 0) startEvent(b);
@@ -100,11 +93,12 @@ function happen(b: Battle, e: CityEvent) {
   if (e.kind === 'subway') {
     e.left = 22;
     e.hole = { x: e.x, z: e.z, hx: 3, hz: 1.7 };
+    for (const x of b.slabs) if (x.hole && inside(e.hole, x.x, x.z, 1)) x.t = 0;
     b.holes.push(e.hole);
     // What stood there is gone.
     for (const p of [...b.props]) if (p.y < 1 && p.state === 'stand' && inside(e.hole, p.x, p.z, 1)) b.vanish(p);
     e.train = e.x;
-    b.shout('subway', e.x, 0, e.z, 'Tuuut!', 2);
+    b.shout('subway', e.x, 0, e.z, 2);
     b.blast(culprit(b), e.x, 0, e.z, 3.4, 14, { push: 10, up: 10, down: true });
   }
   if (e.kind === 'crane') {
@@ -122,14 +116,6 @@ function happen(b: Battle, e: CityEvent) {
   }
   if (e.kind === 'roof') {
     e.left = 1.2;
-    const h = e.house!;
-    h.broken = true;
-    h.sink = ROOF_DROP;
-    // The upper awnings end in the air.
-    b.blocks = b.blocks.filter((a) => a.house === undefined || b.houses[a.house] !== h || a.top < h.top - ROOF_DROP);
-    h.steps = h.steps.filter((s, i) => i === h.steps.length - 1 || s.top < h.top - ROOF_DROP);
-    b.shout('collapse', h.x, h.top, h.z, 'Krawumm!', 2.2);
-    for (const f of [...b.fighters]) if (inside(h, f.x, f.z) && f.y > h.top - 1) b.hurt(f, 10, culprit(b), { from: { x: h.x, z: h.z }, down: true });
-    for (let k = 0; k < 3; k++) b.rubble(h.x + (k - 1) * h.hx * 0.6, h.top, h.z + (b.rng() - 0.5) * h.hz);
+    collapse(b, e.house!);
   }
 }

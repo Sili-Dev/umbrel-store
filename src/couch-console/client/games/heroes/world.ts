@@ -3,6 +3,7 @@ import { add, box, dice, picture } from '../wrestle/kit.ts';
 import { D, W, type Block, type House, type Prop, type PropKind } from './city.ts';
 import { glow, skin, tank, taxi } from './figure.ts';
 import type { Battle } from './sim.ts';
+import type { Dent, Slab } from './wreck.ts';
 
 // What the crossing looks like: a rainy night full of neon.
 
@@ -82,10 +83,12 @@ export class World {
   readonly rain: THREE.LineSegments;
   private battle: Battle;
   private windows: THREE.MeshStandardMaterial[] = [];
-  private houses: { h: House; g: THREE.Group; from: number; mats: THREE.Material[]; seen: number }[] = [];
+  private houses: { h: House; g: THREE.Group; from: number; mats: THREE.Material[]; seen: number; dents: Map<Dent, THREE.Group>; ruin: THREE.Group; stage: number }[] = [];
+  private slabs = new Map<Slab, THREE.Mesh>();
+  private cracks: THREE.Texture[] = [];
   private blocks = new Map<Block, THREE.Object3D>();
   private props = new Map<Prop, THREE.Object3D>();
-  private lights: { bulb: THREE.MeshBasicMaterial; on: THREE.Color; ring: THREE.Mesh; cone: THREE.Mesh | null; level: number }[] = [];
+  private lights: { bulb: THREE.MeshBasicMaterial; on: THREE.Color; at: THREE.Group; ring: THREE.Mesh; cone: THREE.Mesh | null; level: number }[] = [];
   private holes: THREE.Group[] = [];
   private train: THREE.Group;
   private whip: THREE.Group;
@@ -118,7 +121,7 @@ export class World {
       }
       const ring = add(at, new THREE.RingGeometry(1.62, 1.72, 40).rotateX(-Math.PI / 2), glow(hex, 1, { transparent: true, opacity: 0.4, depthWrite: false }), 0, 0.04, 0, false);
       g.add(at);
-      this.lights.push({ bulb, on: bulb.color.clone(), ring, cone, level: 1 });
+      this.lights.push({ at, bulb, on: bulb.color.clone(), ring, cone, level: 1 });
     });
 
     this.train = subway(5);
@@ -210,7 +213,21 @@ export class World {
     add(g, box(h.hx * 2, 0.07, 0.07, 0.02), tube, 0, h.top - 0.35, (h.z < 0 ? 1 : -1) * (h.hz + 0.06), false);
     add(g, box(1.5, 0.7, 1.1, 0.08), edge, h.hx * 0.1, h.top + 0.35, -h.hz * 0.15).visible = false;
     this.group.add(g);
-    this.houses.push({ h, g, from: h.top, mats, seen: 1 });
+    // Broken edges, for when the top has come down.
+    const ruin = new THREE.Group();
+    ruin.visible = false;
+    ruin.position.y = h.top;
+    const brick = skin(['#3c4478', '#523c78', '#2d5976', '#5e3b6a'][i]!, { roughness: 0.9 });
+    mats.push(brick);
+    for (let k = 0; k < 34; k++) {
+      const along = this.rng() * 2 - 1;
+      const s = k % 2 ? 1 : -1;
+      const wide = k % 3 > 0;
+      const o = add(ruin, box(0.5 + this.rng() * 0.9, 0.3 + this.rng() * 1.1, 0.4 + this.rng() * 0.3, 0.05), brick, wide ? along * h.hx : s * h.hx, this.rng() * 0.3, wide ? s * h.hz : along * h.hz);
+      o.rotation.set(this.rng() * 0.6 - 0.3, wide ? 0 : Math.PI / 2, this.rng() * 0.7 - 0.35);
+    }
+    g.add(ruin);
+    this.houses.push({ h, g, from: h.top, mats, seen: 1, dents: new Map(), ruin, stage: 0 });
   }
 
   private skyline() {
@@ -239,6 +256,89 @@ export class World {
     for (const s of [-1, 1]) {
       add(g, box(hx * 2 + 0.2, 0.1, 0.16, 0.03), rim, 0, 0.05, s * hz, false);
       add(g, box(0.16, 0.1, hz * 2 + 0.2, 0.03), rim, s * hx, 0.05, 0, false);
+    }
+    this.group.add(g);
+    return g;
+  }
+  /** A piece is missing in the wall: dark inside, with a jagged edge. */
+  private dent(d: Dent, h: House, from: number) {
+    const g = new THREE.Group();
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      const r = 0.7 + this.rng() * 0.45;
+      shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const flat = new THREE.ShapeGeometry(shape);
+    add(g, flat.clone().scale(1.22, 1.22, 1), skin('#8088b8', { roughness: 0.95 }), 0, 0, 0.02, false);
+    add(g, flat, new THREE.MeshBasicMaterial({ color: '#05060f' }), 0, 0, 0.04, false);
+    const iron = skin('#a0623c', { metalness: 0.5 });
+    for (let i = 0; i < 3; i++) add(g, box(0.05, 0.6, 0.05, 0.01), iron, (i - 1) * 0.4, 0.4 - this.rng() * 0.3, 0.1).rotation.x = 0.5;
+    if (this.rng() < 0.6) add(g, box(0.5, 0.12, 0.02, 0.01), glow('#ff9a40', 1.5), 0.1, -0.35, 0.05, false);
+    // Never beyond the edge of the wall.
+    const fit = (v: number, half: number) => Math.max(-half + d.size * 1.3, Math.min(half - d.size * 1.3, v));
+    g.position.set(d.nx ? d.x - h.x + d.nx * 0.02 : fit(d.x - h.x, h.hx), from - Math.max(d.down, d.size * 1.1), d.nz ? d.z - h.z + d.nz * 0.02 : fit(d.z - h.z, h.hz));
+    g.rotation.y = Math.atan2(d.nx, d.nz);
+    return g;
+  }
+  private crack(level: number) {
+    return (this.cracks[level] ??= picture(128, 128, (c) => {
+      c.strokeStyle = '#04050c';
+      c.lineCap = 'round';
+      for (let i = 0; i < 5 + level * 4; i++) {
+        let a = i * 2.4 + level;
+        let [x, y] = [64, 64];
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let k = 0; k < 5; k++) {
+          a += (this.rng() - 0.5) * 1.3;
+          x += Math.cos(a) * 14;
+          y += Math.sin(a) * 14;
+          c.lineTo(x, y);
+        }
+        c.lineWidth = 1.5 + level * 1.1;
+        c.stroke();
+      }
+    }));
+  }
+  private streets() {
+    const b = this.battle;
+    for (const [s, o] of this.slabs) if (!b.slabs.includes(s) || s.hole) {
+      this.group.remove(o);
+      o.geometry.dispose();
+      this.slabs.delete(s);
+    }
+    for (const s of b.slabs) {
+      if (s.hole || s.worn < 0.15) continue;
+      let o = this.slabs.get(s);
+      if (!o) {
+        o = add(this.group, new THREE.PlaneGeometry(2.5, 2.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), s.x, 0.02, s.z, false);
+        o.rotation.y = this.rng() * 6;
+        this.slabs.set(s, o);
+      }
+      const map = this.crack(s.worn > 0.6 ? 2 : s.worn > 0.35 ? 1 : 0);
+      const m = o.material as THREE.MeshBasicMaterial;
+      if (m.map !== map) [m.map, m.needsUpdate] = [map, true];
+    }
+  }
+  /** Where a slab broke out: a dark pit, and pieces of the street standing up around it. */
+  private pit(x: number, z: number) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const r = 1.08 + this.rng() * 0.3;
+      shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const flat = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+    add(g, flat.clone().scale(1.1, 1, 1.1), glow('#ff6a2e', 0.9), 0, 0.02, 0, false);
+    add(g, flat, new THREE.MeshBasicMaterial({ color: '#02030a' }), 0, 0.035, 0, false);
+    const tar = skin('#39406e', { roughness: 0.8 });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + this.rng() * 0.4;
+      const o = add(g, box(0.5 + this.rng() * 0.5, 0.14, 0.4 + this.rng() * 0.3, 0.03), tar, Math.cos(a) * 1.3, 0.14, Math.sin(a) * 1.3);
+      o.rotation.set(0, -a, 0.5 + this.rng() * 0.5);
     }
     this.group.add(g);
     return g;
@@ -287,6 +387,7 @@ export class World {
       const drained = b.fighters.find((f) => f.light === l);
       let want = l.off || dark ? 0.06 : 1;
       if (drained) want = 0.4 + Math.random() * 0.9;
+      v.at.position.y = l.y;
       v.level += (want - v.level) * Math.min(1, dt * 14);
       v.bulb.color.copy(v.on).multiplyScalar(v.level);
       if (v.cone) v.cone.visible = v.level > 0.3;
@@ -307,6 +408,23 @@ export class World {
       }
     }
     void seeFrom;
+    for (const o of this.houses) {
+      for (const d of o.h.dents) {
+        let g = o.dents.get(d);
+        if (!g) {
+          o.dents.set(d, (g = this.dent(d, o.h, o.from)));
+          o.g.add(g);
+        }
+        g.scale.setScalar(d.size);
+        g.visible = o.seen > 0.6;
+      }
+      for (const [d, g] of o.dents) if (!o.h.dents.includes(d)) {
+        o.g.remove(g);
+        o.dents.delete(d);
+      }
+      o.ruin.visible = o.h.stage > 0;
+    }
+    this.streets();
 
     for (const [k, o] of this.blocks) if (!b.blocks.includes(k)) {
       this.group.remove(o);
@@ -344,7 +462,7 @@ export class World {
       const o = this.holes[i];
       if (o && o.position.x === h.x && o.position.z === h.z) return;
       if (o) this.group.remove(o);
-      this.holes[i] = this.hole(h.x, h.z, h.hx, h.hz);
+      this.holes[i] = h.slab ? this.pit(h.x, h.z) : this.hole(h.x, h.z, h.hx, h.hz);
     });
 
     const e = b.event;

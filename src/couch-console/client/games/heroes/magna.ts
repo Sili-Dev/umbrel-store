@@ -1,6 +1,7 @@
 import { platform, type Block, type Hole } from './city.ts';
+import { smash } from './wreck.ts';
 import { startEvent } from './events.ts';
-import { cap, gap, JUMP, newFighter, turnTo, type Battle, type Fighter, type Input, type Who } from './sim.ts';
+import { cap, gap, JUMP, newFighter, turnTo, type Battle, type Extra, type Fighter, type Input, type Who } from './sim.ts';
 
 // Magna Carta, the magnetic diva. A fighter like the others, only larger, and with a show in three acts.
 
@@ -27,20 +28,31 @@ export interface Show {
   whip: { a: number; t: number; hits: Set<Fighter> } | null;
   whipWait: number;
   leapWait: number;
+  /** Seconds until she can do these again. */
+  wait: Record<Extra, number>;
   /** Seconds to the next fan. */
   fan: number;
   fans: number;
   chunks: { block: Block; hole: Hole; x: number; top: number; t: number }[];
   heroes: number;
+  /** Grows while somebody stays close to her; then she bristles, and it bursts. */
+  crowd: number;
+  pulse: number;
+  touch: Map<Fighter, number>;
 }
+/** How far the burst reaches from her body, how long it is announced, and how long she puts up with company. */
+export const AGAIN: Record<Extra, number> = { quake: 8, drag: 12, rain: 15 };
+/** From how far the pull reaches, and how long it lasts. */
+export const DRAG = { far: 12, long: 1.5 };
+export const PULSE = { far: 2.6, warn: 0.75, after: 2.6 };
 
-export const strength = (heroes: number) => Math.round(1600 * heroes ** 1.4);
+export const strength = (heroes: number) => Math.round(460 * heroes ** 1.27);
 
 export function newShow(b: Battle, who: Who, heroes: number): Show {
   const m = newFighter(who, 1, 'magna', strength(heroes), 1.3, 4.4);
   Object.assign(m, { x: 0, z: -1.5, cool: 2 });
   b.fighters.push(m);
-  return { act: 1, turn: 0, plates: 0, open: 0, ring: null, ringWait: 6, stolen: null, whip: null, whipWait: 3, leapWait: 0, fan: 9, fans: 0, chunks: [], heroes };
+  return { act: 1, turn: 0, plates: 0, open: 0, ring: null, ringWait: 6, stolen: null, whip: null, whipWait: 3, leapWait: 0, wait: { quake: 5, drag: 8, rain: 12 }, fan: 9, fans: 0, chunks: [], heroes, crowd: 0, pulse: 0, touch: new Map() };
 }
 const diva = (b: Battle) => b.fighters.find((f) => f.sort === 'magna');
 const limit = (m: Fighter, act: number) => m.max * [0.66, 0.33, 0][act - 1]!;
@@ -60,21 +72,21 @@ export function magnaCombo(b: Battle, m: Fighter, electric: boolean, size: numbe
   if (electric && s.ring) s.ring = null;
   if (s.plates <= 0) return;
   s.plates = Math.max(0, s.plates - size);
-  b.shout('plate', m.x, m.y + 4, m.z, 'Ratsch!', 1.6);
+  b.shout('plate', m.x, m.y + 4, m.z, 1.6);
   const p = b.rubble(cap(m.x + (b.rng() - 0.5) * 8, -20, 20), 0, cap(m.z + 3 + b.rng() * 2, -4, 8));
   p.y = b.floor(p.x, p.z, 0)?.top ?? 0;
   if (s.plates === 0) {
     s.open = 8;
     m.steady = 0;
     b.stun(m, 2.6);
-    b.shout('open', m.x, m.y + 5, m.z, 'Der Kern liegt frei!', 2.2);
+    b.shout('open', m.x, m.y + 5, m.z, 2.2);
   }
 }
 function release(b: Battle) {
   const s = b.show!;
   if (!s.stolen) return;
   s.stolen.lost = 0;
-  b.shout('free', s.stolen.x, s.stolen.y + 2, s.stolen.z, 'Zurück!');
+  b.shout('free', s.stolen.x, s.stolen.y + 2, s.stolen.z);
   s.stolen = null;
 }
 
@@ -86,6 +98,7 @@ export function stepMagna(b: Battle, dt: number) {
   s.ringWait = less(s.ringWait);
   s.whipWait = less(s.whipWait);
   s.leapWait = less(s.leapWait);
+  for (const k of ['quake', 'drag', 'rain'] as const) s.wait[k] = less(s.wait[k]);
   if (s.stolen && s.stolen.lost <= 0) s.stolen = null;
   [m.r, m.h] = s.act === 2 ? [2.2, 8] : [1.3, 4.4];
 
@@ -107,17 +120,43 @@ export function stepMagna(b: Battle, dt: number) {
   if (s.open > 0 && (s.open -= dt) <= 0) {
     s.open = 0;
     s.plates = 3;
-    b.shout('plate', m.x, m.y + 4, m.z, 'Neues Kostüm!', 1.4);
+    b.shout('plate', m.x, m.y + 4, m.z, 1.4);
   }
   if ((s.fan -= dt) <= 0) {
     s.fan = 13;
     const now = b.fighters.filter((f) => f.sort === 'fan').length;
     for (let k = now; k < Math.min(now + 1 + Math.floor(s.heroes / 3), 2 + Math.ceil(s.heroes / 2)); k++) {
-      const f = newFighter({ id: -100 - s.fans++, name: 'Fan', color: 7, human: false, hero: -2 }, 1, 'fan', 22, 0.5, 1.5);
+      const f = newFighter({ id: -100 - s.fans++, name: 'Fan', color: 7, human: false, hero: -2 }, 1, 'fan', 18, 0.5, 1.5);
       Object.assign(f, { x: k % 2 ? 4 : -4, z: -14.5, safe: 0.5 });
       b.fighters.push(f);
       b.shout('warp', f.x, 1, f.z);
     }
+  }
+
+  // Nobody just stands next to her.
+  const awake = m.state === 'free' && s.open <= 0;
+  const close = b.fighters.filter((f) => f.sort === 'hero' && f.state === 'free' && f.y < m.y + m.h && f.y + f.h > m.y && gap(f, m) < m.r + 2.1);
+  s.crowd = close.length && awake ? s.crowd + dt * (0.75 + 0.25 * close.length) : Math.max(0, s.crowd - dt * 1.5);
+  if (!awake) s.pulse = 0;
+  else if (s.pulse > 0) {
+    if ((s.pulse -= dt) <= 0) {
+      s.pulse = s.crowd = 0;
+      b.shout('pulse', m.x, m.y, m.z, m.r + PULSE.far);
+      b.blast(m, m.x, m.y, m.z, m.r + PULSE.far, 21, { push: 16, up: 6, down: true });
+    }
+  } else if (s.crowd > PULSE.after && !m.air) {
+    s.pulse = PULSE.warn;
+    b.shout('bristle', m.x, m.y, m.z, m.r + PULSE.far);
+  }
+  for (const f of b.fighters) {
+    if (f.sort !== 'hero') continue;
+    const at = awake && close.includes(f) && gap(f, m) < m.r + f.r + 0.12;
+    const t = (s.touch.get(f) ?? 0) + (at ? dt : -dt);
+    if (t > 0.8) {
+      b.shout('zap', f.x, f.y + 1.2, f.z, 1, { to: [m.x, m.y + m.h * 0.45, m.z] });
+      b.hurt(f, 9, m, { push: 11 });
+    }
+    s.touch.set(f, t > 0.8 ? 0 : Math.max(0, t));
   }
 
   // The magnetic field follows her until it snaps shut.
@@ -131,7 +170,7 @@ export function stepMagna(b: Battle, dt: number) {
         e.lost = HOLD;
         s.stolen = e;
         b.shots = b.shots.filter((x) => !(x.by === e && (x.kind === 'hammer' || x.kind === 'shield')));
-        b.shout('steal', e.x, e.y + 2, e.z, `${e.hero!.metal} weg!`, 1.5, { to: [m.x, m.y + 3, m.z] });
+        b.shout('steal', e.x, e.y + 2, e.z, 1.5, { to: [m.x, m.y + 3, m.z] });
       }
     }
   }
@@ -147,18 +186,41 @@ export function stepMagna(b: Battle, dt: number) {
       const off = Math.atan2(Math.sin(a - before), Math.cos(a - before));
       if (d < WHIP.from || d > WHIP.to || off < -0.05 || off > w.a - before + 0.1 || w.a === before) continue;
       w.hits.add(f);
-      b.hurt(f, 17, m, { push: 12, up: 6, down: true });
+      b.hurt(f, 20, m, { push: 12, up: 6, down: true });
     }
     if (w.t > WHIP.warn + WHIP.round || m.state !== 'free') s.whip = null;
   }
 
   const a = m.act;
+  if (a?.move === 'drag' && !a.done) {
+    // Everybody slides towards her; whoever runs or is behind a wall gets away.
+    for (const f of b.fighters) {
+      const d = gap(f, m);
+      if (f.sort !== 'hero' || f.state === 'ko' || f.state === 'out' || d > DRAG.far || d < m.r + f.r + 0.3) continue;
+      const pull = (f.hero!.metal ? 7.4 : 5.6) * (1 - (d / DRAG.far) * 0.45) * dt;
+      f.x -= ((f.x - m.x) / d) * pull;
+      f.z -= ((f.z - m.z) / d) * pull;
+    }
+  }
   if (!a || !a.done || a.n) return;
   a.n = 1;
+  if (a.move === 'drag') {
+    b.shout('pulse', m.x, m.y, m.z, m.r + PULSE.far + 0.6);
+    b.blast(m, m.x, m.y, m.z, m.r + PULSE.far + 0.6, 22, { push: 17, up: 7, down: true });
+    s.crowd = s.pulse = 0;
+  }
+  if (a.move === 'quake') {
+    b.shout('quake', m.x, m.y, m.z, s.act === 2 ? 2.4 : 1.8);
+    smash(b, m.x, m.y, m.z, 30, 3.4, m);
+    b.rings.push({ x: m.x, y: m.y, z: m.z, r: 1, max: 13, speed: 11, dmg: 15, by: m, hits: new Set() });
+  }
   if (a.move === 'sweep') {
-    const r = s.act === 2 ? 6 : 4.2;
-    b.shout('sweep', m.x, m.y + 1.2, m.z, '', r / 4);
-    for (const e of [...b.foes(m)]) if (gap(e, m) < r + e.r && e.y < m.y + m.h && e.y + e.h > m.y && Math.cos(turnTo(m, e) - m.heading) > 0.1) b.hurt(e, 14, m, { push: 13, up: 5, down: true });
+    const c = m.charge;
+    m.charge = 0;
+    const r = (s.act === 2 ? 6 : 4.2) * (1 + c * 0.3);
+    smash(b, m.x + Math.cos(m.heading) * r * 0.7, m.y + 1.5, m.z + Math.sin(m.heading) * r * 0.7, 34);
+    b.shout('sweep', m.x, m.y + 1.2, m.z, r / 4);
+    for (const e of [...b.foes(m)]) if (gap(e, m) < r + e.r && e.y < m.y + m.h && e.y + e.h > m.y && Math.cos(turnTo(m, e) - m.heading) > -0.1) b.hurt(e, 19 * (1 + c * 0.8), m, { push: 13 + c * 6, up: 5, down: true });
   }
   if (a.move === 'pull') {
     // The nearest metal flies at somebody.
@@ -181,13 +243,17 @@ export function stepMagna(b: Battle, dt: number) {
 function nextAct(b: Battle, m: Fighter) {
   const s = b.show!;
   s.act++;
-  Object.assign(s, { turn: 3, plates: 0, open: 0, ring: null, whip: null });
+  Object.assign(s, { turn: 3, pulse: 0, crowd: 0, plates: 0, open: 0, ring: null, whip: null });
   release(b);
   Object.assign(m, { act: null, state: 'free', t: 0, mark: null, confuse: 0 });
-  b.shout('act', m.x, m.y + 4, m.z, ACTS[s.act - 1], 2.6);
+  b.shout('act', m.x, m.y + 4, m.z, 2.6);
   b.blast(m, m.x, m.y, m.z, 7, 6, { push: 16, up: 7, down: true });
   // Everyone gets another chance.
-  for (const f of b.fighters) if (f.sort === 'hero' && (f.state === 'ko' || f.state === 'out')) b.revive(f);
+  for (const f of b.fighters) {
+    if (f.sort !== 'hero') continue;
+    if (f.state === 'ko' || f.state === 'out') b.revive(f);
+    else f.hp = Math.min(f.max, f.hp + f.max * 0.5);
+  }
   if (s.act === 3) {
     for (const [x, z, top] of [[-11, 2.6, 2.2], [11, 2.6, 2.4], [0, 11, 2], [0, -10, 2.5]] as const) {
       const block = platform('chunk', x, z, 2.7, 1.8, 0);
@@ -213,14 +279,41 @@ export function control(b: Battle, m: Fighter, i: Input, dt: number) {
   if (i.ult && m.ult >= 100) {
     m.ult = 0;
     b.begin(m, 'aria', 2.4, 0.5);
-    b.shout('aria', m.x, m.y + 5, m.z, 'Laaaaaa!', 2.2);
+    b.shout('aria', m.x, m.y + 5, m.z, 2.2);
     // Three waves; whoever is in the air when one comes is safe.
     for (let k = 0; k < 3; k++) b.rings.push({ x: m.x, y: m.y, z: m.z, r: -5 - k * 6.5, max: 22, speed: 9.5, dmg: 13, by: m, hits: new Set() });
     return;
   }
+  if (i.more && s.wait[i.more] <= 0 && !m.air) {
+    s.wait[i.more] = AGAIN[i.more];
+    s.pulse = 0;
+    const heroes = b.foes(m).sort((p, q) => gap(p, m) - gap(q, m));
+    if (i.more === 'quake') {
+      face(12);
+      b.begin(m, 'quake', 1.3, 0.75);
+      b.shout('rumble', m.x, m.y, m.z);
+      // The street opens where they stand now.
+      for (const e of heroes.filter((e) => gap(e, m) < 14).slice(0, 4)) if (e.y < 0.6) b.zones.push({ kind: 'rift', x: Math.floor(e.x / 2) * 2 + 1, y: 0, z: Math.floor(e.z / 2) * 2 + 1, r: 1.5, wait: 1, long: 0.05, every: 9, next: 0, dmg: 12, by: m, power: null, down: true });
+    }
+    if (i.more === 'drag') {
+      b.begin(m, 'drag', DRAG.long + 0.5, DRAG.long);
+      b.shout('drag', m.x, m.y + 2, m.z, DRAG.far);
+    }
+    if (i.more === 'rain') {
+      b.begin(m, 'rain', 1.3, 0.2);
+      b.shout('rain', m.x, m.y + 4, m.z);
+      for (let k = 0; k < 5 + Math.min(5, heroes.length); k++) {
+        const e = heroes[k % Math.max(1, heroes.length)] ?? m;
+        const far = k < heroes.length ? 0.8 : 4;
+        const [x, z] = [cap(e.x + (b.rng() - 0.5) * 2 * far, -21, 21), cap(e.z + (b.rng() - 0.5) * 2 * far, -15, 15)];
+        b.zones.push({ kind: 'scrapfall', x, y: b.floor(x, z, 99, true)?.top ?? 0, z, r: 2.1, wait: 1 + k * 0.22, long: 0.05, every: 9, next: 0, dmg: 17, by: m, power: null, down: true });
+      }
+    }
+    return;
+  }
   if (i.punch) {
     face(7);
-    return b.begin(m, 'sweep', s.act === 2 ? 1.25 : 1.05, s.act === 2 ? 0.6 : 0.5);
+    return b.begin(m, 'sweep', s.act === 2 ? 1.25 : 1.05, s.act === 2 ? 0.6 : 0.5, 0, 'punch');
   }
   if (i.jump && !m.air && s.leapWait <= 0) {
     s.leapWait = 4;
@@ -238,13 +331,13 @@ export function control(b: Battle, m: Fighter, i: Input, dt: number) {
     if (s.ringWait <= 0 && !s.stolen && b.fighters.some((f) => f.team === 0 && f.hero?.metal && f.state === 'free' && gap(f, m) < RING + 2)) {
       s.ringWait = 15;
       s.ring = { x: m.x, y: m.y, z: m.z, r: RING, t: RING_WARN };
-      b.shout('ring', m.x, m.y + 4, m.z, 'Magnetfeld!', 1.6);
+      b.shout('ring', m.x, m.y + 4, m.z, 1.6);
       return b.begin(m, 'ring', 0.6, 0.3);
     }
     if (s.act === 3 && s.whipWait <= 0) {
       s.whipWait = 11;
       s.whip = { a: m.heading + Math.PI * 0.6, t: 0, hits: new Set() };
-      b.shout('whip', m.x, m.y + 4, m.z, 'Einsteigen bitte!', 1.7);
+      b.shout('whip', m.x, m.y + 4, m.z, 1.7);
       return b.begin(m, 'whip', WHIP.warn + WHIP.round, 0.1);
     }
     b.shout('pull', m.x, m.y + 4, m.z);

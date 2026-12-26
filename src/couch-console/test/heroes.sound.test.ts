@@ -22,6 +22,7 @@ describe('what is heard in the city', () => {
   it('knows every noise it points to', () => {
     for (const n of Object.values(SAME)) if (n) expect(Object.keys(NOISES)).toContain(n);
     expect(noiseFor('combo-beben')).toBe('boom');
+    for (const k of ['force', 'finish']) for (const h of HEROES) if (!(`${k}-${h.id}` in SAME)) expect(noiseFor(k, h.id)).toBe(`${k}-${h.id}`);
     expect(noiseFor('unheard of')).toBeNull();
   });
   it('a battle against her is not silent', () => {

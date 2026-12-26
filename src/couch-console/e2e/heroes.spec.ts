@@ -34,12 +34,33 @@ test('two phones choose heroes and fight each other', async ({ browser }) => {
 
   await expect(host.locator('.card')).toHaveCount(4);
   await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
-  await press(anna, 'Heben');
   // Whatever is near, he lifts it; the same button throws it, and then has to recharge.
-  await expect(anna.locator('.power')).toHaveText('Werfen', { timeout: 30_000 });
-  await press(anna, 'Werfen');
-  await expect(anna.locator('.power')).toHaveClass(/wait/, { timeout: 30_000 });
+  // A blow in between makes him drop it: then once more.
+  await expect(async () => {
+    const power = anna.locator('.power');
+    if ((await power.textContent()) !== 'Werfen') {
+      await power.dispatchEvent('pointerdown');
+      await power.dispatchEvent('pointerup');
+      await expect(power).toHaveText('Werfen', { timeout: 6_000 });
+    }
+    await power.dispatchEvent('pointerdown');
+    await power.dispatchEvent('pointerup');
+    await expect(power).toHaveClass(/wait/, { timeout: 6_000 });
+  }).toPass({ timeout: 90_000 });
   await shot(host, 'heroes-fight'); await shot(anna, 'phone-heroes'); await shot(ben, 'phone-heroes-portrait');
+
+  // Holding a button charges it, letting go strikes.
+  await expect(async () => {
+    const hit = ben.locator('.punch');
+    await hit.dispatchEvent('pointerdown');
+    try {
+      await expect(ben.getByText('Voll aufgeladen: loslassen!')).toBeVisible({ timeout: 6_000 });
+      await shot(host, 'heroes-charge'); await shot(ben, 'phone-heroes-charge');
+    } finally {
+      await hit.dispatchEvent('pointerup');
+    }
+    await expect(hit).not.toHaveClass(/loading/, { timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
 
   // The stick moves Ben's hero.
   const at = () => host.locator('.arena .name', { hasText: 'Ben' }).evaluate((e) => (e as HTMLElement).style.transform);
@@ -74,6 +95,11 @@ test('one volunteers as Magna Carta, and a phone that leaves is taken over', asy
   await expect(host.locator('.card')).toHaveCount(4);
   await expect(ben.getByRole('button', { name: 'Arie' })).toBeVisible();
   await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
+  // She has more buttons than the heroes, each with its own recharge.
+  await expect(anna.getByRole('button', { name: 'Beben' })).toHaveCount(0);
+  await expect(ben.locator('.extra').first()).not.toHaveClass(/wait/, { timeout: 60_000 });
+  await press(ben, 'Beben');
+  await expect(ben.locator('.extra').first()).toHaveClass(/wait/, { timeout: 30_000 });
   await shot(ben, 'phone-magna'); await shot(host, 'heroes-boss');
   await ben.context().close();
   await expect(host.locator('.bossbar span')).toHaveText(/^Magna Carta · Akt/, { timeout: 30_000 });
