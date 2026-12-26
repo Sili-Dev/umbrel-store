@@ -174,6 +174,7 @@ export const HEARD: Record<string, NoiseName | null> = {
   moo: 'moo', gate: 'boost', crash: 'wham', stunt: 'rise', fly: 'swish', knock: 'point', home: 'point',
   splash: 'splash', flop: 'flop', bomb: 'flop', jump: 'board', beat: 'beat', hopp: 'hopp', twist: 'swish', marks: 'marks', replay: 'puff',
   grind: 'grind', great: 'goal', wobble: 'ouch', cheer: 'heave', next: 'hopp', mark: 'beat', vote: 'vote',
+  bush: 'sand',
   gong: 'drum', rubble: 'rubble', ringout: 'fallen', clash: 'belly', pillow: 'pillow', wriggle: 'wriggle', brace: 'guard', stomp: 'wham', heave: 'heave', hauruck: 'boost', poof: 'snow',
   bounce: 'bounce', fence: 'net', rim: 'rim', dunk: 'dunk', shoot: 'throw', catch: 'pass', trip: 'ouch', hot: 'rise', throw: 'throw', empty: null, form: 'form', crumble: 'snow', snow: 'snow', freeze: 'freeze', thaw: 'rise',
 };

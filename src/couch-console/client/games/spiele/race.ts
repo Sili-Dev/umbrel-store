@@ -1,18 +1,16 @@
 import type { Block } from '../wrestle/arenas.ts';
+import { course, edge, fork, ground, LONG, MEET, nearest, on, ramp, ridge, ROUGH, SIDE, steep, trail, TRAILS, type Feat } from './mountain.ts';
 import { ride } from './moves.ts';
 import { athlete, clamp, COUNTDOWN, FLOOR, HELP, many, REST, turnTo, type Athlete, type Board, type Game, type Input, type Options, type Says, type Shout, type Who } from './play.ts';
 import { EXTRAS } from './sports.ts';
 
 // Everyone down the mountain at once, on bikes. It begins at the summit, and whoever is first in the village wins.
+// There are trails, but nobody has to stay on them.
 // How far someone is counts as `s`. The world runs past below them: `z` is only the way to the camera,
 // so the bodies stay near the middle however long the course is.
 
-export const LONG = 1100;
-/** From the middle of the course to its edge, and to the fence. */
-export const HALF = 6.4;
-export const FENCE = HALF + 2.4;
 /** Nobody falls back further: the picture is only so big. */
-export const REACH = 17;
+export const REACH = 19;
 /** Seconds for one turn in the air. */
 export const STUNT = 0.62;
 const PULL = 17;
@@ -28,18 +26,14 @@ const WORTH = [10, 8, 6, 5, 4, 3, 2, 1];
 const SLOPE = { ...FLOOR, hx: 400, hz: 400 } as Block;
 
 export type Mishap = 'cow' | 'boulder' | 'gust';
-/** rock: jump or go around. ramp: up. gate: faster. slick: mud. */
-export interface Feat {
-  kind: 'rock' | 'ramp' | 'gate' | 'slick';
-  s: number;
-  /** Across, from the middle of the scene and not of the course. */
-  x: number;
-  w: number;
-}
-export const RAMP = { long: 3, high: 1.05 };
-
 export interface Rider extends Athlete {
   s: number;
+  /** Height above the ground; `y` is that of the ground as well. */
+  up: number;
+  /** The trail this one is on or was on last, and whether it is really there. */
+  line: number;
+  rough: boolean;
+  floor: Block;
   v: number;
   /** For pedalling hard, 0 to 1. */
   breath: number;
@@ -61,36 +55,7 @@ export interface Rider extends Athlete {
   tuck: number;
   /** Seconds at the finish, and the place. */
   home: { time: number; place: number } | null;
-  deeds: { gates: number; stunts: number };
-}
-
-/** The middle of the course. It begins and ends straight. */
-export function middle(s: number) {
-  const k = clamp((s - 25) / 60, 0, 1) * clamp((LONG - s) / 70, 0, 1);
-  return k * (5 * Math.sin(s / 37) + 2.4 * Math.sin(s / 17 + 1));
-}
-/** How steep it is there, 0 to 1. The summit and the village are flat. */
-export function steep(s: number) {
-  return clamp(s / 60, 0, 1) * clamp((LONG - 30 - s) / 110, 0, 1) * (0.55 + 0.45 * Math.sin(s / 48 + 0.6));
-}
-export function course(rng: () => number): Feat[] {
-  const out: Feat[] = [];
-  let last = '';
-  for (let s = 48; s < LONG - 35; s += 11 + rng() * 5) {
-    const r = rng();
-    let kind: Feat['kind'] = r < 0.36 ? 'rock' : r < 0.58 ? 'ramp' : r < 0.84 ? 'gate' : 'slick';
-    if (kind === last && kind !== 'rock') kind = 'rock';
-    last = kind;
-    const at = (off: number) => middle(s) + off;
-    if (kind === 'rock') {
-      // One to three of five lanes, so there is always a way.
-      const lanes = [-5, -2.5, 0, 2.5, 5].sort(() => rng() - 0.5).slice(0, 1 + Math.floor(rng() * 3));
-      for (const l of lanes) out.push({ kind, s: s + rng() * 3, x: at(l + (rng() - 0.5)), w: 0.6 + rng() * 0.3 });
-    } else if (kind === 'gate') out.push({ kind, s, x: at((rng() - 0.5) * 8), w: 1.5 });
-    else if (kind === 'ramp') out.push({ kind, s, x: at((rng() - 0.5) * 7), w: 1.7 + rng() * 0.8 });
-    else out.push({ kind, s, x: at((rng() - 0.5) * 7), w: 1.7 });
-  }
-  return out.sort((a, b) => a.s - b.s);
+  deeds: { gates: number; stunts: number; wild: number };
 }
 
 export class Race implements Game {
@@ -107,6 +72,10 @@ export class Race implements Game {
   /** What the camera follows, and how fast it goes. */
   cam = 0;
   camV = 0;
+  /** Where the camera looks across, how much it has to see, and how high the ground is there. */
+  look = 0;
+  wide = 6;
+  high = 0;
   cows: { s: number; x: number; v: number }[] = [];
   boulder: { s: number; x: number; v: number } | null = null;
   gust = 0;
@@ -130,12 +99,13 @@ export class Race implements Game {
       const at = grid[i]!;
       const row = Math.floor(at / per);
       return {
-        ...athlete(w), ground: SLOPE, heading: -Math.PI / 2, x: ((at % per) - (per - 1) / 2) * 2.6 + row * 0.8, s: -row * 2.2, v: 0, breath: 1, held: false, hard: false, puffed: 0, boost: 0, slick: 0, safe: 0, ramp: null, stunt: null, trick: null, dizzy: 0, steer: 0, tuck: 0, home: null,
-        deeds: { gates: 0, stunts: 0 },
+        ...athlete(w), ground: SLOPE, heading: -Math.PI / 2, x: ((at % per) - (per - 1) / 2) * 2.6 + row * 0.8, s: -row * 2.2, up: 0, line: 1, rough: false, floor: { ...SLOPE }, v: 0, breath: 1, held: false, hard: false, puffed: 0, boost: 0, slick: 0, safe: 0, ramp: null, stunt: null, trick: null, dizzy: 0, steer: 0, tuck: 0, home: null,
+        deeds: { gates: 0, stunts: 0, wild: 0 },
       };
     });
     this.when = mishaps ? 180 + rng() * 480 : Infinity;
     for (const p of this.players) p.z = this.cam - p.s;
+    this.settle(0);
     this.flesh(0);
   }
 
@@ -185,6 +155,7 @@ export class Race implements Game {
       if (this.homes) this.ended += dt;
       if (this.homes === this.players.length || this.ended > LAST) this.finish();
     }
+    this.settle(dt);
     this.flesh(dt);
   }
   private lead() {
@@ -193,7 +164,7 @@ export class Race implements Game {
   private follow(dt: number) {
     const s = this.players.map((p) => p.s);
     const lead = Math.max(...s);
-    const target = Math.min(LONG + 3, lead - clamp((lead - Math.min(...s)) / 2, 2.5, 8));
+    const target = Math.min(LONG + 3, lead - clamp((lead - Math.min(...s)) / 2, 2.5, 9.5));
     const was = this.cam;
     const speed = this.phase === 'ready' || target >= LONG + 3 ? 0 : (this.players.find((p) => p.s === lead)?.v ?? 0);
     if (this.phase === 'ready' && !this.t) this.cam = target;
@@ -203,6 +174,17 @@ export class Race implements Game {
       p.z = this.cam - p.s;
       p.vz = this.camV - p.v;
     }
+  }
+  /** Onto the ground, wherever that is. */
+  private settle(dt: number) {
+    for (const p of this.players) p.y = p.floor.top = ground(p.x, p.s);
+    for (const p of this.players) p.y += p.up;
+    const x = this.players.map((p) => p.x);
+    const [a, b] = [Math.min(...x), Math.max(...x)];
+    const k = 1 - Math.exp(-dt * 2.2);
+    this.look += ((a + b) / 2 - this.look) * k;
+    this.wide += ((b - a) / 2 - this.wide) * k;
+    this.high += (ground(this.look, this.cam) - this.high) * k;
   }
   private finish() {
     // Whoever is still on the way arrives as they are.
@@ -218,11 +200,11 @@ export class Race implements Game {
     if (m === 'cow') this.cows = [0, 1, 2, 3].map((i) => {
       const s = lead + 42 + i * 13;
       const side = i % 2 ? 1 : -1;
-      return { s, x: middle(s) + side * (2 + this.rng() * 4), v: -side * (0.9 + this.rng()) };
+      return { s, x: this.look + side * (2 + this.rng() * 6), v: -side * (0.9 + this.rng()) };
     });
-    if (m === 'boulder') this.boulder = { s: this.cam - 22, x: middle(this.cam), v: 21 };
+    if (m === 'boulder') this.boulder = { s: this.cam - 22, x: this.look, v: 21 };
     if (m === 'gust') this.gust = 7;
-    this.shout('mishap', { x: middle(this.cam), z: 0 }, { cow: 'Kühe auf der Strecke!', boulder: 'Achtung, Felsbrocken!', gust: 'Sturmböen!' }[m], 1.5, 3);
+    this.shout('mishap', { x: this.look, y: this.high, z: 0 }, { cow: 'Kühe auf dem Weg!', boulder: 'Achtung, Felsbrocken!', gust: 'Sturmböen!' }[m], 1.5, 3);
   }
   private nature(dt: number) {
     if (!this.mishap && this.lead() > this.when) this.trouble((['cow', 'boulder', 'gust'] as const)[Math.floor(this.rng() * 3)]!);
@@ -230,8 +212,8 @@ export class Race implements Game {
     this.clouds = this.clouds.filter((c) => (c.left -= dt) > 0 && c.s > this.cam - 25);
     for (const c of this.cows) {
       c.x += c.v * dt;
-      if (Math.abs(c.x - middle(c.s)) > HALF - 0.5) c.v = -Math.sign(c.x - middle(c.s)) * Math.abs(c.v);
-      for (const p of this.players) if (this.solid(p) && Math.abs(p.s - c.s) < 1 && Math.abs(p.x - c.x) < 1.3 && p.y < 1.3) {
+      if (Math.abs(c.x - ridge(c.s)) > SIDE - 5) c.v = -Math.sign(c.x - ridge(c.s)) * Math.abs(c.v);
+      for (const p of this.players) if (this.solid(p) && Math.abs(p.s - c.s) < 1 && Math.abs(p.x - c.x) < 1.3 && p.up < 1.3) {
         this.fall(p, Math.sign(p.x - c.x) * 4);
         this.shout('moo', p, 'Muh!', 1.4);
       }
@@ -240,8 +222,11 @@ export class Race implements Game {
     if (!b) return;
     b.v = Math.max(b.v, this.camV + 5);
     b.s += b.v * dt;
-    b.x += (middle(b.s + 6) - b.x) * (1 - Math.exp(-dt * 2.5));
-    for (const p of this.players) if (this.solid(p) && Math.abs(p.s - b.s) < 1.7 && Math.abs(p.x - b.x) < 1.9 && p.y < 2.4) {
+    // It finds its way to where most of them are.
+    const near = this.players.filter((p) => !p.home && p.s > b.s - 2);
+    const to = near.length ? near.reduce((n, p) => n + p.x, 0) / near.length : trail(1, b.s + 6);
+    b.x += (to - b.x) * (1 - Math.exp(-dt * 0.9));
+    for (const p of this.players) if (this.solid(p) && Math.abs(p.s - b.s) < 1.7 && Math.abs(p.x - b.x) < 1.9 && p.up < 2.4) {
       this.fall(p, Math.sign(p.x - b.x || 1) * 9);
       this.shout('bump', p, 'Überrollt!', 1.3);
     }
@@ -274,19 +259,28 @@ export class Race implements Game {
       const k = p.dizzy > 0 ? -1 : 1;
       let [mx, mz] = [q.mx * k, q.mz];
       p.idle = q.mx || q.mz ? 0 : p.idle + dt;
-      // Without the stick it stays on the course, but nothing more.
-      if (q.help && p.idle > HELP.after) mx = clamp((middle(p.s + 9) - p.x) * 0.3, -HELP.pace, HELP.pace);
+      // Without the stick it follows the trail, but nothing more.
+      if (q.help && p.idle > HELP.after) mx = clamp((trail(p.line, p.s + 9) - p.x) * 0.3, -HELP.pace, HELP.pace);
       if (p.trick) this.tricking(p, dt);
       else this.buttons(p, q, dt);
       if (p.state !== 'free') return;
       const kind = p.trick?.kind;
       p.steer += (mx - p.steer) * (1 - Math.exp(-dt * 10));
       p.tuck += ((mz < -0.5 && !p.hard ? 1 : 0) - p.tuck) * (1 - Math.exp(-dt * 8));
-      const off = Math.abs(p.x - middle(p.s)) - HALF;
+      const way = on(p.x, p.s);
+      p.rough = way === null;
+      // At a fork it is the one that is nearest, and later the one that was chosen.
+      if (way !== null && fork(p.s).wide > 0.3) p.line = way;
+      else if (way === null) p.line = nearest(p.x, p.s);
       // Whoever is behind has the wind in their back; the first one breaks it.
       const gap = lead - p.s;
       let want = pace * (gap > 0.1 ? 1 + clamp(gap / REACH, 0, 1) * 0.15 : 0.97) * (0.95 + steep(p.s) * 0.16) * (1 + p.tuck * (0.03 + steep(p.s) * 0.08)) * (mz > 0.4 ? 0.62 : 1) * (1 - Math.abs(p.steer) * 0.05);
-      if (off > 0 && p.ground && kind !== 'tauchen') want *= 0.62;
+      if (p.rough && p.ground && kind !== 'tauchen') {
+        want *= ROUGH;
+        p.deeds.wild += p.v * dt;
+      } else if (way !== null) want *= TRAILS[way]!.pace;
+      // Up a hump and down again
+      if (p.ground) want *= 1 - (ground(p.x, p.s + 1) - ground(p.x, p.s)) * 0.9;
       if (p.boost > 0) want += 5;
       // Hard pedalling is worth most where it is flat.
       if (p.hard) want += 4.6 - steep(p.s) * 2.6;
@@ -300,32 +294,34 @@ export class Race implements Game {
       p.vx += (mx * 8 * (1 - p.tuck * 0.35) - p.vx) * (1 - Math.exp(-dt * grip));
       if (this.gust) p.vx += Math.sin(this.time * 1.3) * 10 * dt;
       // Along with the bends, a bit.
-      p.x += (middle(p.s + p.v * dt) - middle(p.s)) * 0.35;
+      if (!p.rough && p.ground) p.x += (trail(p.line, p.s + p.v * dt) - trail(p.line, p.s)) * 0.45;
     }
     p.x += p.vx * dt;
-    p.s += p.v * dt;
+    // Whoever rides across does not get down as fast.
+    p.s += Math.sqrt(Math.max(p.v * p.v * 0.3, p.v * p.v - p.vx * p.vx)) * dt;
     // The picture ends here: a rope pulls them along.
     if (p.s < lead - REACH) {
       p.s = lead - REACH;
       p.v = Math.max(p.v, pace);
     }
-    const c = middle(p.s);
-    if (Math.abs(p.x - c) > FENCE) {
+    const c = ridge(p.s);
+    const far = edge(p.s);
+    if (Math.abs(p.x - c) > far) {
+      // Too wild out there
       const side = Math.sign(p.x - c);
-      const hard = p.vx * side;
-      p.x = c + side * FENCE;
-      p.vx = -side * Math.max(3.5, hard * 0.5);
-      if (hard > 3.5 && this.solid(p)) {
+      if (p.vx * side > 3.5 && this.solid(p)) {
         this.shout('fence', p, '', 0.8, 0.5);
-        p.v *= 0.8;
+        p.v *= 0.85;
       }
+      p.x = c + side * far;
+      p.vx = -side * 4;
     }
     this.over(p, was);
     if (!p.ground && p.trick?.kind !== 'flatter') {
       p.air += dt;
       p.vy -= PULL * dt;
-      p.y += p.vy * dt;
-      if (p.y <= 0) this.land(p);
+      p.up += p.vy * dt;
+      if (p.up <= 0) this.land(p);
     }
     turnTo(p, -Math.PI / 2 + clamp(p.vx / (p.v + 5), -0.7, 0.7), dt * 12);
     if (p.s >= LONG) this.arrive(p);
@@ -337,8 +333,8 @@ export class Race implements Game {
     p.vx = clamp((want - p.x) * 2, -5, 5);
     p.s += p.v * dt;
     p.x += p.vx * dt;
-    p.y = Math.max(0, p.y - dt * 6);
-    if (!p.y) Object.assign(p, { ground: SLOPE, vy: 0, air: 0 });
+    p.up = Math.max(0, p.up - dt * 6);
+    if (!p.up) Object.assign(p, { ground: SLOPE, vy: 0, air: 0 });
     if (p.state === 'down' && (p.t -= dt) <= 0) p.state = 'free';
     p.steer = p.tuck = 0;
     // In the end they look at the sofa.
@@ -354,13 +350,14 @@ export class Race implements Game {
   private over(p: Rider, was: number) {
     const air = !p.ground;
     if (p.ramp) {
-      const k = (p.s - p.ramp.s) / RAMP.long;
+      const size = ramp(p.ramp);
+      const k = (p.s - p.ramp.s) / size.long;
       if (k < 1 && Math.abs(p.x - p.ramp.x) < p.ramp.w + 0.3) {
-        p.y = Math.max(0, k * RAMP.high);
+        p.up = Math.max(0, k * size.high);
         return;
       }
       p.ramp = null;
-      Object.assign(p, { vy: k >= 1 ? 6.6 : 2, ground: null, air: 0, stunt: { t: 0, n: 0 } });
+      Object.assign(p, { vy: k >= 1 ? size.up : 2, ground: null, air: 0, stunt: { t: 0, n: 0 } });
       if (k >= 1) this.shout('fly', p);
       return;
     }
@@ -371,10 +368,21 @@ export class Race implements Game {
       const d = Math.abs(p.x - f.x);
       const cross = was < f.s && p.s >= f.s;
       if (f.kind === 'rock') {
-        if (Math.abs(p.s - f.s) < 0.6 && d < f.w + 0.3 && p.y < 0.5 && this.solid(p)) {
+        if (Math.abs(p.s - f.s) < 0.6 && d < f.w + 0.3 && p.up < 0.5 && this.solid(p)) {
           this.fall(p, Math.sign(p.x - f.x || 1) * 3);
           this.shout('crash', p, 'Rumms!', 1.2);
           return;
+        }
+      } else if (f.kind === 'tree') {
+        if (Math.abs(p.s - f.s) < 0.6 && d < f.w + 0.3 && p.up < 4 && this.solid(p)) {
+          this.fall(p, Math.sign(p.x - f.x || 1) * 4);
+          this.shout('crash', p, 'Baum!', 1.2);
+          return;
+        }
+      } else if (f.kind === 'bush') {
+        if (cross && d < f.w + 0.2 && p.up < 0.6 && low) {
+          p.v *= 0.72;
+          this.shout('bush', p, '', 0.8, 0.4);
         }
       } else if (f.kind === 'gate') {
         if (cross && d < f.w && p.state === 'free') {
@@ -392,7 +400,7 @@ export class Race implements Game {
   }
   private land(p: Rider) {
     const u = p.stunt;
-    Object.assign(p, { y: 0, vy: 0, air: 0, ground: SLOPE, stunt: null });
+    Object.assign(p, { up: 0, vy: 0, air: 0, ground: SLOPE, stunt: null });
     this.shout('land', p, '', 1, 0.2);
     if (!u?.t || p.state !== 'free') return;
     // Still turning: that hurts.
@@ -419,8 +427,8 @@ export class Race implements Game {
       return;
     }
     // Right at the edge of the ramp it goes higher.
-    if (q.second && p.ramp && p.s - p.ramp.s > RAMP.long * 0.35) {
-      Object.assign(p, { vy: 9, ground: null, air: 0, ramp: null, stunt: { t: 0, n: 0 } });
+    if (q.second && p.ramp && p.s - p.ramp.s > ramp(p.ramp).long * 0.35) {
+      Object.assign(p, { vy: ramp(p.ramp).up + 2.4, ground: null, air: 0, ramp: null, stunt: { t: 0, n: 0 } });
       this.shout('fly', p, 'Absprung!', 1.1);
       return;
     }
@@ -436,7 +444,7 @@ export class Race implements Game {
   private fall(p: Rider, vx: number) {
     if (p.state === 'down') return;
     Object.assign(p, { state: 'down', t: 1.05, v: p.v * 0.72, vx: p.vx + vx, hard: false, trick: null, act: null, stunt: null, ramp: null, boost: 0, glide: 0, tuck: 0, steer: 0 });
-    if (p.y > 0 || !p.ground) Object.assign(p, { ground: null, vy: Math.min(p.vy, 2) });
+    if (p.up > 0 || !p.ground) Object.assign(p, { ground: null, vy: Math.min(p.vy, 2) });
     p.body.shove(p.vx * 0.4, 4.5, -3);
     this.fill(p, 0.12);
     this.shout('down', p, '', 1, 0.3);
@@ -451,7 +459,7 @@ export class Race implements Game {
   private bump() {
     const list = this.players.filter((p) => !p.home);
     for (const p of list) for (const o of list) {
-      if (p === o || Math.abs(p.y - o.y) > 1.1) continue;
+      if (p === o || Math.abs(p.up - o.up) > 1.1) continue;
       const [dx, ds] = [o.x - p.x, o.s - p.s];
       const rush = p.trick?.kind === 'sturm' || p.trick?.kind === 'rutschen';
       if (rush && this.solid(o) && Math.hypot(dx, ds) < 1.8 && !(this.together && o.who.team === p.who.team)) {
@@ -485,7 +493,7 @@ export class Race implements Game {
     if (!foe && ['zunge', 'list', 'dusche'].includes(kind)) return;
     p.charge = 0;
     p.ramp = null;
-    if (!['flatter'].includes(kind) && p.y > 0) Object.assign(p, { ground: null });
+    if (!['flatter'].includes(kind) && p.up > 0) Object.assign(p, { ground: null });
     this.shout(kind === 'dusche' ? 'spray' : kind === 'pups' ? 'cloud' : 'trick', p, `${EXTRAS[p.who.char]!.name.bike}!`, 1.2, 1.9);
     const long = { zunge: 0.45, sturm: 1.7, list: 0.25, tauchen: 1.9, pups: 0.4, dusche: 0.7, flatter: 2.1, rutschen: 1.7 }[kind];
     p.trick = { kind, t: 0, long, n: 0 };
@@ -536,7 +544,7 @@ export class Race implements Game {
         break;
       case 'flatter':
         Object.assign(p, { ground: null, vy: 0, air: 1, glide: 1, stunt: null });
-        p.y += ((u.t < u.long - 0.3 ? 2.6 : 0.4) - p.y) * (1 - Math.exp(-dt * 6));
+        p.up += ((u.t < u.long - 0.3 ? 2.6 : 0.4) - p.up) * (1 - Math.exp(-dt * 6));
     }
     if (u.t < u.long) return;
     p.trick = null;
@@ -569,19 +577,26 @@ export class Race implements Game {
     const place = `Platz ${this.place(p)} von ${this.players.length}`;
     if (p.puffed > 0) return { ...out, hint: `Außer Puste! ${place}` };
     const level = steep(p.s) < 0.4;
+    // Shortly before the trails go apart
+    const next = MEET.slice(0, 3).find((m) => p.s > m - 35 && p.s < m + 30);
+    if (next !== undefined) {
+      const { flip } = fork(next + 1);
+      return { ...out, hint: `Links ${flip > 0 ? 'Blau' : 'Schwarz'}, Mitte Rot, rechts ${flip > 0 ? 'Schwarz' : 'Blau'}`, loud: true };
+    }
+    if (p.rough) return { ...out, hint: `Querfeldein! ${place}` };
     return { ...out, glow: level && !p.hard && p.breath > 0.4, hint: `${level ? 'Flach: treten!' : 'Steil: klein machen!'} ${place}` };
   }
   board(): Board {
     const left = Math.max(0, Math.ceil((LONG - this.lead()) / 20) * 20);
     const top = this.order().slice(0, 3).map((p, i) => `${i + 1}. ${p.who.name}`).join(' · ');
-    return { score: null, clock: null, way: this.players.map((p) => ({ color: p.who.color, at: Math.round(clamp(p.s / LONG, 0, 1) * 200) / 2 })), note: this.phase === 'ready' ? 'Wer zuerst im Dorf ist, gewinnt!' : this.homes ? `${top}` : `Noch ${left} m · ${top}` };
+    return { score: null, clock: null, way: this.players.map((p) => ({ color: p.who.color, at: Math.round(clamp(p.s / LONG, 0, 1) * 200) / 2, x: Math.round((p.x / SIDE) * 20) / 20 })), note: this.phase === 'ready' ? 'Wer zuerst im Dorf ist, gewinnt!' : this.homes ? `${top}` : `Noch ${left} m · ${top}` };
   }
   result() {
     const people = this.players.filter((p) => p.who.id > 0);
     const list = this.order();
-    const n = (p: Rider) => p.deeds.stunts * 2 + p.deeds.gates * 0.6;
+    const n = (p: Rider) => p.deeds.stunts * 2 + p.deeds.gates * 0.6 + p.deeds.wild * 0.02;
     const best = [...(people.length ? people : list)].sort((a, b) => n(b) - n(a))[0];
-    const star = best && n(best) > 0 ? { id: best.who.id, name: best.who.name, did: many([best.deeds.stunts, 'Salto', 'Salti'], [best.deeds.gates, 'Tor', 'Toren']) } : null;
+    const star = best && n(best) > 0 ? { id: best.who.id, name: best.who.name, did: many([best.deeds.stunts, 'Salto', 'Salti'], [best.deeds.gates, 'Tor', 'Toren'], [Math.round(best.deeds.wild / 10) * 10, 'Meter querfeldein', 'Metern querfeldein']) } : null;
     // As many of each team count as the smaller one has.
     const team = (t: 0 | 1) => list.map((p, i) => ({ p, w: WORTH[i] ?? 1 })).filter(({ p }) => p.who.team === t).map(({ w }) => w);
     const [a, b] = [team(0), team(1)];
@@ -601,7 +616,7 @@ export class Race implements Game {
     for (const p of this.players) {
       p.body.tone = Math.min(1, p.body.tone + dt * 2.2);
       const lying = p.state === 'down';
-      p.body.step(dt, p, { aim: ride(p, this.time, this.cheers(p)), tone: lying ? 0.35 : p.body.tone, hold: lying ? 0.45 : 1, blocks: p.act?.move === 'tauchen' ? null : [SLOPE], grip: lying ? 1.5 : 5 });
+      p.body.step(dt, p, { aim: ride(p, this.time, this.cheers(p)), tone: lying ? 0.35 : p.body.tone, hold: lying ? 0.45 : 1, blocks: p.act?.move === 'tauchen' ? null : [p.floor], grip: lying ? 1.5 : 5 });
     }
   }
 }

@@ -196,6 +196,7 @@ test('biking: two people and four computers race from the summit to the village'
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await expect(host.locator('.board')).toContainText(/Noch 1?\d\d\d m/, { timeout: 60_000 });
   await expect(host.locator('.hill i')).toHaveCount(6);
+  await expect(host.locator('.hill polyline')).toHaveCount(3);
   await expect(ben.locator('.hint')).toContainText(/Platz \d von 6/, { timeout: 60_000 });
   await expect(anna.getByRole('button', { name: 'Treten' })).toBeVisible();
   // Whoever pedals all the time is out of breath.

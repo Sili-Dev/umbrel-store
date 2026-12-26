@@ -9,6 +9,7 @@ import { Band } from '../wrestle/music.ts';
 import { cleanStick } from '../wrestle/sim.ts';
 import { draw, lots, mix, open, Table, teamSize, VOTE_TIME } from './evening.ts';
 import { KITS } from './kits.ts';
+import { between, LONG, SIDE, trail, TRAILS } from './mountain.ts';
 import { Ears } from './noises.ts';
 import { athlete, COUNTDOWN, DT, idle, REST, type Athlete, type Brain, type Game, type Input, type Who } from './play.ts';
 import { TEAMS } from './show.ts';
@@ -34,21 +35,23 @@ const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 /** First in the middle, second on the left, third on the right. */
 const PODIUM = [{ x: 0, y: 1.2 }, { x: -2.3, y: 0.8 }, { x: 2.3, y: 0.4 }];
 const READY = SPORTS.map((s) => s.ready);
-/** The way down the mountain, in percent of the picture. */
-const BENDS = [[50, 12], [60, 26], [38, 40], [64, 55], [33, 70], [70, 84], [50, 95]] as const;
-/** A small mountain with everyone on it. */
-function hill(way: { color: number; at: number }[]) {
-  const spot = (at: number) => {
-    const k = (at / 100) * (BENDS.length - 1);
-    const i = Math.min(BENDS.length - 2, Math.floor(k));
-    const [a, b] = [BENDS[i]!, BENDS[i + 1]!];
-    return { left: `${a[0] + (b[0] - a[0]) * (k - i)}%`, top: `${a[1] + (b[1] - a[1]) * (k - i)}%` };
-  };
-  return h('div.hill', { 'aria-hidden': 'true' }, h('u'), BENDS.slice(1).map((b, i) => {
-    const a = BENDS[i]!;
-    const [x, y] = [b[0] - a[0], b[1] - a[1]];
-    return h('s', { style: { left: `${a[0]}%`, top: `${a[1]}%`, width: `${Math.hypot(x, y)}%`, rotate: `${Math.atan2(y, x)}rad` } });
-  }), way.map((p) => h('i', { style: { ...spot(p.at), '--pawn': pawnHex(p.color) } })));
+/** A small mountain with its trails and everyone on it. In percent: down, and across. */
+const across = (at: number, x: number) => 50 + x * (6 + at * 0.3) * (1 - between(at, 88, 97) * 0.6);
+const down = (at: number) => 11 + at * 0.83;
+const WAYS = TRAILS.map((_, i) => Array.from({ length: 45 }, (_, k) => {
+  const at = (k / 44) * 100;
+  return `${across(at, trail(i, at * LONG / 100) / SIDE).toFixed(1)},${down(at).toFixed(1)}`;
+}).join(' '));
+function hill(way: { color: number; at: number; x: number }[]) {
+  const map = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  map.setAttribute('viewBox', '0 0 100 100');
+  WAYS.forEach((points, i) => {
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    l.setAttribute('points', points);
+    l.setAttribute('stroke', TRAILS[i]!.hex);
+    map.append(l);
+  });
+  return h('div.hill', { 'aria-hidden': 'true' }, h('u'), map, way.map((p) => h('i', { style: { left: `${across(p.at, p.x)}%`, top: `${down(p.at)}%`, '--pawn': pawnHex(p.color) } })));
 }
 
 export default function create(ctx: HostCtx): HostGame {

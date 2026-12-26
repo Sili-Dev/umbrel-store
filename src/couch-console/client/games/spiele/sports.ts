@@ -81,9 +81,9 @@ export const SPORTS: Sport[] = [
   {
     id: 'bike', name: 'Biken', season: 'Sommer', hex: '#f3b9d2', ready: true, single: true, field: 6, stick: 'Lenken',
     how: [
-      ['Treten', 'Halten macht dich schnell, vor allem wo es flach ist. Aber es kostet Puste!'],
+      ['Trails', 'Blau ist leicht, Rot hat Schanzen, Schwarz ist am schnellsten, aber voller Felsen. Oder du fährst querfeldein und kürzt ab: Das bremst, und dort stehen Bäume!'],
+      ['Treten', 'Halten macht dich schnell, vor allem wo es flach ist. Aber es kostet Puste! In der Luft wird es ein Salto.'],
       ['Sprung', 'Über Steine und Baumstümpfe hinweg. Kurz vor der Kante einer Schanze springst du höher.'],
-      ['Treten in der Luft', 'Salto! Fertig gedreht gibt er Schwung, zu spät tut er weh.'],
     ],
     legs: 'Vom Gipfel bis ins Dorf, alle gleichzeitig. Bergab Stick nach oben: klein machen, das ist schneller. Tore geben Schwung und Puste. Wer zuerst unten ist, gewinnt.',
   },

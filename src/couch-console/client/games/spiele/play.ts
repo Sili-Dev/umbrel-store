@@ -98,8 +98,8 @@ export interface Board {
   score: [number, number] | null;
   clock: number | null;
   note: string;
-  /** How far down the mountain everyone is, in percent. */
-  way?: { color: number; at: number }[];
+  /** How far down the mountain everyone is, in percent, and how far across, -1 to 1. */
+  way?: { color: number; at: number; x: number }[];
 }
 export interface Result {
   /** Which team has won, or null where everyone is on their own. */

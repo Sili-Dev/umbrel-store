@@ -14,7 +14,8 @@ import { BEAT, bend, Bobsleigh, JUMP as BOARD, LONG as DOWNHILL, PUSH, WINS, typ
 import { FIRST, LOAD as SWING, ROUNDS as BASHOS, Sumo, type Rikishi } from '../client/games/spiele/sumo.ts';
 import { Diving, JUMP, ROUNDS, type Diver } from '../client/games/spiele/dive.ts';
 import { COURSE, Freestyle, LONG as PARK, RUNS } from '../client/games/spiele/freestyle.ts';
-import { FENCE, LONG, middle, Race, REACH, steep, type Rider } from '../client/games/spiele/race.ts';
+import { course, edge, fork, ground, LONG, MEET, on, ridge, steep, trail, TRAILS } from '../client/games/spiele/mountain.ts';
+import { Race, REACH, type Rider } from '../client/games/spiele/race.ts';
 import { COLD, FROZEN, HANDS, Snowfight, type Thrower } from '../client/games/spiele/snow.ts';
 import { bob, box, crew, dive, free, hoops, ice, match, race, seeded, snow, sumo } from './spiele.play.ts';
 
@@ -540,13 +541,15 @@ describe('snowball fight', () => {
 });
 
 describe('down the mountain', () => {
-  it.each([3, 4])('teams of %i all arrive, on the course and in the picture', (n) => {
+  it.each([3, 4])('teams of %i all arrive, on the mountain and in the picture', (n) => {
     const { g, t } = race(n, n * 31, [1, 1], (g) => {
       const lead = Math.max(...g.players.map((p) => p.s));
       for (const p of g.players) {
         expect(Number.isFinite(p.x + p.y + p.s)).toBe(true);
         expect(lead - p.s).toBeLessThan(REACH + 1);
-        if (!p.home) expect(Math.abs(p.x - middle(p.s))).toBeLessThan(FENCE + 0.6);
+        if (!p.home) expect(Math.abs(p.x - ridge(p.s))).toBeLessThan(edge(p.s) + 1.5);
+        expect(p.y).toBeCloseTo(ground(p.x, p.s) + p.up, 5);
+        expect(p.up).toBeGreaterThanOrEqual(0);
       }
     });
     expect(g.done).toBe(true);
@@ -585,6 +588,43 @@ describe('down the mountain', () => {
     expect(p.hard).toBe(false);
     go(6, { mainUp: true });
     expect(p.breath).toBeGreaterThan(0.6);
+  });
+  it('three trails go apart and meet again, and one can ride everywhere between them', () => {
+    for (const s of MEET) for (const i of [0, 1, 2]) expect(trail(i, s)).toBeCloseTo(ridge(s), 5);
+    for (const [k, m] of MEET.slice(0, 3).entries()) {
+      const s = (m + MEET[k + 1]!) / 2;
+      expect(fork(s).wide).toBe(1);
+      const x = [0, 1, 2].map((i) => trail(i, s)).sort((a, b) => a - b);
+      expect(x[1]! - x[0]!).toBeGreaterThan(4);
+      expect(x[2]! - x[1]!).toBeGreaterThan(4);
+      for (const i of [0, 1, 2]) {
+        expect(on(trail(i, s), s)).not.toBeNull();
+        expect(Math.abs(trail(i, s) - ridge(s))).toBeLessThan(edge(s) - 3);
+      }
+      expect(on(ridge(s) + edge(s), s)).toBeNull();
+    }
+  });
+  it('trees never stand on a trail', () => {
+    const trees = course(seeded(3)).filter((f) => f.kind === 'tree');
+    expect(trees.length).toBeGreaterThan(60);
+    for (const f of trees) for (const [i, t] of TRAILS.entries()) expect(Math.abs(f.x - trail(i, f.s))).toBeGreaterThan(t.half + 1);
+  });
+  it('off the trails it is slower, and a tree in the way hurts', () => {
+    const { g, p, o, go } = pair();
+    const s = (MEET[1]! + MEET[2]!) / 2 - 12;
+    const wild = () => ridge(p.s) + edge(p.s) - 1;
+    Object.assign(p, { s, x: ridge(s) + edge(s) - 1, idle: 0 });
+    Object.assign(o, { s, x: trail(1, s) });
+    for (let t = 0; t < 1.5; t += DT) {
+      p.x = wild();
+      o.x = trail(1, o.s);
+      go(DT);
+    }
+    expect([p.rough, o.rough]).toEqual([true, false]);
+    expect(o.v).toBeGreaterThan(p.v + 1);
+    g.feats = [{ kind: 'tree', s: p.s + 5, x: p.x, w: 0.6 }];
+    go(0.5, { second: true });
+    expect(p.state).toBe('down');
   });
   it('it is steep on the way, and flat at both ends', () => {
     expect(steep(0)).toBe(0);

@@ -65,13 +65,15 @@
 ## Biken (seit 0.13.0, seit 0.16.0 neu)
 
 - Alle gleichzeitig vom Gipfel ins Dorf, gut eine Minute, jeder für sich. Computer füllen auf sechs auf. Wer zuerst im Ziel ist, gewinnt.
-- Vom Auftraggeber entschieden: Es soll wirklich wie ein Berg aussehen. Schlagen gibt es nicht mehr, wer sich berührt, schiebt sich nur leicht weg. Wer hinten ist, hat Rückenwind; niemand fällt mehr als 17 m zurück, damit alle im Bild bleiben.
+- Vom Auftraggeber entschieden: Es soll wirklich wie ein Berg aussehen. Schlagen gibt es nicht mehr, wer sich berührt, schiebt sich nur leicht weg. Wer hinten ist, hat Rückenwind; niemand fällt mehr als 19 m zurück, damit alle im Bild bleiben.
+- **Offener Hang statt Bahn (auf Wunsch):** drei Trails, die sich dreimal trennen und wieder treffen. Blau kurvig und leicht, Rot mit Schanzen, Schwarz direkt und am schnellsten (×1,09), aber mit Felsen und großen Schanzen. Dazwischen fährt man überall querfeldein (×0,86), mit Bäumen, Felsen und Büschen. Querfahren kostet Tempo nach unten, Abkürzen lohnt sich also manchmal.
+- **Kamera:** schaut steil den Hang hinunter bis ins Tal und geht so weit zurück, dass alle im Bild sind. Eine kleine Karte zeigt Trails und Fahrer.
 - **Treten:** halten macht schneller, am meisten wo es flach ist (`steep`), und kostet Puste. Leer gefahren ist man kurz außer Puste.
 - **Sprung:** über Hindernisse, an der Schanze kurz vor der Kante höher. In der Luft wird aus Treten ein Salto (0,62 s je Drehung, wer nicht fertig wird, stürzt).
 - **Stick:** lenkt, nach oben klein machen (lohnt sich, wo es steil ist), nach unten bremsen.
 - **Pannen:** Kühe, Felsbrocken, Sturmböen.
 - **Bild:** Gipfelkreuz, Wolkenmeer, Almwiese, Wald, Dorf. `bend.ts` biegt den Boden nach vorn weg, dadurch sieht man über die Kuppe ins Tal, das beim Fahren näher kommt.
-- Technik: Die Welt fährt unter den Tieren durch, sie selbst bleiben nah am Nullpunkt (Schatten, Körperphysik).
+- Technik: `mountain.ts` kennt Gelände, Trails und Hindernisse, ohne DOM, für Regeln und Bild. Die Welt fährt unter den Tieren durch, sie selbst bleiben nah am Nullpunkt (Schatten, Körperphysik).
 
 ## Freestyle-Ski (seit 0.16.0, statt Skifahren)
 
