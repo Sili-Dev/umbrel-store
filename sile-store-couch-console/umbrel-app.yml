@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.13.0"
+version: "0.14.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -24,8 +24,8 @@ description: >-
   lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
   votes on the phone, every vote is a lot, and one lot is drawn: beach
-  volleyball, basketball, boxing, ice hockey, a snowball fight, skiing or
-  biking. Kutter über Land (1 to 8 players, all
+  volleyball, basketball, boxing, ice hockey, a snowball fight, skiing,
+  biking or diving. Kutter über Land (1 to 8 players, all
   together): a crew of sea birds hauls an old fishing cutter on wheels across a
   dune, with anchor winch, planks and a lot of pushing.
 
@@ -34,8 +34,19 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Four more sports in Wabbel-Spiele: basketball, a snowball fight, skiing and
-  biking.
+  A new sport in Wabbel-Spiele: diving. Everyone jumps from the tower at the
+  same time, three times, and higher every time.
+
+
+  Press when the count says "Hopp!" and keep holding to turn somersaults. Let go
+  in time to get in straight, or it will be a belly flop. Add twists, jump
+  backwards, or push your neighbours on the board until they lose their balance.
+  Three animals are the jury, and the best jump and the worst belly flop are
+  shown again in slow motion.
+
+
+  New in 0.13.0: four sports in Wabbel-Spiele, basketball, a snowball fight,
+  skiing and biking.
 
 
   Basketball is played in a cage in the city. Tap to pass, hold to aim and let
@@ -61,7 +72,7 @@ releaseNotes: >-
   nothing, and three different hits in a row are a combination.
 
 
-  All new sports have their own mishaps, music and special moves for every animal.
+  All of them have their own mishaps, music and special moves for every animal.
 
 
   New in 0.12.0: a game for everyone together, Kutter über Land.

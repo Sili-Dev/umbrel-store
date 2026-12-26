@@ -212,3 +212,30 @@ for (const [sport, id] of [['Skifahren', 'ski'], ['Biken', 'bike']] as const) te
   await expect(ben.getByText(/\d\. im Ziel/)).toBeVisible();
   await shot(host, `spiele-${id}-after`);
 });
+
+test('diving: two people and four computers jump three times', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await vote('Turmspringen', [anna, ben]);
+  await expect(host.locator('.squad')).toContainText('Alle gegen alle', { timeout: 40_000 });
+  await expect(host.locator('.arena .name')).toHaveCount(6);
+  await shot(host, 'spiele-dive-how');
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.board')).toContainText('Sprung 1 von 3', { timeout: 60_000 });
+  // Pressed again and again it is in time at some point, and then she turns.
+  await expect(async () => {
+    await anna.locator('.hit').dispatchEvent('pointerdown');
+    await expect(anna.getByRole('button', { name: 'Loslassen: strecken' })).toBeVisible({ timeout: 250 });
+  }).toPass({ timeout: 90_000, intervals: [50] });
+  await shot(host, 'spiele-dive'); await shot(anna, 'phone-spiele-dive');
+  await anna.locator('.hit').dispatchEvent('pointerup');
+  await expect(anna.locator('.hint')).toContainText(/\d+ Punkte/, { timeout: 60_000 });
+  await expect(host.locator('.label.gain b').first()).toBeVisible({ timeout: 90_000 });
+  await shot(host, 'spiele-dive-marks');
+  await host.setViewportSize({ width: 480, height: 270 });
+  await expect(host.locator('.ranks span')).toHaveCount(2, { timeout: 300_000 });
+  await expect(ben.getByText(/^\d+ Punkte$/)).toBeVisible();
+});

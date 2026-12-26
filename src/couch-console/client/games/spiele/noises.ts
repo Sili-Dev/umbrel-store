@@ -109,6 +109,22 @@ export const NOISES = {
     k.noise({ type: 'bandpass', from: 500, to: 2600, long: 0.35, vol: 0.5, attack: 0.05 });
     [523, 784].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.06, long: 0.12, vol: 0.3 }));
   },
+  splash: (k) => {
+    k.noise({ from: 3200, to: 300, long: 0.5, vol: 0.8, attack: 0.02 });
+    k.tone({ from: 420, to: 90, long: 0.16, vol: 0.5 });
+  },
+  flop: (k) => {
+    k.tone({ wave: 'triangle', from: 700, to: 90, long: 0.13, vol: 1 });
+    k.noise({ from: 4200, to: 200, at: 0.02, long: 0.9, vol: 1 });
+    crowd(k, 1.3, 0.4);
+  },
+  board: (k) => k.tone({ wave: 'triangle', from: 110, to: 190, long: 0.35, vol: 0.9, shake: [21, 45] }),
+  beat: (k) => k.tone({ wave: 'square', from: 440, long: 0.1, vol: 0.22 }),
+  hopp: (k) => k.tone({ wave: 'square', from: 880, long: 0.26, vol: 0.24 }),
+  marks: (k) => {
+    [0, 0.35, 0.7].forEach((at, i) => k.tone({ wave: 'triangle', from: [523, 659, 784][i]!, at: at + 0.4, long: 0.2, vol: 0.4 }));
+    crowd(k, 2.2, 0.55);
+  },
   throw: (k) => k.noise({ type: 'bandpass', from: 700, to: 1900, long: 0.13, vol: 0.35, attack: 0.03 }),
   snow: (k) => k.noise({ from: 1400, to: 250, long: 0.14, vol: 0.8 }),
   form: (k) => [0, 0.06].forEach((at) => k.noise({ type: 'bandpass', from: 1900, to: 1200, q: 2, at, long: 0.05, vol: 0.4 })),
@@ -133,6 +149,7 @@ export const HEARD: Record<string, NoiseName | null> = {
   bell: 'gong', dodge: 'swish', ropes: 'net', slip: 'ouch', puff: 'puff', swish: 'swish', whiff: null, parry: 'parry', loaded: 'tick', combo: 'point', stale: null, guard: 'guard', crack: 'splat', hit: 'punch', wham: 'wham', down: 'wham', rise: 'rise', count: 'count', out: 'gong', spray: 'special', cloud: 'special', trick: 'special', puffcloud: 'puff',
   whistle: 'whistle', horn: 'horn', bump: 'wham', boards: 'boards', rush: 'skate', pass: 'pass', direct: 'slap', slap: 'slap', steal: 'pass', check: 'wham', blocked: 'guard', post: 'post', goal: 'goal', taunt: 'taunt', brawl: 'brawl', bench: 'whistle',
   moo: 'moo', gate: 'boost', crash: 'wham', stunt: 'rise', fly: 'swish', knock: 'point', home: 'point',
+  splash: 'splash', flop: 'flop', bomb: 'flop', jump: 'board', beat: 'beat', hopp: 'hopp', twist: 'swish', marks: 'marks', replay: 'puff',
   bounce: 'bounce', fence: 'net', rim: 'rim', dunk: 'dunk', shoot: 'throw', catch: 'pass', trip: 'ouch', hot: 'rise', throw: 'throw', empty: null, form: 'form', crumble: 'snow', snow: 'snow', freeze: 'freeze', thaw: 'rise',
 };
 

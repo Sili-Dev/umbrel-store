@@ -12,6 +12,8 @@ export interface Aim {
   /** The whole body leans forward, turns, is higher than it stands. */
   pitch: number;
   spin: number;
+  /** Turned around the long axis of the body. */
+  twist?: number;
   lift: number;
   /** How hard the muscles pull. */
   firm: number;

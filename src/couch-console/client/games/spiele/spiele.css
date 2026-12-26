@@ -7,7 +7,7 @@
 .spiele .arena .bar { width: 3.6em; height: .5em; } .spiele .arena .bar i { background: var(--sun); transition: width .2s; }
 .spiele .arena .bars { display: grid; gap: .1em; } .spiele .arena .bars .bar:first-child:nth-last-child(3) i { background: #ff5a47; } .spiele .arena .bars .bar:nth-child(2) i { background: #35d0c8; }
 .spiele .arena .full .bar:last-child { animation: throb .35s infinite alternate; }
-.label { position: absolute; left: 0; top: 0; display: flex; gap: .3em; } .label b { font: 400 2.2em/1 var(--title); background: var(--pawn); color: var(--ink); border: 3px solid var(--ink); border-radius: .4em; min-width: 1.9em; padding: .12em .3em .18em; text-align: center; }
+.label { position: absolute; left: 0; top: 0; display: flex; gap: .3em; } .label b { font: 400 2.2em/1 var(--title); background: var(--pawn); color: var(--ink); border: 3px solid var(--ink); border-radius: .4em; min-width: 1.9em; padding: .12em .3em .18em; text-align: center; } .label.gain b { font-size: 2.6em; } .label.mark { font: 400 2.3em/1 var(--title); color: #fff; } .label[hidden] { display: none; }
 .power { position: absolute; left: 0; top: 0; width: 9em; height: 1.3em; border: 3px solid var(--ink); border-radius: 1em; background: var(--paper); overflow: hidden; } .power[hidden] { display: none; }
 .power i { display: block; height: 100%; background: #ff5a47; } .power u { position: absolute; inset: 0 0 0 78%; border-left: 3px solid var(--ink); background: #a5d93f80; }
 
@@ -50,4 +50,5 @@
 .sporty .keys .fill { position: absolute; inset: auto 0 0; height: var(--full); background: #c9a6ff; transition: height .2s; } .sporty .keys .extra > :not(.fill) { position: relative; } .sporty .keys .extra b { overflow-wrap: anywhere; hyphens: auto; }
 .sporty .keys .glow { animation: beckon .3s infinite alternate; } @keyframes beckon { to { box-shadow: inset 0 0 0 .4rem var(--paper); } }
 @media (prefers-reduced-motion: reduce) { .sporty .keys .glow { box-shadow: inset 0 0 0 .4rem var(--paper); } }
+@media (orientation: portrait) { .urn { grid-template-columns: 1fr 1fr; gap: .8rem .6rem; } .urn button { padding: 1.1rem .3rem; } .urn b { font-size: 1.3rem; } }
 @media (orientation: landscape) { .urn { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); max-width: 50rem; } .urn button { padding: .8rem .5rem; } .urn b { font-size: 1.25rem; } }

@@ -155,16 +155,19 @@ export class Ragdoll {
   }
 
   /** The pose in the world. */
-  private target(to: Place, { pose, pitch, spin, lift }: Aim) {
+  private target(to: Place, { pose, pitch, spin, lift, twist = 0 }: Aim) {
     const s = sizes(this.c);
     const yaw = to.heading + spin;
     const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-    const set = (n: number, [fx, h, rt]: P3, side = 0, more = 0) => {
+    const [ct, st] = [Math.cos(twist), Math.sin(twist)];
+    const set = (n: number, [ahead, h, right]: P3, out = 0, more = 0) => {
       const y0 = h + more - s.hip;
+      const fx = ahead * ct - (right + out) * st;
+      const rt = ahead * st + (right + out) * ct;
       const fwd = fx * cp + y0 * sp;
-      this.goal[n * 3] = to.x + (fwd * cy - (rt + side) * sy) * this.size;
+      this.goal[n * 3] = to.x + (fwd * cy - rt * sy) * this.size;
       this.goal[n * 3 + 1] = to.y + (s.hip + lift + y0 * cp - fx * sp) * this.size;
-      this.goal[n * 3 + 2] = to.z + (fwd * sy + (rt + side) * cy) * this.size;
+      this.goal[n * 3 + 2] = to.z + (fwd * sy + rt * cy) * this.size;
     };
     set(P.hipL, pose.hip, -s.leg);
     set(P.hipR, pose.hip, s.leg);

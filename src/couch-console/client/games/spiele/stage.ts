@@ -64,6 +64,7 @@ export class Stage {
   private shake = 0;
   private look = { x: 0, y: 1, z: 0, d: 24, pitch: 0.4, swing: 0 };
   private fresh = true;
+  private cut = 0;
   private size = { w: 0, h: 0 };
   private slow = 0;
   private quality = Math.min(devicePixelRatio, 2);
@@ -225,7 +226,9 @@ export class Stage {
     const want = this.lobby
       ? { x: 0, y: this.aside ? 1.7 : 1.2, z: LINE + 1.6, d: (this.aside ? 1.55 : 1) * Math.max(half / (TAN * aspect) + 1, 11), pitch: 0.2, swing: Math.sin(this.time * 0.25) * 0.16 }
       : this.show!.view(aspect);
-    const k = this.fresh ? 1 : 1 - Math.exp(-dt * 2.4);
+    const jump = !this.lobby && (this.show!.cut ?? 0) !== this.cut;
+    this.cut = this.show!.cut ?? 0;
+    const k = this.fresh || jump ? 1 : 1 - Math.exp(-dt * 2.4);
     const l = this.look;
     for (const n of ['x', 'y', 'z', 'd', 'pitch', 'swing'] as const) l[n] += (want[n] - l[n]) * k;
     this.shake = Math.max(0, this.shake - dt * 1.8);

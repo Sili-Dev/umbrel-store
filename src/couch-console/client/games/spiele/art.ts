@@ -41,7 +41,7 @@ async function match() {
   let more = num('more', 0.05);
   let read = 0;
   for (let t = 0; t < until; t += DT) {
-    if (q.has('trouble') && ['serve', 'box', 'play'].includes(g.phase) && !g.mishap) g.trouble(q.get('trouble') as never);
+    if (q.has('trouble') && ['serve', 'box', 'play', 'board'].includes(g.phase) && !g.mishap) g.trouble(q.get('trouble') as never);
     g.step(DT, g.players.map((p, i) => minds[i]!(g, p)));
     for (; read < g.log.length; read++) if (g.log[read]!.kind === at) nth--;
     if (nth <= 0 && (more -= DT) < 0) break;

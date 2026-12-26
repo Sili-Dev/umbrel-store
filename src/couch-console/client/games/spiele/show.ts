@@ -25,6 +25,8 @@ export interface Show {
   react(e: Shout): void;
   /** Everything runs past at this speed, and what flies about goes along. */
   readonly flow?: number;
+  /** With every new number the camera jumps instead of flying there. */
+  readonly cut?: number;
   /** The colour of what someone wears: that of the team if not said. */
   suit?(p: Athlete): string | number;
   dizzy?(p: Athlete): boolean;

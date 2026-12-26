@@ -5,7 +5,7 @@
 
 ## Gewünscht (vom Auftraggeber entschieden)
 - Viele kleine Sportarten, davor Abstimmung am Handy. Jede Stimme ist ein Los, der Zufall zieht eines.
-- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren, Biken; später Bobrennen, Skispringen.
+- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren, Biken, Turmspringen; später vielleicht Bobrennen (Skispringen spielt sich zu ähnlich wie Turmspringen).
 - Stil: die Tiere aus dem Wabbel-Wrestling. Steuerung mit Laufhilfe. Der richtige Moment zählt.
 - Pannen gibt es in jeder Sportart, in der Lobby abschaltbar. Das Eishockeyfeld wird größer als im Entwurf.
 
@@ -71,8 +71,17 @@
 - **Pannen:** Kühe, Riesenschneeball oder Felsbrocken, Sturmböen.
 - Technik: `race.ts` für beide. Die Welt fährt unter den Tieren durch, sie selbst bleiben nah am Nullpunkt (Schatten, Körperphysik).
 
+## Turmspringen (seit 0.14.0, auf Wunsch)
+
+- Alle gleichzeitig, jeder vom eigenen Brett, damit niemand warten muss. Drei Sprünge von 5, 7,5 und 10 Metern, zusammen etwa eine Minute. Computer füllen auf sechs auf.
+- **Brett:** gut 5 Sekunden Balance und Schubsen, dann zählt es 3, 2, 1, Hopp. ±0,1 s ist perfekt, wer 0,45 s zu spät ist, fällt runter. Gleichzeitiges Schubsen prallt ab. In der Luft wird nicht geschubst.
+- **Luft:** Knopf halten macht klein und dreht, loslassen streckt. Zweiter Knopf: Schraube (0,5 s). Das Handy leuchtet, wenn Loslassen gerade passt. Wer gestreckt und fast gerade ist, wird sanft gerade gezogen.
+- **Jury:** 0 bis 10 für Absprung (2), Eintauchen (7), Kopf voran (1), mal Schwierigkeit: 1 + 0,25 je halbe Drehung + 0,3 je Schraube + 0,1 rückwärts. Derselbe Sprung noch einmal zählt kaum mehr als ein einfacher. Klein ins Wasser ist eine Arschbombe.
+- **Zeitlupe:** bester Sprung und schlimmster Bauchklatscher, aus der Aufnahme der Körper.
+- **Pannen:** Möwen oder Bananen auf den Brettern (wegschubsen), Gummiring im Wasser (+15).
+
 ## Aufbau
-`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts`, `race.ts` Regeln ·
+`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts`, `race.ts`, `dive.ts` Regeln ·
 `moves.ts` Haltungen · `stage.ts` Bild, `show.ts` was ein Ort dafür liefert. Regeln ohne DOM, damit sie testbar sind.
 
 - Neue Sportart: Regeln (`Game` aus `play.ts`), Computer (`*.bots.ts`) und Ort (`*.show.ts`), zusammen eingetragen in `kits.ts`; dazu Texte in `sports.ts`, Musik in `tunes.ts`, Geräusche in `noises.ts`.
