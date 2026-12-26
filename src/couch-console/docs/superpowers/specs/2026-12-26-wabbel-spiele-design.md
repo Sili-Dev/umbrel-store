@@ -24,17 +24,29 @@
 - **Timing:** Der Ring schließt sich um den Punkt, an dem der Ball ankommt. Geschlossen ist perfekt. Beim Schmettern ist es
   der höchste Punkt des Sprungs. Gute Bälle laden das Extra des Tiers.
 - **Block:** am Netz springen, ohne zu schlagen. **Hechtsprung:** „Ball“, wenn er knapp zu weit weg ist.
-- **Laufhilfe:** ohne Stick läuft die Figur selbst zum Ring, wenn sie dran ist, sonst auf ihren Platz.
+- **Laufhilfe:** wer den Stick knapp eine Sekunde nicht berührt, geht langsam zum eigenen Ball. Sonst bewegt die Hilfe niemanden (seit 0.8.0 sanfter, auf Wunsch).
 - Bis 7 mit 2 Vorsprung, Schluss bei 9. Ab 8 Berührungen wird der Ball schneller. Matchball in Zeitlupe.
 - **Pannen:** Windböe, Möwe trägt den Ball weg, Wassermelone.
 - Schläge gehen nie ins Netz: Schlecht getroffen heißt langsam und ungenau. Das hält Ballwechsel am Leben.
 
-## Boxen und Eishockey (noch nicht gebaut)
-- **Boxen:** Duelle, bis zu vier Ringe gleichzeitig, drei Kämpfe zu 45 s mit wechselnden Gegnern. Schlag, Deckung, Ausweichen,
-  Puste. Deckung genau im Moment des Schlags ist eine Parade, der nächste Treffer zählt doppelt.
-- **Eishockey:** 2 gegen 2 bis 4 gegen 4, Computer im Tor, 2 Minuten, großes Feld. Schuss (tippen Pass, halten Schlagschuss), Check.
-  „Schuss“ genau bei Ankunft des Passes ist ein Direktschuss. Gleichstand: nächstes Tor, nach 20 s ohne Torhüter.
+## Boxen (seit 0.8.0)
+
+- Eins gegen eins, bis zu vier Ringe gleichzeitig, drei Kämpfe zu 45 Sekunden gegen wechselnde Gegner. Alle Punkte zählen; Plätze geben 3, 2, 1 Punkte. Allein oder zusammen: gegen Computer.
+- **Schlag:** ohne Stick Gerade, seitlich Haken, nach vorn Kinnhaken (geht durch die Deckung). Schlagen kostet Puste.
+- **Deckung:** halten. In den letzten 0,24 s vor dem Treffer ist sie eine Parade; danach zählt der Konter doppelt.
+- **Stick antippen:** ausweichen. **Am Boden:** im Takt der Zahlen drücken, sonst K. o. bei neun.
+- **Pannen:** Bananenschale, Licht aus, Riesenhandschuh für den, der hinten liegt.
+
+## Eishockey (seit 0.8.0)
+
+- 2 gegen 2 bis 4 gegen 4, dazu je ein Computer im Tor. Zwei Minuten, bei Gleichstand gewinnt das nächste Tor; nach 20 Sekunden gehen die Torwarte.
+- **Schuss:** tippen passt, halten holt aus. Beim Pass im richtigen Moment gedrückt: Direktschuss.
+- **Ohne Puck:** stochern oder Check. **Mit Puck:** Haken schlagen.
+- **Pöbeln:** nah am Gegner und weit weg vom Puck wird aus dem Check ein frecher Spruch. Antwortet der andere, gibt es eine Rangelei (schnell drücken); wer verliert, sitzt sieben Sekunden auf der Strafbank. Wer nicht antwortet, schenkt dem Pöbler etwas Extra-Ladung.
+- **Pannen:** Eismaschine, zweiter Puck, der Puck ist ein Fisch.
 
 ## Aufbau
-`evening.ts` Lose, Punkte, Teams · `sports.ts` Liste der Sportarten · `volley.ts` Regeln · `bots.ts` Computer ·
-`moves.ts` Haltungen · `stage.ts` und `beach.ts` Bild · `noises.ts`, `tunes.ts` Ton. Regeln ohne DOM, damit sie testbar sind.
+`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts` Regeln ·
+`moves.ts` Haltungen · `stage.ts` Bild, `show.ts` was ein Ort dafür liefert. Regeln ohne DOM, damit sie testbar sind.
+
+- Neue Sportart: Regeln (`Game` aus `play.ts`), Computer (`*.bots.ts`) und Ort (`*.show.ts`), zusammen eingetragen in `kits.ts`; dazu Texte in `sports.ts`, Musik in `tunes.ts`, Geräusche in `noises.ts`.

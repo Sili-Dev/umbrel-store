@@ -55,6 +55,19 @@ export class Table {
       r.wins++;
     }
     for (const id of losers) this.row(id).points++;
+    this.shine(star);
+  }
+  /** Everyone was on their own: 3 points for the first, 2 for the second, 1 for everyone else. */
+  single(ranks: { id: number; place: number }[], star: number | null) {
+    this.round++;
+    for (const { id, place } of ranks) {
+      const r = this.row(id);
+      r.points += Math.max(1, 4 - place);
+      if (place === 1) r.wins++;
+    }
+    this.shine(star);
+  }
+  private shine(star: number | null) {
     if (star === null) return;
     const r = this.row(star);
     r.points++;

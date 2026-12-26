@@ -1,4 +1,5 @@
-import { NET, sideOf, TAKE, type Input, type Level, type Player, type Volley } from './volley.ts';
+import { REST, type Input, type Level } from './play.ts';
+import { NET, sideOf, TAKE, type Player, type Volley } from './volley.ts';
 
 /** How well the three levels play: friendly, sporty, merciless. */
 const SKILL = [
@@ -17,13 +18,13 @@ export function brain(rng: () => number, level: Level) {
   const bell = () => (rng() + rng() + rng() - 1.5) / 0.75;
 
   return (g: Volley, p: Player): Input => {
-    const out: Input = { mx: 0, mz: 0, ball: false, up: false, jump: false, extra: false, help: false };
+    const out: Input = { ...REST };
     const b = g.ball;
     if (g.phase === 'serve' && p === g.server) {
       if (g.power === null) {
         wait = 0.62 + rng() * 0.35 * (3 - level);
-        out.ball = g.t > 1.1;
-      } else if (g.power > wait) out.up = true;
+        out.main = g.t > 1.1;
+      } else if (g.power > wait) out.mainUp = true;
       out.mz = (rng() - 0.5) * 1.6;
       return out;
     }
@@ -67,22 +68,22 @@ export function brain(rng: () => number, level: Level) {
           go(top?.x ?? s.x, top?.z ?? s.z);
           if (top && top.t < 0.36 + plan.late * 0.6 && Math.hypot(top.x - p.x, top.z - p.z) < 1.2) {
             if (p.char.special === 'flatter' && p.charge >= 1) out.extra = true;
-            else out.jump = true;
+            else out.second = true;
           }
           // Too late for a jump: play it from the ground.
           if (!top) plan.smash = false;
         } else {
           go(b.x, b.z);
           if (!pressed && Math.abs(p.vy) < 2 + Math.abs(plan.late) * 14) {
-            out.ball = pressed = true;
+            out.main = pressed = true;
           }
         }
       } else if (!leave) {
         go(s.x, s.z);
-        if (!pressed && !plan.miss && (d > 1.9 && real.t < 0.34 ? true : real.t < Math.max(0.035, 0.05 + plan.late))) out.ball = pressed = true;
+        if (!pressed && !plan.miss && (d > 1.9 && real.t < 0.34 ? true : real.t < Math.max(0.035, 0.05 + plan.late))) out.main = pressed = true;
       }
       // At the moment of the hit the stick aims.
-      if (p.want || out.ball) [out.mx, out.mz] = plan.goal;
+      if (p.want || out.main) [out.mx, out.mz] = plan.goal;
       return out;
     }
 
@@ -91,7 +92,7 @@ export function brain(rng: () => number, level: Level) {
     const front = g.size === 2 ? g.team(p.who.team).reduce((m, n) => (Math.abs(m.z - b.z) < Math.abs(n.z - b.z) ? m : n)) === p : p.slot < (g.size === 3 ? 1 : 2);
     if (foe && front && plan.block && g.touches === 2 && Math.abs(b.x) < 3.5) {
       go(sideOf(p.who.team) * 0.75, b.z);
-      if (!foe.ground && foe.vy < 5.5 && p.ground && Math.abs(p.z - b.z) < 1.1 && b.y > TAKE) out.jump = true;
+      if (!foe.ground && foe.vy < 5.5 && p.ground && Math.abs(p.z - b.z) < 1.1 && b.y > TAKE) out.second = true;
       return out;
     }
     go(hx, hz);

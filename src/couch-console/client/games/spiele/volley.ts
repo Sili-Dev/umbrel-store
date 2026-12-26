@@ -1,12 +1,10 @@
-import type { Block } from '../wrestle/arenas.ts';
-import { CHARS, type Char } from '../wrestle/chars.ts';
-import { Ragdoll } from '../wrestle/ragdoll.ts';
-import { aim, type OldMove, type OwnMove } from './moves.ts';
+import { aim } from './moves.ts';
+import { athlete, clamp, COUNTDOWN, FLOOR, GRAVITY, HELP, many, REST, turnTo, type Athlete, type Board, type Game, type Grade, type Input, type Options, type Says, type Shout, type Who } from './play.ts';
+import { EXTRAS } from './sports.ts';
 
 // Beach volleyball. The rules lead, the bodies follow. No pictures in here.
 // The net stands at x = 0; team 0 plays on the left, team 1 on the right.
 
-export const DT = 1 / 60;
 export const NET = 2.85;
 export const RADIUS = 0.4;
 /** Where the ball is taken from the ground: the ring closes when it is this high. */
@@ -16,7 +14,6 @@ const REACH = 1.45;
 const HANDS = 2.35;
 const SWING = 1.2;
 const DIVE = 4.3;
-const GRAVITY = 21;
 const JUMP = 8.3;
 const BALL = 11;
 export const WIN = 7;
@@ -26,79 +23,22 @@ const HOT = 8;
 
 export type Side = -1 | 1;
 export const sideOf = (team: 0 | 1): Side => (team ? 1 : -1);
-export type Level = 0 | 1 | 2;
-/** 0 late or early, 1 good, 2 perfect. */
-export type Grade = 0 | 1 | 2;
 export type Mishap = 'wind' | 'gull' | 'melon';
 export type Armed = 'ram' | 'fake' | 'stink';
 
-export interface Who {
-  id: number;
-  name: string;
-  color: number;
-  human: boolean;
-  char: number;
-  team: 0 | 1;
-}
-export interface Input {
-  mx: number;
-  mz: number;
-  /** Pressed and let go since the last step. */
-  ball: boolean;
-  up: boolean;
-  jump: boolean;
-  extra: boolean;
-  /** Leave walking to the game when the stick is not touched. */
-  help: boolean;
-}
-export const REST: Input = { mx: 0, mz: 0, ball: false, up: false, jump: false, extra: false, help: false };
-
-export interface Player {
-  who: Who;
-  char: Char;
+export interface Player extends Athlete {
   side: Side;
   slot: number;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  heading: number;
-  ground: Block | null;
-  air: number;
-  state: 'free' | 'down';
-  /** Seconds until it gets up. */
-  t: number;
-  act: { move: OwnMove | OldMove; t: number; long: number } | null;
   /** Up at the net, ready to block. */
   wall: boolean;
   /** Has pressed; hits as soon as the ball is there. */
   want: { grade: Grade; from: 'ground' | 'air' | 'dive' | 'special'; left: number } | null;
   /** On its way to the ball, by a dive or a special. */
   rush: { speed: number; left: number } | null;
-  /** Pressing in vain costs a moment. */
-  lock: number;
-  idle: number;
   stick: [number, number];
-  charge: number;
   armed: Armed | null;
-  glide: number;
   jumpT: number;
   deeds: { kills: number; saves: number; blocks: number; aces: number };
-  body: Ragdoll;
-  // What poses of fighters ask for.
-  item: null;
-  holding: null;
-  chain: number;
-}
-export interface Shout {
-  kind: string;
-  x: number;
-  y: number;
-  z: number;
-  text: string;
-  size: number;
 }
 interface Spot {
   x: number;
@@ -107,11 +47,9 @@ interface Spot {
   t: number;
 }
 
-const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const DOWN = 0.95;
-const COUNTDOWN = 3;
 
-export class Volley {
+export class Volley implements Game {
   players: Player[];
   /** Half the length and half the width of the court. */
   long: number;
@@ -159,25 +97,19 @@ export class Volley {
   private bodies: boolean;
   private next: [number, number] = [0, 0];
   private lastMishap = 0;
-  private sand: Block;
   private rng: () => number;
 
-  constructor(who: Who[], { mishaps = true, rng = Math.random, bodies = true }: { mishaps?: boolean; rng?: () => number; bodies?: boolean } = {}) {
+  constructor(who: Who[], { mishaps = true, rng = Math.random, bodies = true }: Options = {}) {
     this.rng = rng;
     this.bodies = bodies;
     this.mishaps = mishaps;
     this.size = Math.max(who.filter((w) => w.team === 0).length, who.filter((w) => w.team === 1).length);
     this.long = 6 + this.size * 0.75;
     this.wide = 3.4 + this.size * 0.5;
-    this.sand = { x: 0, z: 0, top: 0, hx: 60, hz: 60, h: 5, look: 'sand', dx: 0, dz: 0 };
-    const slots = [0, 0];
+        const slots = [0, 0];
     this.players = who.map((w) => {
-      const char = CHARS[w.char] ?? CHARS[0]!;
       const side = sideOf(w.team);
-      return {
-        who: w, char, side, slot: slots[w.team]!++, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: side < 0 ? 0 : Math.PI, ground: this.sand, air: 0, state: 'free', t: 0, act: null, wall: false,
-        want: null, rush: null, lock: 0, idle: 9, stick: [0, 0], charge: 0, armed: null, glide: 0, jumpT: 0, deeds: { kills: 0, saves: 0, blocks: 0, aces: 0 }, body: new Ragdoll(char), item: null, holding: null, chain: 0,
-      };
+      return { ...athlete(w), side, slot: slots[w.team]!++, heading: side < 0 ? 0 : Math.PI, wall: false, want: null, rush: null, stick: [0, 0], armed: null, jumpT: 0, deeds: { kills: 0, saves: 0, blocks: 0, aces: 0 } };
     });
     for (const p of this.players) [p.x, p.z] = this.home(p);
     this.toServe(this.rng() < 0.5 ? 0 : 1);
@@ -579,21 +511,20 @@ export class Volley {
     return 6.3 * (0.8 + 0.2 * p.char.speed);
   }
 
-  /** Where the legs go by themselves. */
+  /** A slow walk to one's own ball, up to where it can be reached. Nobody is taken anywhere else. */
   private help(p: Player): [number, number] {
     const s = p === this.turn ? this.ring() : null;
-    let to: [number, number] = this.home(p);
-    if (s) to = [clamp(s.x, -this.long - 2.5, this.long + 2.5), s.z];
-    const [dx, dz] = [to[0] - p.x, to[1] - p.z];
+    if (!s) return [0, 0];
+    const [dx, dz] = [clamp(s.x, -this.long - 2.5, this.long + 2.5) - p.x, s.z - p.z];
     const d = Math.hypot(dx, dz);
-    if (d < 0.12) return [0, 0];
-    const k = Math.min(1, d / 0.7) / d;
+    if (d < 0.5) return [0, 0];
+    const k = (Math.min(1, d / 0.9) * HELP.pace) / d;
     return [dx * k, dz * k];
   }
 
   private move(p: Player, q: Input, dt: number) {
     p.lock = Math.max(0, p.lock - dt);
-    p.jumpT = q.jump ? 0.14 : Math.max(0, p.jumpT - dt);
+    p.jumpT = q.second ? 0.14 : Math.max(0, p.jumpT - dt);
     if (p.act && (p.act.t += dt) > p.act.long) p.act = null;
     if (p.want && (p.want.left -= dt) < 0) p.want = null;
     p.stick = [q.mx, q.mz];
@@ -608,7 +539,7 @@ export class Volley {
     else {
       let [mx, mz] = [q.mx, q.mz];
       p.idle = mx || mz ? 0 : p.idle + dt;
-      if (q.help && p.idle > 0.22) [mx, mz] = this.help(p);
+      if (q.help && p.idle > HELP.after) [mx, mz] = this.help(p);
       const v = this.speed(p);
       const k = 1 - Math.exp(-dt * (p.ground ? 13 : 2.2));
       p.vx += (mx * v - p.vx) * k;
@@ -619,7 +550,7 @@ export class Volley {
         this.shout('hop', p.x, 0, p.z);
       }
       if (q.extra) this.extra(p);
-      if (q.ball && !p.want && !p.lock) this.press(p);
+      if (q.main && !p.want && !p.lock) this.press(p);
     }
     // Through the air and down again.
     const s = p.glide > 0 && p.vy < 0 ? 0.06 : 1;
@@ -630,7 +561,7 @@ export class Volley {
       p.air += dt;
       p.y += p.vy * dt;
       if (p.y <= 0) {
-        Object.assign(p, { y: 0, vy: 0, air: 0, ground: this.sand, wall: false });
+        Object.assign(p, { y: 0, vy: 0, air: 0, ground: FLOOR, wall: false });
         this.shout('land', p.x, 0, p.z);
       }
     }
@@ -649,21 +580,20 @@ export class Volley {
     const b = this.ball;
     const run = Math.hypot(p.vx, p.vz) > 3 && p.ground;
     const to = p.wall || p.act?.move === 'smash' ? (p.side < 0 ? 0 : Math.PI) : run ? Math.atan2(p.vz, p.vx) : Math.atan2(b.z - p.z, b.x - p.x);
-    const d = Math.atan2(Math.sin(to - p.heading), Math.cos(to - p.heading));
-    p.heading += d * (1 - Math.exp(-dt * 12));
+    turnTo(p, to, dt * 12);
   }
 
   private serving(p: Player, q: Input, dt: number) {
     const face = p.side < 0 ? 0 : Math.PI;
     p.heading += Math.atan2(Math.sin(face - p.heading), Math.cos(face - p.heading)) * Math.min(1, dt * 10);
     if (p.state === 'down') p.state = 'free';
-    Object.assign(p, { y: 0, vy: 0, ground: this.sand, air: 0, rush: null, want: null });
+    Object.assign(p, { y: 0, vy: 0, ground: FLOOR, air: 0, rush: null, want: null });
     if (this.phase !== 'serve' || this.t < 0.7) return;
     if (q.extra) this.extra(p);
     if (this.power !== null) {
       this.power += dt;
-      if (q.up || this.power > 5) this.serve(p, this.bar > 0.78 ? 2 : this.bar > 0.45 ? 1 : 0);
-    } else if (q.ball) this.power = 0;
+      if (q.mainUp || this.power > 5) this.serve(p, this.bar > 0.78 ? 2 : this.bar > 0.45 ? 1 : 0);
+    } else if (q.main) this.power = 0;
   }
 
   /** Someone presses the ball button. */
@@ -755,7 +685,7 @@ export class Volley {
     const mine = !!s && this.mayTouch(p) && Math.sign(s.x) === p.side;
     const use = (kind: string) => {
       p.charge = 0;
-      this.shout(kind, p.x, p.y + 1.6, p.z, p.char.specialName + '!', 1.2);
+      this.shout(kind, p.x, p.y + 1.6, p.z, `${EXTRAS[p.who.char]!.name.volley}!`, 1.2);
     };
     switch (p.char.special) {
       case 'sturm':
@@ -799,24 +729,52 @@ export class Volley {
     }
   }
 
-  // ---- The bodies ----
+  // ---- What host, phone and big screen want to know ----
 
-  /** Nobody plays; they only stand there. Those who won cheer. */
-  idle(dt: number, cheer: (p: Player) => boolean = () => false) {
-    this.time += dt;
-    for (const p of this.players) p.body.step(dt, p, { aim: aim(p, this.time, cheer(p), false), tone: 1, hold: 1, blocks: [this.sand], grip: 5 });
+  tag(p: Player) {
+    return { bars: [p.charge], full: p.charge >= 1 || !!p.armed, turn: p === this.turn || (this.phase === 'serve' && p === this.server) };
   }
+  cheers(p: Player) {
+    const won = this.phase === 'point' ? this.point!.team : this.phase === 'over' ? this.winner : null;
+    return won === p.who.team && p.state !== 'down' && !!p.ground;
+  }
+  says(p: Player): Says {
+    const serve = this.phase === 'serve' && p === this.server;
+    const out: Says = { main: serve ? 'Aufschlag' : 'Ball', second: 'Sprung', hint: '', loud: false, glow: serve || p === this.turn };
+    if (serve) return { ...out, loud: true, hint: this.power === null ? 'Dein Aufschlag: Knopf halten!' : 'Loslassen, wenn der Balken fast voll ist!' };
+    if (p.state === 'down') return { ...out, hint: 'Uff! Gleich stehst du wieder.' };
+    if (p === this.turn) return { ...out, loud: true, hint: 'Dein Ball!' };
+    if (this.phase === 'rally' && this.ball.by === p && this.touches) return { ...out, hint: 'Jetzt ist jemand anderes dran' };
+    return out;
+  }
+  board(): Board {
+    const names = ['Rot', 'Blau'];
+    const note = this.phase === 'point' ? `${this.point!.why === 'Punkt!' ? 'Punkt für' : `${this.point!.why.replace('!', '.')} Punkt für`} ${names[this.point!.team]}`
+      : this.phase !== 'over' && (this.matchPoint(0) || this.matchPoint(1)) ? 'Matchball!' : this.rally > 5 ? `${this.rally} Berührungen${this.hot ? ': heißer Ball!' : ''}` : '';
+    return { score: [...this.score], clock: null, note };
+  }
+  get wild() {
+    return this.hot || this.matchPoint(0) || this.matchPoint(1);
+  }
+  get done() {
+    return this.phase === 'over' && this.t > 1.4;
+  }
+  result() {
+    const best = this.star();
+    const { kills, saves, blocks, aces } = best?.deeds ?? { kills: 0, saves: 0, blocks: 0, aces: 0 };
+    return { winner: this.winner!, score: this.score, ranks: null, star: best && { id: best.who.id, name: best.who.name, did: many([kills, 'Punkt', 'Punkte'], [aces, 'Ass', 'Asse'], [blocks, 'Block', 'Blocks'], [saves, 'Rettung', 'Rettungen']) } };
+  }
+
+  // ---- The bodies ----
 
   private flesh(dt: number) {
     this.time += dt;
     if (!this.bodies) return;
-    const won = this.phase === 'point' ? this.point!.team : this.phase === 'over' ? this.winner : null;
     for (const p of this.players) {
       if (p.ground) p.body.walk += Math.min(Math.hypot(p.vx, p.vz), 8) * dt * 2.1;
       p.body.tone = Math.min(1, p.body.tone + dt * 2.2);
       const lying = p.state === 'down';
-      const cheer = won === p.who.team && !lying && !!p.ground;
-      p.body.step(dt, p, { aim: aim(p, this.time, cheer, p === this.turn), tone: lying ? 0.35 : p.body.tone, hold: lying ? 0.45 : 1, blocks: p.act?.move === 'tauchen' ? null : [this.sand], grip: 5 });
+      p.body.step(dt, p, { aim: aim(p, this.time, this.cheers(p), p === this.turn, p.wall ? 'wall' : null), tone: lying ? 0.35 : p.body.tone, hold: lying ? 0.45 : 1, blocks: p.act?.move === 'tauchen' ? null : [FLOOR], grip: 5 });
     }
   }
 }
