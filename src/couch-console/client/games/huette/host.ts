@@ -19,6 +19,8 @@ import { cleanStick, DT, JOB, REST, ROLE, SHIFT, Shift, SPLITS, staff, titleOf, 
 import { clock, type Award, type HuetteView } from './view.ts';
 
 const MAX = 8;
+/** So many orders fit next to each other at the top; the kitchen has all of them on the phone. */
+const RAIL = 14;
 const BOTS = ['Gustl', 'Moni', 'Detlef', 'Uschi', 'Ronny', 'Gerda', 'Fritz'];
 /** Who comes without a wish gets the first of these that is free. */
 const FIRST: Record<Split, Job[]> = { 2: ['kitchen', 'front'], 4: ['cook', 'service', 'prep', 'till'] };
@@ -232,7 +234,9 @@ export default function create(ctx: HostCtx): HostGame {
     // Those that hang there already stay the same elements, so that only new ones drop in.
     const old = new Map([...bons.children].map((e) => [(e as HTMLElement).dataset.id, e as HTMLElement]));
     bons.classList.toggle('many', list.length > 7);
-    bons.replaceChildren(...list.map((b) => {
+    bons.classList.toggle('crowd', list.length > 9);
+    const more = list.length - RAIL;
+    bons.replaceChildren(...list.slice(0, RAIL).map((b) => {
       const look = JSON.stringify([b.parts, b.wish, b.dish]);
       let el = old.get(String(b.id));
       if (!el || el.dataset.look !== look) {
@@ -243,7 +247,7 @@ export default function create(ctx: HostCtx): HostGame {
       el.classList.toggle('late', b.late === 1);
       el.classList.toggle('hot', b.late === 2);
       return el;
-    }));
+    }), ...(more > 0 ? [h('li.more', null, h('b', null, `+${more}`))] : []));
   }
 
   function loop(t: number) {

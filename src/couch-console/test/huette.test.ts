@@ -498,16 +498,15 @@ describe('groups of up to four', () => {
     expect(p.lead).toBe(four);
     expect(hint(t, p).hint).toContain('Schnell abräumen');
   });
-  test('all sizes come, never more large groups than large tables', () => {
+  test.each(PLACES.map((p, i) => [p.name, i] as const))('in %s all sizes come, never more large groups than large tables', (_, i) => {
+    const place = PLACES[i]!;
+    const many = survey(place, MENUS[place.id].food).spots.filter((s) => s.seats === 4).length;
     const seen = new Set<number>();
-    for (const [i, place] of PLACES.entries()) {
-      const many = survey(place, MENUS[place.id].food).spots.filter((s) => s.seats === 4).length;
-      evening(i, 4, 7, (t) => {
-        for (const g of t.groups) seen.add(g.guests.length);
-        const now = t.groups.filter((g) => g.guests.length > 2 && g.state !== 'pay' && g.state !== 'leave').length;
-        if (now > many) throw new Error(`${now} large groups for ${many} tables`);
-      });
-    }
+    evening(i, 4, 7, (t) => {
+      for (const g of t.groups) seen.add(g.guests.length);
+      const now = t.groups.filter((g) => g.guests.length > 2 && g.state !== 'pay' && g.state !== 'leave').length;
+      if (now > many) throw new Error(`${now} large groups for ${many} tables`);
+    });
     expect([...seen].sort()).toEqual([1, 2, 3, 4]);
   });
 });
