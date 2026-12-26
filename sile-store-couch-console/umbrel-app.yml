@@ -23,14 +23,15 @@ description: >-
   that combine and ultimates charged at the lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
   votes on the phone, every vote is a lot, and one lot is drawn: beach
-  volleyball, basketball, boxing, ice hockey or a snowball fight.
+  volleyball, basketball, boxing, ice hockey, a snowball fight, skiing or biking.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Two more sports in Wabbel-Spiele: basketball and a snowball fight.
+  Four more sports in Wabbel-Spiele: basketball, a snowball fight, skiing and
+  biking.
 
 
   Basketball is played in a cage in the city. Tap to pass, hold to aim and let
@@ -44,13 +45,19 @@ releaseNotes: >-
   into a snowman until your friends come to thaw you.
 
 
+  Skiing and biking are races: everyone goes down the mountain at the same
+  time, on one screen. Push whoever is next to you, or hold the button and hit
+  hard enough to knock them over. Jump over rocks, turn somersaults off the
+  ramps, and make yourself small to go faster. Computers fill up to six.
+
+
   Boxing is livelier: hold the button to charge a punch that breaks any guard,
   let go of it to strike, or raise your guard to pretend. Punching without a
   break leaves you out of breath, the same punch again and again scores
   nothing, and three different hits in a row are a combination.
 
 
-  Both new sports have their own mishaps, music and special moves for every animal.
+  All new sports have their own mishaps, music and special moves for every animal.
 
 
   New in 0.9.0: boxing and ice hockey in Wabbel-Spiele.

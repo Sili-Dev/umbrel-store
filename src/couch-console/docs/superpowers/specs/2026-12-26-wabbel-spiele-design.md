@@ -5,7 +5,7 @@
 
 ## Gewünscht (vom Auftraggeber entschieden)
 - Viele kleine Sportarten, davor Abstimmung am Handy. Jede Stimme ist ein Los, der Zufall zieht eines.
-- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Bobrennen, Skispringen.
+- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren, Biken; später Bobrennen, Skispringen.
 - Stil: die Tiere aus dem Wabbel-Wrestling. Steuerung mit Laufhilfe. Der richtige Moment zählt.
 - Pannen gibt es in jeder Sportart, in der Lobby abschaltbar. Das Eishockeyfeld wird größer als im Entwurf.
 
@@ -62,8 +62,17 @@
 - Drei Treffer: sieben Sekunden Schneemann, Teamkameraden tauen einen in einer Sekunde auf. Schneemauern brechen mit der Zeit.
 - **Pannen:** Schneesturm, Riesenkugel, lebender Schneemann.
 
+## Skifahren und Biken (seit 0.10.0, auf Wunsch)
+
+- Alle gleichzeitig auf einem Bild den Berg hinunter, knapp eine Minute, jeder für sich. Computer füllen auf sechs auf. Wer zuerst im Ziel ist, gewinnt; Abwürfe zählen für die Glanzleistung.
+- **Schubsen:** tippen drückt zur Seite, halten und loslassen schlägt zu; voll geladen fällt jeder. Schubsen beide gleichzeitig, prallen sie ab. Wer nach einem Schubser in einen Felsen fährt, zählt als Abwurf.
+- **Sprung:** über Hindernisse, an der Schanze kurz vor der Kante höher. In der Luft Salto (0,62 s je Drehung, wer nicht fertig wird, stürzt).
+- **Stick:** lenkt, nach oben klein machen (schneller, lenkt schlechter), nach unten bremsen. Wer weiter hinten ist, hat Rückenwind; niemand fällt mehr als 17 m zurück, damit alle im Bild bleiben.
+- **Pannen:** Kühe, Riesenschneeball oder Felsbrocken, Sturmböen.
+- Technik: `race.ts` für beide. Die Welt fährt unter den Tieren durch, sie selbst bleiben nah am Nullpunkt (Schatten, Körperphysik).
+
 ## Aufbau
-`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts` Regeln ·
+`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts`, `race.ts` Regeln ·
 `moves.ts` Haltungen · `stage.ts` Bild, `show.ts` was ein Ort dafür liefert. Regeln ohne DOM, damit sie testbar sind.
 
 - Neue Sportart: Regeln (`Game` aus `play.ts`), Computer (`*.bots.ts`) und Ort (`*.show.ts`), zusammen eingetragen in `kits.ts`; dazu Texte in `sports.ts`, Musik in `tunes.ts`, Geräusche in `noises.ts`.

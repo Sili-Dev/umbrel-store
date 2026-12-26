@@ -13,7 +13,7 @@
 
 .panel.vote, .panel.howto { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2em; background: #13271fb8; text-align: center; }
 .panel.vote h1, .panel.howto h1 { font-size: 5em; color: var(--sun); } .panel.vote > p, .panel.howto > p { font-size: 1.6em; font-weight: 700; }
-.ballots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4em 1.6em; max-width: 66em; }
+.ballots { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4em 1.6em; max-width: 90em; }
 .ballot { position: relative; width: 20em; min-height: 12.5em; background: var(--hex); color: var(--ink); border: 4px solid var(--ink); border-radius: 1.4em; padding: 1.1em .8em; display: grid; grid-template-rows: auto auto 1fr auto; gap: .3em; justify-items: center; }
 .ballot b { font: 400 2.2em/1 var(--title); } .spiele .ballot small { font-size: 1.2em; } .ballot em { font: 400 2.2em/1 var(--title); } .ballot.shut { background: #c9cfc4; color: #48554e; }
 .pawns { display: flex; flex-wrap: wrap; gap: .3em; justify-content: center; align-content: center; } .pawns .pawn { height: 3.8em; animation: rise .3s; }
@@ -50,4 +50,4 @@
 .sporty .keys .fill { position: absolute; inset: auto 0 0; height: var(--full); background: #c9a6ff; transition: height .2s; } .sporty .keys .extra > :not(.fill) { position: relative; } .sporty .keys .extra b { overflow-wrap: anywhere; hyphens: auto; }
 .sporty .keys .glow { animation: beckon .3s infinite alternate; } @keyframes beckon { to { box-shadow: inset 0 0 0 .4rem var(--paper); } }
 @media (prefers-reduced-motion: reduce) { .sporty .keys .glow { box-shadow: inset 0 0 0 .4rem var(--paper); } }
-@media (orientation: landscape) { .urn { grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); max-width: 44rem; } .urn button { padding: .8rem .5rem; } .urn b { font-size: 1.5rem; } }
+@media (orientation: landscape) { .urn { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); max-width: 50rem; } .urn button { padding: .8rem .5rem; } .urn b { font-size: 1.25rem; } }

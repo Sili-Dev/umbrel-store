@@ -49,5 +49,19 @@ export const TUNES = {
     a: { chords: 'G Em C D', tune: 'd5.2 g5.2 b5.4 a5.2 g5.2 d5.4 | e5.2 g5.2 b5.4 a5.2 g5.2 e5.4 | c5.2 e5.2 g5.4 a5.4 g5.4 | f#5.2 a5.2 d6.4 c6.2 a5.2 f#5.4' },
     b: { chords: 'C G Am D', tune: 'e5.4 g5.2 c6.2 g5.8 | d5.4 g5.2 b5.2 g5.8 | c5.4 e5.2 a5.2 c6.4 a5.4 | d6.4 a5.4 f#5.6 -.2' },
   },
+  // Off the mountain with accordion and tuba.
+  ski: {
+    bpm: 152, lead: 'accordion', second: 'chime', comp: 'organ', low: 'tuba',
+    compBar: '..x...x...x...x.', lowBar: '1...5...1...5...', kick: 'x...x...x...x...', snare: '..x...x...x...xx', hat: 'x.x.x.x.x.x.x.x.',
+    a: { chords: 'D G A D', tune: 'a5.2 f#5.2 d5.2 f#5.2 a5.4 d6.4 | b5.2 g5.2 d5.2 g5.2 b5.8 | c#6.2 a5.2 e5.2 a5.2 c#6.4 e6.4 | d6.3 c#6.1 b5.2 a5.2 d6.6 -.2' },
+    b: { chords: 'G D A D', tune: 'b5.4 d6.2 b5.2 g5.4 b5.4 | a5.4 d6.2 a5.2 f#5.8 | e5.2 a5.2 c#6.2 a5.2 e6.4 c#6.4 | d6.4 a5.4 d6.6 -.2' },
+  },
+  // Fast plucking on two wheels.
+  bike: {
+    bpm: 144, lead: 'pluck', second: 'lead', comp: 'pluck', low: 'bass',
+    compBar: 'x..x..x.x..x..x.', lowBar: '1.1.5.1.1.1.8.5.', kick: 'x...x...x...x...', snare: '....x.......x..x', hat: 'xxx.xxx.xxx.xxx.',
+    a: { chords: 'Em C G D', tune: 'e5.2 g5.2 b5.2 g5.2 e5.2 g5.2 b5.4 | c5.2 e5.2 g5.2 e5.2 c6.4 g5.4 | b5.2 d6.2 b5.2 g5.2 d5.4 g5.4 | a5.2 f#5.2 d5.2 f#5.2 a5.6 -.2' },
+    b: { chords: 'C D Em Em', tune: 'c6.4 b5.2 a5.2 g5.4 e5.4 | d6.4 c6.2 b5.2 a5.4 f#5.4 | g5.2 b5.2 e6.4 b5.2 g5.2 e5.4 | e5.2 g5.2 b5.4 e6.6 -.2' },
+  },
 } satisfies Record<string, Song>;
 export type TuneName = keyof typeof TUNES;

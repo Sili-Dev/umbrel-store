@@ -101,6 +101,14 @@ export const NOISES = {
     [523, 784].forEach((from) => k.tone({ wave: 'triangle', from, at: 0.04, long: 0.5, vol: 0.4 }));
     crowd(k, 2, 0.8);
   },
+  moo: (k) => {
+    k.tone({ wave: 'sawtooth', from: 150, to: 175, long: 0.35, vol: 0.6, mouth: 500, attack: 0.05 });
+    k.tone({ wave: 'sawtooth', from: 175, to: 105, at: 0.33, long: 0.6, vol: 0.6, mouth: 700 });
+  },
+  boost: (k) => {
+    k.noise({ type: 'bandpass', from: 500, to: 2600, long: 0.35, vol: 0.5, attack: 0.05 });
+    [523, 784].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.06, long: 0.12, vol: 0.3 }));
+  },
   throw: (k) => k.noise({ type: 'bandpass', from: 700, to: 1900, long: 0.13, vol: 0.35, attack: 0.03 }),
   snow: (k) => k.noise({ from: 1400, to: 250, long: 0.14, vol: 0.8 }),
   form: (k) => [0, 0.06].forEach((at) => k.noise({ type: 'bandpass', from: 1900, to: 1200, q: 2, at, long: 0.05, vol: 0.4 })),
@@ -124,6 +132,7 @@ export const HEARD: Record<string, NoiseName | null> = {
   net: 'net', full: 'full', arm: 'special', flutter: 'special', tongue: 'special', trunk: 'special', ram: 'special', fake: 'special', stink: 'special', mishap: 'mishap', gull: 'gull', drop: 'gull', topple: 'ouch', point: 'point', final: 'final',
   bell: 'gong', dodge: 'swish', ropes: 'net', slip: 'ouch', puff: 'puff', swish: 'swish', whiff: null, parry: 'parry', loaded: 'tick', combo: 'point', stale: null, guard: 'guard', crack: 'splat', hit: 'punch', wham: 'wham', down: 'wham', rise: 'rise', count: 'count', out: 'gong', spray: 'special', cloud: 'special', trick: 'special', puffcloud: 'puff',
   whistle: 'whistle', horn: 'horn', bump: 'wham', boards: 'boards', rush: 'skate', pass: 'pass', direct: 'slap', slap: 'slap', steal: 'pass', check: 'wham', blocked: 'guard', post: 'post', goal: 'goal', taunt: 'taunt', brawl: 'brawl', bench: 'whistle',
+  moo: 'moo', gate: 'boost', crash: 'wham', stunt: 'rise', fly: 'swish', knock: 'point', home: 'point',
   bounce: 'bounce', fence: 'net', rim: 'rim', dunk: 'dunk', shoot: 'throw', catch: 'pass', trip: 'ouch', hot: 'rise', throw: 'throw', empty: null, form: 'form', crumble: 'snow', snow: 'snow', freeze: 'freeze', thaw: 'rise',
 };
 

@@ -296,11 +296,13 @@ export class Stage {
   }
 
   private fly(dt: number) {
+    const flow = (this.show?.flow ?? 0) * dt;
     const o = new THREE.Matrix4();
     this.bits = this.bits.filter((b) => (b.t += dt) < b.long);
     this.bits.forEach((b, i) => {
       b.v.y -= b.weight * dt;
       b.p.addScaledVector(b.v, dt);
+      b.p.z += flow;
       const s = b.size * (1 - b.t / b.long);
       this.dust.setMatrixAt(i, o.makeScale(s, s, s).setPosition(b.p));
       this.dust.setColorAt(i, b.c);
@@ -310,6 +312,7 @@ export class Stage {
     this.dust.instanceColor!.needsUpdate = true;
     this.rings = this.rings.filter((r) => {
       r.t += dt * 2.2;
+      r.m.position.z += flow;
       r.m.scale.setScalar(Math.max(0.01, r.size * Math.sqrt(r.t)));
       (r.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - r.t);
       if (r.t < 1) return true;

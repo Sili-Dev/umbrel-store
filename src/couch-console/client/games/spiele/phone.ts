@@ -42,7 +42,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   const key = (b: string) => () => ctx.send({ t: 'key', b });
 
   function controls(v: Of<'play'>) {
-    const left = joystick('Laufen und zielen', () => push());
+    const left = joystick(SPORTS[v.sport]!.stick ?? 'Laufen und zielen', () => push());
     stick = left.at;
     const main = pad('hit', v.says.main, key('main'), key('mainUp'));
     const second = pad('jump', v.says.second, key('second'), key('secondUp'));
@@ -104,7 +104,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       case 'watch':
         return page(h('div.bob', null, pawn(ctx.me.color)), h('p.big', null, 'Die Runde läuft schon.'), h('p', null, 'Bei der nächsten bist du dabei.'));
       case 'after':
-        return page(h('h1', null, v.won ? 'Gewonnen!' : v.place ? `Platz ${v.place}` : 'Diesmal nicht!'), h('p.big', null, v.place ? `${points(v.score[0])} im Ring` : `${v.score[0]}:${v.score[1]}`), h('p', null, `Du bekommst ${points(v.got)}${v.star ? ', einen davon für die Glanzleistung' : ''}.`));
+        return page(h('h1', null, v.won ? 'Gewonnen!' : v.place ? `Platz ${v.place}` : 'Diesmal nicht!'), h('p.big', null, v.text ?? (v.place ? `${points(v.score[0])} im Ring` : `${v.score[0]}:${v.score[1]}`)), h('p', null, `Du bekommst ${points(v.got)}${v.star ? ', einen davon für die Glanzleistung' : ''}.`));
       case 'table':
         return page(h('h1', null, v.place ? `Platz ${v.place}` : 'Willkommen!'), h('p.big', null, points(v.points)), h('p', null, v.left === 1 ? 'Noch eine Runde.' : `Noch ${v.left} Runden.`), next(leader, 'Weiter'));
       case 'final':
