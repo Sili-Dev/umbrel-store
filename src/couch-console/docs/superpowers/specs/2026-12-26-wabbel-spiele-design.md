@@ -45,8 +45,23 @@
 - **Pöbeln:** nah am Gegner und weit weg vom Puck wird aus dem Check ein frecher Spruch. Antwortet der andere, gibt es eine Rangelei (schnell drücken); wer verliert, sitzt sieben Sekunden auf der Strafbank. Wer nicht antwortet, schenkt dem Pöbler etwas Extra-Ladung.
 - **Pannen:** Eismaschine, zweiter Puck, der Puck ist ein Fisch.
 
+## Basketball (seit 0.10.0)
+
+- 2 gegen 2 bis 4 gegen 4 in einem Käfig, zwei Minuten, bei Gleichstand gewinnt der nächste Korb. Der Zaun wirft den Ball zurück.
+- **Wurf:** tippen passt, halten zielt (Balken fast voll ist perfekt und trifft immer). Von außerhalb der Linie drei Punkte. Nah am Korb: Dunk. Beim Pass im richtigen Moment gedrückt: Direktwurf oder Alley-Oop.
+- **Ohne Ball:** klauen oder springen, der Sprung blockt. **Mit Ball:** Haken schlagen; wer gerade klauen wollte, stolpert.
+- 14 Sekunden Zeit je Angriff. Zwei Körbe nacheinander: heiß, der Balken verzeiht mehr.
+- **Pannen:** wandernde Körbe, Flummi-Ball, Pfütze.
+
+## Schneeballschlacht (seit 0.10.0)
+
+- 2 gegen 2 bis 4 gegen 4, 90 Sekunden. Treffer 1 Punkt, voller Wurf 2, Schneemann 2 dazu. Bei Gleichstand gewinnt der nächste Treffer.
+- **Wurf:** tippen schnell, halten hart. Drei Schneebälle im Vorrat. **Ducken:** formt neue, lockere Würfe fliegen darüber, im letzten Moment gedrückt fängt es.
+- Drei Treffer: sieben Sekunden Schneemann, Teamkameraden tauen einen in einer Sekunde auf. Schneemauern brechen mit der Zeit.
+- **Pannen:** Schneesturm, Riesenkugel, lebender Schneemann.
+
 ## Aufbau
-`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts` Regeln ·
+`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts` Regeln ·
 `moves.ts` Haltungen · `stage.ts` Bild, `show.ts` was ein Ort dafür liefert. Regeln ohne DOM, damit sie testbar sind.
 
 - Neue Sportart: Regeln (`Game` aus `play.ts`), Computer (`*.bots.ts`) und Ort (`*.show.ts`), zusammen eingetragen in `kits.ts`; dazu Texte in `sports.ts`, Musik in `tunes.ts`, Geräusche in `noises.ts`.

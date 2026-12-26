@@ -153,3 +153,29 @@ test('ice hockey with the puck on the stick', async ({ browser }) => {
   }).toPass({ timeout: 120_000 });
   await shot(anna, 'phone-spiele-hockey');
 });
+
+for (const [sport, key, shot1] of [['Basketball', 'Klauen', 'basket'], ['Schneeballschlacht', 'Ducken', 'snow']] as const) test(`${sport} on the big screen and on the phone`, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  await open(anna);
+  await vote(sport, [anna]);
+  await expect(host.locator('.squad').first()).toContainText('Team Rot', { timeout: 40_000 });
+  await shot(host, `spiele-${shot1}-how`);
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  const start = sport === 'Basketball' ? '2:00' : '1:30';
+  await expect(host.locator('.clock')).toHaveText(start);
+  await expect(host.locator('.clock')).not.toHaveText(start, { timeout: 60_000 });
+  await expect(anna.getByRole('button', { name: key }).or(anna.getByRole('button', { name: 'Haken' })).first()).toBeVisible();
+  if (sport === 'Basketball') {
+    // The legs help, and sooner or later the ball is hers.
+    await expect(anna.getByRole('button', { name: 'Haken' })).toBeVisible({ timeout: 120_000 });
+  } else {
+    // Every throw is one ball less.
+    await expect(async () => {
+      await hold(anna, 'Wurf');
+      await expect(anna.getByRole('button', { name: 'Wurf ●●●' })).toHaveCount(0, { timeout: 500 });
+    }).toPass({ timeout: 60_000 });
+  }
+  await shot(host, `spiele-${shot1}`); await shot(anna, `phone-spiele-${shot1}`);
+});

@@ -9,7 +9,9 @@ import { athlete, DT, idle, REST, type Input } from '../client/games/spiele/play
 import { CAP, Volley, WIN } from '../client/games/spiele/volley.ts';
 import { chord, score, tune, type Song } from '../client/games/wrestle/songs.ts';
 import { CHARS } from '../client/games/wrestle/chars.ts';
-import { box, crew, ice, match, seeded } from './spiele.play.ts';
+import { KEEP, Basketball, type Baller } from '../client/games/spiele/basket.ts';
+import { COLD, FROZEN, HANDS, Snowfight, type Thrower } from '../client/games/spiele/snow.ts';
+import { box, crew, hoops, ice, match, seeded, snow } from './spiele.play.ts';
 
 describe('the evening', () => {
   it('each vote is a lot', () => {
@@ -327,6 +329,168 @@ describe('ice hockey', () => {
   });
 });
 
+describe('basketball', () => {
+  it.each([1, 2, 3, 4])('teams of %i play to the end, in the cage', (n) => {
+    const { g, t } = hoops(n, n * 31, [1, 1], (g) => {
+      for (const p of g.players) {
+        expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
+        expect(Math.abs(p.x)).toBeLessThanOrEqual(g.long);
+      }
+      expect(Math.abs(g.ball.x)).toBeLessThanOrEqual(g.long);
+      expect(g.ball.y).toBeGreaterThan(0);
+    });
+    expect(g.done).toBe(true);
+    expect(t).toBeLessThan(300);
+    expect(g.players.reduce((s, p) => s + p.deeds.points, 0)).toBe(g.score[0] + g.score[1]);
+  });
+  /** Someone with the ball, and nobody near. */
+  function chance(from: number) {
+    const g = new Basketball(crew(2), { rng: seeded(5), bodies: false, mishaps: false });
+    for (let t = 0; t < 4; t += DT) g.step(DT, []);
+    const [p, foe, mate, other] = g.players as [Baller, Baller, Baller, Baller];
+    Object.assign(foe, { x: -g.long + 1, z: -3 });
+    Object.assign(other, { x: -g.long + 1, z: 3 });
+    Object.assign(mate, { x: 0, z: 3 });
+    const [x, z] = g.ring(0);
+    Object.assign(p, { x: x - from, z, vx: 0, vz: 0, state: 'free' });
+    Object.assign(g, { phase: 'play', score: [0, 0], goal: null, held: { team: 0, t: 0 } });
+    Object.assign(g.ball, { owner: p, last: p, before: null, to: null, shot: null, x: p.x, z: p.z });
+    const go = (s: number, i: Partial<Input> = {}) => {
+      g.step(DT, [{ ...REST, ...i }]);
+      for (let t = DT; t < s - 1e-6; t += DT) g.step(DT, []);
+    };
+    /** Holds the button until the bar is that full. */
+    const hold = (full: number) => {
+      go(DT, { main: true });
+      while (g.bar(p) < full) go(DT);
+      go(DT, { mainUp: true });
+    };
+    return { g, p, mate, go, hold };
+  }
+  it('a shot at the right moment goes in: three from far away, two from nearer', () => {
+    for (const [d, n] of [[8, 3], [5, 2]] as const) {
+      const { g, go, hold } = chance(d);
+      hold(0.9);
+      go(1.6);
+      expect(g.score).toEqual([n, 0]);
+    }
+  });
+  it('under the ring it becomes a dunk', () => {
+    const { g, p, go, hold } = chance(2.5);
+    hold(0.9);
+    go(0.8);
+    expect(p.deeds.dunks).toBe(1);
+    expect(g.score).toEqual([2, 0]);
+  });
+  it('a tap passes, a press when it arrives is an alley-oop', () => {
+    const { g, p, mate, go } = chance(7);
+    Object.assign(mate, { x: g.ring(0)[0] - 3, z: 2.5 });
+    go(0.05, { main: true, mx: 0.8, mz: 0.5 });
+    go(DT, { mainUp: true, mx: 0.8, mz: 0.5 });
+    expect(g.ball.to).toBe(mate);
+    for (let k = 0; k < 200 && !mate.slam; k++) {
+      const s = g.due(mate);
+      g.step(DT, g.players.map((x) => ({ ...REST, main: x === mate && s !== null && s < 0.1 })));
+    }
+    expect(mate.slam?.oop).toBe(true);
+    go(0.9);
+    expect(g.score).toEqual([2, 0]);
+    expect(p.deeds.assists).toBe(1);
+  });
+  it('whoever keeps the ball too long has to give it away', () => {
+    const { g, go } = chance(9);
+    go(KEEP + 0.2);
+    expect(g.ball.owner?.who.team).toBe(1);
+  });
+  it('better computers win', () => {
+    let won = 0;
+    for (let s = 1; s <= 5; s++) if (hoops(2, s * 17, [2, 0]).g.result().winner === 0) won++;
+    expect(won).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('snowball fight', () => {
+  it.each([1, 2, 3, 4])('teams of %i play to the end, on the field', (n) => {
+    const { g, t } = snow(n, n * 31, [1, 1], (g) => {
+      for (const p of g.players) {
+        expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
+        expect(Math.abs(p.x)).toBeLessThanOrEqual(g.long);
+        expect(p.balls).toBeGreaterThanOrEqual(0);
+      }
+    });
+    expect(g.done).toBe(true);
+    expect(t).toBeLessThan(160);
+  });
+  function duel() {
+    const g = new Snowfight(crew(2), { rng: seeded(5), bodies: false, mishaps: false });
+    for (let t = 0; t < 4; t += DT) g.step(DT, []);
+    g.walls = [];
+    const [p, foe, mate, other] = g.players as [Thrower, Thrower, Thrower, Thrower];
+    Object.assign(p, { x: -3, z: 0 });
+    Object.assign(foe, { x: 3, z: 0 });
+    Object.assign(mate, { x: -g.long + 1, z: 4 });
+    Object.assign(other, { x: g.long - 1, z: -4 });
+    const go = (s: number, a: Partial<Input> = {}, b: Partial<Input> = {}) => {
+      g.step(DT, [{ ...REST, ...a }, { ...REST, ...b }]);
+      for (let t = DT; t < s - 1e-6; t += DT) g.step(DT, []);
+    };
+    const hard = () => {
+      go(DT, { main: true });
+      while (g.bar(p) < 0.9) go(DT);
+      go(DT, { mainUp: true });
+    };
+    return { g, p, foe, mate, other, go, hard };
+  }
+  it('a full throw hits and counts two; three hits make a snowman, and friends thaw it', () => {
+    const { g, p, foe, other, go, hard } = duel();
+    hard();
+    go(0.8);
+    expect(g.score).toEqual([2, 0]);
+    for (let k = 0; k < 2; k++) {
+      hard();
+      go(0.8);
+    }
+    expect(foe.frozen).toBeGreaterThan(0);
+    expect(g.score).toEqual([8, 0]);
+    expect(p.balls).toBe(0);
+    Object.assign(other, { x: foe.x + 1.2, z: foe.z });
+    go(1.1);
+    expect(foe.frozen).toBe(0);
+    expect(foe.cold).toBe(0);
+    expect(other.deeds.thaws).toBe(1);
+  });
+  it('without help the sun does it', () => {
+    const { foe, go } = duel();
+    Object.assign(foe, { frozen: FROZEN, cold: COLD });
+    go(FROZEN + 0.1);
+    expect(foe.frozen).toBe(0);
+  });
+  it('down in the snow quick throws fly over, and new balls are made', () => {
+    const { g, p, foe, go } = duel();
+    foe.balls = 0;
+    go(0.3, {}, { second: true });
+    go(0.05, { main: true });
+    go(0.8, { mainUp: true });
+    expect(p.balls).toBe(HANDS - 1);
+    expect(g.score).toEqual([0, 0]);
+    expect(foe.balls).toBeGreaterThan(0);
+  });
+  it('ducking at the last moment catches it', () => {
+    const { g, foe, go, hard } = duel();
+    foe.balls = 1;
+    hard();
+    for (let k = 0; k < 100 && !foe.deeds.catches; k++) go(DT, {}, { second: (g.coming(foe)?.s ?? 9) < 0.1 });
+    expect(foe.deeds.catches).toBe(1);
+    expect(foe.balls).toBe(2);
+    expect(g.score).toEqual([0, 0]);
+  });
+  it('better computers win', () => {
+    let won = 0;
+    for (let s = 1; s <= 5; s++) if (snow(2, s * 17, [2, 0]).g.result().winner === 0) won++;
+    expect(won).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe('what is heard', () => {
   it.each(Object.entries(TUNES) as [string, Song][])('%s: all bars are full', (_, s) => {
     const bar = s.kick.length;
@@ -344,8 +508,8 @@ describe('what is heard', () => {
     for (const n of Object.values(HEARD)) if (n) expect(Object.keys(NOISES)).toContain(n);
     const kinds = new Set<string>();
     for (let s = 1; s < 7; s++) for (const e of match(4, s * 7, [2, 2]).g.log) kinds.add(e.kind);
-    for (let s = 1; s < 5; s++) for (const e of [...box(4, s * 7, [2, 1]).g.log, ...ice(3, s * 7, [2, 2]).g.log]) kinds.add(e.kind);
-    expect(kinds.size).toBeGreaterThan(40);
+    for (let s = 1; s < 5; s++) for (const e of [...box(4, s * 7, [2, 1]).g.log, ...ice(3, s * 7, [2, 2]).g.log, ...hoops(3, s * 7, [2, 2]).g.log, ...snow(3, s * 7, [2, 2]).g.log]) kinds.add(e.kind);
+    expect(kinds.size).toBeGreaterThan(55);
     expect([...kinds].filter((k) => !(k in HEARD))).toEqual([]);
   });
 });

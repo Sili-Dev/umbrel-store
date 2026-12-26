@@ -49,7 +49,7 @@ export const GAMES: GameInfo[] = [
   {
     id: 'spiele',
     name: 'Wabbel-Spiele',
-    tagline: 'Sport mit Wackeltieren. Stimmt ab, was gespielt wird. Mit Volleyball, Boxen und Eishockey.',
+    tagline: 'Sport mit Wackeltieren. Stimmt ab, was gespielt wird. Mit Volleyball, Basketball, Boxen, Eishockey und Schneeballschlacht.',
     min: 1,
     max: 8,
     cover: spieleCover,

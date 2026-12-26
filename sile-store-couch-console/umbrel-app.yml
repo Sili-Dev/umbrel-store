@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.9.0"
+version: "0.10.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -23,14 +23,31 @@ description: >-
   that combine and ultimates charged at the lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
   votes on the phone, every vote is a lot, and one lot is drawn: beach
-  volleyball, boxing or ice hockey.
+  volleyball, basketball, boxing, ice hockey or a snowball fight.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Two new sports in Wabbel-Spiele: boxing and ice hockey.
+  Two more sports in Wabbel-Spiele: basketball and a snowball fight.
+
+
+  Basketball is played in a cage in the city. Tap to pass, hold to aim and let
+  go when the bar is almost full. Near the ring a throw becomes a dunk, and if
+  you press just as a pass arrives, an alley-oop. Shots from far away count
+  three, and whoever scores twice in a row is on fire.
+
+
+  In the snowball fight you hide behind walls of snow, duck to make new
+  snowballs, and catch one by ducking at the last moment. Three hits turn you
+  into a snowman until your friends come to thaw you.
+
+
+  Both have their own mishaps, music and special moves for every animal.
+
+
+  New in 0.9.0: boxing and ice hockey in Wabbel-Spiele.
 
 
   Boxing is one against one, in up to four rings at the same time and with

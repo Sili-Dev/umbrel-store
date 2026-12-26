@@ -7,8 +7,9 @@ import type { Athlete } from './play.ts';
 
 const OWN = ['dig', 'set', 'smash', 'block', 'dive', 'toss', 'miss', 'hook', 'upper', 'dodge', 'sweep', 'poke', 'check'] as const;
 type OwnMove = (typeof OWN)[number];
-/** What someone does all the time: arms up at the net, fists, gloves before the face, dizzy, a stick in both hands. */
-export type Stance = 'wall' | 'fists' | 'guard' | 'dizzy' | 'stick' | 'windup' | 'keeper';
+/** What someone does all the time: arms up at the net, fists, gloves before the face, dizzy, a stick in both hands,
+ * the ball above the head, dribbling, down in the snow, about to throw. */
+export type Stance = 'wall' | 'fists' | 'guard' | 'dizzy' | 'stick' | 'windup' | 'keeper' | 'lift' | 'dribble' | 'duck' | 'cock';
 const isOwn = (m: string): m is OwnMove => (OWN as readonly string[]).includes(m);
 
 /** `ready`: the ball is on its way to this one. */
@@ -135,6 +136,28 @@ export function aim(p: Athlete, time: number, cheer: boolean, ready: boolean, st
         arms([0.35, s.chest - 0.25, 0.6], [0.1, s.chest - 0.2, 0.5]);
         lean(0.2, 0.14);
         return { ...a, firm: 1.8 };
+      }
+      if (stance === 'lift') {
+        arms([0.22, s.crown + 0.35, 0.18], [0.25, s.crown - 0.1, 0.4]);
+        if (p.ground) lean(0, 0.1);
+        return { ...a, firm: 2 };
+      }
+      if (stance === 'dribble') {
+        const k = Math.abs(Math.sin(time * 8.5));
+        Object.assign(pose, { handR: [0.5, lerp(s.hip - 0.1, s.chest - 0.1, k), 0.4], elbowR: [0.15, s.chest - 0.25, 0.5], handL: [0.35, s.chest - 0.15, -0.45] });
+        lean(0.16, 0.1);
+        return a;
+      }
+      if (stance === 'duck') {
+        const w = Math.sin(time * 13) * 0.07;
+        arms([0.42 + w, 0.3 + w, 0.14], [0.3, 0.5, 0.36]);
+        lean(0.32, 0.42);
+        return { ...a, firm: 2 };
+      }
+      if (stance === 'cock') {
+        Object.assign(pose, { handR: [-0.35, s.crown + 0.25, 0.42], elbowR: [-0.25, s.chest + 0.2, 0.55], handL: [0.55, s.chest + 0.15, -0.2], elbowL: [0.28, s.chest, -0.36] });
+        lean(-0.14);
+        return { ...a, firm: 1.6 };
       }
       if (!p.ground) {
         // Winding up; at the net both arms go up by themselves.
