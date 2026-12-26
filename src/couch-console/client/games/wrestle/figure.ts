@@ -6,7 +6,7 @@ import { pulse } from './poses.ts';
 import { frameOf, LARGE, P, type Point } from './ragdoll.ts';
 import { BONES, bones, restPose, sizes, type Bone } from './rig.ts';
 import type { Char } from './chars.ts';
-import type { Fight, Fighter } from './sim.ts';
+import type { Fighter } from './sim.ts';
 
 const sphere = new THREE.SphereGeometry(1, 22, 16);
 const lidShape = new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI * 0.33);
@@ -102,6 +102,9 @@ function suit(c: Char, tint: THREE.Color) {
 
 const v = (p: P3) => new THREE.Vector3(...p);
 
+/** What one sees of an animal, in any game. */
+type Seen = Pick<Fighter, 'body' | 'state' | 'heading'> & { who: { id: number }; act: { move: string; t: number } | null };
+
 /** A fighter as one sees it: a skin over the body that the rules move about. */
 export class Figure {
   group = new THREE.Group();
@@ -162,7 +165,7 @@ export class Figure {
   }
 
   /** Puts the skin on the body. `part` is how far the picture is between the last two steps. */
-  update(f: Fighter, fight: Fight, dt: number, time: number, part = 1) {
+  update(f: Seen, fight: { arena: { deep: number } }, dt: number, time: number, part = 1) {
     const { body } = f;
     this.group.visible = body.at('hipL')[1] > fight.arena.deep - 6;
     if (!this.group.visible) return;

@@ -9,6 +9,7 @@ controllers: scan the QR code, pick a name and a colour, play. Nothing to instal
 | Seifenkisten-Cup | 1–8, four at a time | 3D kart race on a split screen with bots, items and drifting |
 | Wabbel-Wrestling | 1–8, computers fill up to four | 3D brawl of wobbly animals: combos, items, nine maps that grow with the crowd, a special for each animal, music and sound |
 | Helden unter Strom | 1–8, computers fill up to four heroes | 3D superhero battle in a rainy neon city: everyone against everyone, or all heroes together against Magna Carta (computer or a person) in three acts. Eight heroes, powers that combine, ultimates charged at the lights of the city, music and sound |
+| Wabbel-Spiele | 1–8, computers fill up both teams | Many sports in one game. Before each round everyone votes on the phone, every vote is a lot, and one lot is drawn. First sport: beach volleyball with the wobbly animals, two against two up to four against four; boxing and ice hockey come next. Mishaps such as gulls and gusts can be switched off |
 
 ## How it works
 
@@ -51,5 +52,5 @@ npm start      # server on port 3000
 npm run dev    # pages with live reload in front of it (phones: /join.html)
 npm test
 npm run build && npm run e2e
-node tools/art.mjs    # redraws the pictures of Wabbel-Wrestling and Helden unter Strom from their 3D models
+node tools/art.mjs    # redraws the pictures of Wabbel-Wrestling, Helden unter Strom and Wabbel-Spiele from their 3D models
 ```

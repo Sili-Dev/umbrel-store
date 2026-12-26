@@ -1,4 +1,4 @@
-// Draws the pictures of Wabbel-Wrestling and Helden unter Strom anew: `node tools/art.mjs` in src/couch-console.
+// Draws the pictures of Wabbel-Wrestling, Helden unter Strom and Wabbel-Spiele anew: `node tools/art.mjs` in src/couch-console.
 // One game only: `node tools/art.mjs heroes`.
 // Needed after a change to the figures or the maps.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
 const games = fileURLToPath(new URL('../client/games/', import.meta.url));
-for (const g of ['wrestle', 'heroes']) mkdirSync(`${games}${g}/art`, { recursive: true });
+for (const g of ['wrestle', 'heroes', 'spiele']) mkdirSync(`${games}${g}/art`, { recursive: true });
 const server = await createServer({ server: { port: 5198, strictPort: true }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -40,6 +40,7 @@ const jobs = [
   ['cover', 600, 720, 'cover', 1, 0.85],
   ['heroes/crew', 2048, 256, 'heroes&crew', 1, 0.88],
   ['heroes/cover', 600, 720, 'heroes&cover', 1, 0.85],
+  ['spiele/cover', 600, 720, 'spiele&cover', 1, 0.85],
 ].filter(([n]) => !only.length || only.some((o) => n.startsWith(o)));
 // A few at a time.
 const queue = [...jobs];
