@@ -4,13 +4,15 @@ import { brain as pilot } from '../client/games/spiele/bob.bots.ts';
 import { Bobsleigh } from '../client/games/spiele/bob.ts';
 import { brain as boxer } from '../client/games/spiele/box.bots.ts';
 import { Boxing } from '../client/games/spiele/box.ts';
+import { brain as freestyler } from '../client/games/spiele/freestyle.bots.ts';
+import { Freestyle } from '../client/games/spiele/freestyle.ts';
 import { brain as skater } from '../client/games/spiele/hockey.bots.ts';
 import { Hockey } from '../client/games/spiele/hockey.ts';
 import { brain as diver } from '../client/games/spiele/dive.bots.ts';
 import { Diving } from '../client/games/spiele/dive.ts';
 import { DT, type Brain, type Game, type Level, type Options, type Who } from '../client/games/spiele/play.ts';
 import { brain as racer } from '../client/games/spiele/race.bots.ts';
-import { Race, type Ride } from '../client/games/spiele/race.ts';
+import { Race } from '../client/games/spiele/race.ts';
 import { brain as thrower } from '../client/games/spiele/snow.bots.ts';
 import { Snowfight } from '../client/games/spiele/snow.ts';
 import { brain as rikishi } from '../client/games/spiele/sumo.bots.ts';
@@ -51,9 +53,13 @@ export function snow(n: number, seed: number, levels: [Level, Level] = [1, 1], e
   const rng = seeded(seed);
   return run(new Snowfight(crew(n), { rng, bodies: false }), rng, thrower, levels, each);
 }
-export function race(kind: Ride, n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Race) => void, o: Options = {}) {
+export function race(n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Race) => void, o: Options = {}) {
   const rng = seeded(seed);
-  return run(new Race(kind, crew(n), { rng, bodies: false, ...o }), rng, racer, levels, each);
+  return run(new Race(crew(n), { rng, bodies: false, ...o }), rng, racer, levels, each);
+}
+export function free(n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Freestyle) => void, o: Options = {}) {
+  const rng = seeded(seed);
+  return run(new Freestyle(crew(n), { rng, bodies: false, ...o }), rng, freestyler, levels, each);
 }
 export function dive(n: number, seed: number, levels: [Level, Level] = [1, 1], each?: (g: Diving) => void, o: Options = {}) {
   const rng = seeded(seed);

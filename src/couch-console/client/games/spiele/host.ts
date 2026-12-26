@@ -10,6 +10,7 @@ import { Band } from '../wrestle/music.ts';
 import { cleanStick } from '../wrestle/sim.ts';
 import { draw, lots, mix, open, sides, Table, teamSize, VOTE_TIME } from './evening.ts';
 import { KITS } from './kits.ts';
+import { between, LONG, SIDE, trail, TRAILS } from './mountain.ts';
 import { Ears } from './noises.ts';
 import { athlete, COUNTDOWN, DT, idle, REST, type Athlete, type Brain, type Game, type Input, type Who } from './play.ts';
 import { TEAMS } from './show.ts';
@@ -35,6 +36,24 @@ const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 /** First in the middle, second on the left, third on the right. */
 const PODIUM = [{ x: 0, y: 1.2 }, { x: -2.3, y: 0.8 }, { x: 2.3, y: 0.4 }];
 const READY = SPORTS.map((s) => s.ready);
+/** A small mountain with its trails and everyone on it. In percent: down, and across. */
+const across = (at: number, x: number) => 50 + x * (6 + at * 0.3) * (1 - between(at, 88, 97) * 0.6);
+const down = (at: number) => 11 + at * 0.83;
+const WAYS = TRAILS.map((_, i) => Array.from({ length: 45 }, (_, k) => {
+  const at = (k / 44) * 100;
+  return `${across(at, trail(i, at * LONG / 100) / SIDE).toFixed(1)},${down(at).toFixed(1)}`;
+}).join(' '));
+function hill(way: { color: number; at: number; x: number }[]) {
+  const map = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  map.setAttribute('viewBox', '0 0 100 100');
+  WAYS.forEach((points, i) => {
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    l.setAttribute('points', points);
+    l.setAttribute('stroke', TRAILS[i]!.hex);
+    map.append(l);
+  });
+  return h('div.hill', { 'aria-hidden': 'true' }, h('u'), map, way.map((p) => h('i', { style: { left: `${across(p.at, p.x)}%`, top: `${down(p.at)}%`, '--pawn': pawnHex(p.color) } })));
+}
 
 export default function create(ctx: HostCtx): HostGame {
   const stage = new Stage();
@@ -59,7 +78,7 @@ export default function create(ctx: HostCtx): HostGame {
   let gains = new Map<number, number>();
   let star: number | null = null;
   let minds: Brain[] = [];
-  const pads = new Map<number, { x: number; z: number; keys: Key[] }>();
+  const pads = new Map<number, { x: number; z: number; keys: Key[]; mark?: number }>();
   const sent = new Map<number, string>();
   let shown = '';
   let frame = 0;
@@ -207,7 +226,8 @@ export default function create(ctx: HostCtx): HostGame {
     const teams: [number[], number[]] = coop ? [ids, []] : mix(ids, table.points, Math.random);
     // On their own people only need someone if one is left over; together everyone meets several computers.
     const some = opts.bots === 'auto' ? null : sides([teams[0].length, teams[1].length], botsView().n, s, coop);
-    const size: [number, number] = some ? some.size : s.single ? (coop ? [ids.length, Math.max(3, ids.length, (s.field ?? 0) - ids.length)] : [0, 0].map(() => Math.ceil(Math.max(ids.length, s.field ?? 0) / 2)) as [number, number]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
+    // One after another nobody wants to wait for computers.
+    const size: [number, number] = some ? some.size : s.turns ? (coop ? [ids.length, Math.max(2, ids.length)] : [teams[0].length, teams[1].length]) : s.single ? (coop ? [ids.length, Math.max(3, ids.length, (s.field ?? 0) - ids.length)] : [0, 0].map(() => Math.ceil(Math.max(ids.length, s.field ?? 0) / 2)) as [number, number]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
     const colors = PAWNS.map((_, i) => i).filter((c) => !list.some((p) => p.color === c));
     const beasts = CHARS.map((_, i) => i).filter((c) => !ids.some((id) => charOf(id) === c)).sort(() => Math.random() - 0.5);
     let bots = 0;
@@ -249,7 +269,7 @@ export default function create(ctx: HostCtx): HostGame {
     shown = key;
     const clock = b.clock === null ? null : h('span.clock', null, `${Math.floor(b.clock / 60)}:${String(b.clock % 60).padStart(2, '0')}`);
     const score = b.score?.map((n, k) => h('span', { style: { '--hex': TEAMS[k]!.hex } }, h('small', null, TEAMS[k]!.name), h('b', null, n)));
-    panel.replaceChildren(h('div.points', null, score ? [score[0]!, clock, score[1]!] : clock), ...(b.note ? [h('p', null, b.note)] : []));
+    panel.replaceChildren(h('div.points', null, score ? [score[0]!, clock, score[1]!] : clock), ...(b.note ? [h('p', null, b.note)] : []), ...(b.way ? [hill(b.way)] : []));
   }
   function toAfter() {
     const r = game!.result();
@@ -314,7 +334,9 @@ export default function create(ctx: HostCtx): HostGame {
     const q = pads.get(p.who.id);
     if (!q) return { ...REST, help: true };
     const key = q.keys.shift();
-    return { ...REST, mx: q.x, mz: q.z, help: true, ...(key && { [key]: true }) };
+    const { mark } = q;
+    delete q.mark;
+    return { ...REST, mx: q.x, mz: q.z, help: true, ...(mark && { mark }), ...(key && { [key]: true }) };
   }
   function beat(left: number) {
     const n = Math.ceil(left);
@@ -485,6 +507,7 @@ export default function create(ctx: HostCtx): HostGame {
         const s = cleanStick(d);
         if (s) [p.x, p.z] = s;
       }
+      if (m.t === 'mark' && Number.isInteger(m.n) && (m.n as number) >= 1 && (m.n as number) <= 10) p.mark = m.n as number;
       if (m.t === 'key' && KEYS.includes(m.b as Key) && p.keys.length < 8) p.keys.push(m.b as Key);
     },
     playersChanged() {

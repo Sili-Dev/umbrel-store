@@ -51,9 +51,18 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const extra = pad('extra', name, key('extra'));
     extra.el.prepend(h('i.fill'), face(v.char));
     const hint = h('p.hint', { 'aria-live': 'polite' });
-    ctx.root.replaceChildren(h(`div.gloves.sporty${v.team === null ? '' : `.team${v.team}`}`, null, left.el, h('div.keys', null, extra.el, second.el, main.el), hint));
+    // Instead of stick and buttons, as long as the jury is asked
+    const marks = Array.from({ length: 10 }, (_, i) => h('button', { onclick: () => ctx.send({ t: 'mark', n: i + 1 }) }, String(i + 1)));
+    const gloves = h(`div.gloves.sporty${v.team === null ? '' : `.team${v.team}`}`, null, left.el, h('div.keys', null, extra.el, second.el, main.el), h('div.jury', { role: 'group', 'aria-label': 'Note' }, marks), hint);
+    ctx.root.replaceChildren(gloves);
     let was = '';
     return ({ says, charge, armed, team }: Of<'play'>) => {
+      const judge = says.rate !== undefined;
+      if (judge !== gloves.classList.contains('judge')) {
+        gloves.classList.toggle('judge', judge);
+        release();
+      }
+      marks.forEach((b, i) => b.setAttribute('aria-pressed', String(says.rate === i + 1)));
       main.set(says.main);
       second.set(says.second);
       main.el.classList.toggle('glow', says.glow);

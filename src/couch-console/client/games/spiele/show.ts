@@ -31,6 +31,10 @@ export interface Show {
   suit?(p: Athlete): string | number;
   dizzy?(p: Athlete): boolean;
   hidden?(p: Athlete): boolean;
+  /** How high the ground is below someone. */
+  floor?(p: Athlete): number;
+  /** Has the coloured ring on the ground. Everyone if not said. */
+  disc?(p: Athlete): boolean;
 }
 /** What the stage does for a show. */
 export interface Tools {

@@ -276,7 +276,7 @@ export class Stage {
       const gone = !!show.hidden?.(p);
       f.group.visible = !gone;
       this.tags[i]!.el.hidden = gone || !p.who.name;
-      if (this.discs[i]) this.discs[i]!.visible = !gone && !!p.who.name;
+      if (this.discs[i]) this.discs[i]!.visible = !gone && !!p.who.name && (show.disc?.(p) ?? true);
       if (gone) return;
       // Stars fly around the head of whoever is dizzy.
       f.update(show.dizzy?.(p) ? { body: p.body, heading: p.heading, who: p.who, act: null, state: 'ko' } : p, DEEP, dt, this.time, part);
@@ -290,7 +290,7 @@ export class Stage {
   private tag(p: Athlete, i: number) {
     const { el, bars, turn } = this.tags[i]!;
     this.pin(el, this.figures[i]!.top(this.tmp), '-50%, -100%');
-    this.discs[i]?.position.set(p.x, 0.035, p.z);
+    this.discs[i]?.position.set(p.x, (this.show?.floor?.(p) ?? 0) + 0.035, p.z);
     if (!this.game) return;
     const t = this.game.tag(p);
     t.bars.forEach((n, k) => (bars[k]!.style.width = `${Math.round(n * 100)}%`));

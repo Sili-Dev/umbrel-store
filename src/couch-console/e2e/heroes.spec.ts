@@ -162,5 +162,6 @@ test('at the fair the one who plays Don Jackpot stops his wheel', async ({ brows
   }).toPass({ timeout: 60_000 });
   await shot(ben, 'phone-jackpot'); await shot(host, 'heroes-jackpot');
   await expect(wheel).toHaveText('Glücksrad', { timeout: 20_000 });
-  await expect(wheel).toHaveClass(/wait/, { timeout: 5_000 });
+  // It waits once the wheel has run out, and that takes long where there are only two pictures a second.
+  await expect(wheel).toHaveClass(/wait/, { timeout: 30_000 });
 });

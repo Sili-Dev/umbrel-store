@@ -177,58 +177,80 @@ export function aim(p: Athlete, time: number, cheer: boolean, ready: boolean, st
   return a;
 }
 
-/** On skis or on a bike. `load`: how far a blow is charged. */
-export function ride(p: Athlete & { steer: number; tuck: number; stunt: { t: number; n: number } | null; power: number | null; home: unknown }, time: number, kind: 'ski' | 'bike', cheer: boolean, load: number): Aim {
+/** On a bike. */
+export function ride(p: Athlete & { steer: number; tuck: number; stunt: { t: number; n: number } | null; hard: boolean; home: unknown }, time: number, cheer: boolean): Aim {
   if (p.state === 'down' || cheer) return aim(p, time, cheer, false);
-  const own = p.act && (p.act.move === 'shove' || p.act.move === 'whack') ? p.act : null;
-  const a = fightAim({ ...p, vx: 0, vz: 0, air: 0, state: 'free', act: own || !p.act ? null : { ...p.act, move: p.act.move as 'punch', long: 9, done: true, hit: new Set() } }, time, false);
+  const a = fightAim({ ...p, vx: 0, vz: 0, air: 0, state: 'free', act: p.act && { ...p.act, move: p.act.move as 'punch', long: 9, done: true, hit: new Set() } }, time, false);
   // The specials look the same everywhere.
-  if (p.act && !own && ['tauchen', 'flatter', 'rutschen', 'zunge'].includes(p.act.move)) return a;
+  if (p.act && ['tauchen', 'flatter', 'rutschen', 'zunge'].includes(p.act.move)) return a;
   const s = sizes(p.char);
   const { pose } = a;
-  const bike = kind === 'bike';
-  const low = bike ? 0.1 + p.tuck * 0.12 : 0.16 + p.tuck * 0.16;
-  const fro = bike ? 0.24 + p.tuck * 0.12 : 0.16 + p.tuck * 0.26;
+  // Standing on the pedals, swinging from side to side
+  const sway = p.hard ? Math.sin(time * 19 + p.who.id) * 0.13 : 0;
+  const low = p.hard ? 0 : 0.1 + p.tuck * 0.12;
+  const fro = p.hard ? 0.34 : 0.24 + p.tuck * 0.12;
   const jolt = p.ground ? Math.sin(time * 23 + p.who.id) * 0.012 : 0;
   // Into the bend.
   const side = p.steer * 0.2;
-  pose.hip = [bike ? -0.16 : -0.1, s.hip - low + jolt, -side * 0.4];
+  pose.hip = [p.hard ? 0 : -0.16, s.hip - low + jolt, -side * 0.4 + sway * 0.6];
+  pose.chest = [fro * 0.6, s.chest - low * 1.2 + jolt, side * 0.5 + sway];
+  pose.head = [fro + 0.08, s.crown - low * 1.5 + jolt, side + sway * 0.7];
+  const w = p.ground && p.tuck < 0.5 && !p.home ? time * (p.hard ? 19 : 11) + p.who.id : 0;
+  for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+    const foot: P3 = [0.05 + Math.cos(w + (k > 0 ? Math.PI : 0)) * 0.14, 0.02 + Math.sin(w + (k > 0 ? Math.PI : 0)) * 0.14, k * 0.2];
+    pose[`foot${n}`] = foot;
+    pose[`knee${n}`] = [0.24, foot[1] + s.thigh + 0.06, k * 0.22];
+    pose[`hand${n}`] = [0.6, s.chest - 0.24, k * 0.34];
+    pose[`elbow${n}`] = [0.28, s.chest - 0.2, k * 0.46];
+  }
+  if (!p.ground && p.stunt?.t) return { ...a, lift: 0.44, firm: 1.6, pitch: -Math.min(1, p.stunt.t / 0.62) * Math.PI * 2 };
+  return { ...a, lift: 0.44, firm: 1.7 };
+}
+
+/** On skis over kickers and rails, or waiting in the lift. */
+export function freeride(p: Athlete & { place: string; steer: number; tuck: number; crouch: number | null; on: unknown; tilt: number; flip: number; way: number; whirl: number; grabbing: boolean; small: boolean; duck: number }, time: number, cheer: boolean): Aim {
+  if (p.state === 'down') return aim(p, time, false, false);
+  const s = sizes(p.char);
+  if (p.place === 'lift') {
+    const act = p.act && { ...p.act, move: 'punch' as const, long: 9, done: true, hit: new Set<never>() };
+    const a = fightAim({ ...p, vx: 0, vz: 0, air: 0, state: 'free', act }, time, cheer);
+    const w = Math.sin(time * 2.2 + p.who.id * 2);
+    a.pose.hip = [-0.1, s.hip, 0];
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      a.pose[`knee${n}`] = [0.36, s.hip - 0.02, k * 0.17];
+      a.pose[`foot${n}`] = [0.42 + w * k * 0.09, s.hip - s.thigh - 0.12, k * 0.17];
+    }
+    return a;
+  }
+  const a = fightAim({ ...p, vx: 0, vz: 0, air: 0, state: 'free', act: null }, time, cheer);
+  if (cheer) return a;
+  const { pose } = a;
+  const load = p.crouch === null ? 0 : Math.min(1, p.crouch / 0.4);
+  const flying = !p.ground && !p.on;
+  const low = flying ? (p.small ? 0.2 : 0.06) : 0.14 + p.tuck * 0.14 + load * 0.16;
+  const fro = flying ? 0.08 : 0.14 + p.tuck * 0.24;
+  const side = p.on ? p.tilt * 0.55 : p.steer * 0.2;
+  const jolt = p.ground ? Math.sin(time * 23 + p.who.id) * 0.012 : 0;
+  pose.hip = [-0.1, s.hip - low + jolt, -side * 0.3];
   pose.chest = [fro * 0.6, s.chest - low * 1.2 + jolt, side * 0.5];
   pose.head = [fro + 0.08, s.crown - low * 1.5 + jolt, side];
-  if (bike) {
-    const w = p.ground && p.tuck < 0.5 && !p.home ? time * 11 + p.who.id : 0;
-    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
-      const foot: P3 = [0.05 + Math.cos(w + (k > 0 ? Math.PI : 0)) * 0.14, 0.02 + Math.sin(w + (k > 0 ? Math.PI : 0)) * 0.14, k * 0.2];
-      pose[`foot${n}`] = foot;
-      pose[`knee${n}`] = [0.24, foot[1] + s.thigh + 0.06, k * 0.22];
-      pose[`hand${n}`] = [0.6, s.chest - 0.24, k * 0.34];
-      pose[`elbow${n}`] = [0.28, s.chest - 0.2, k * 0.46];
-    }
-  } else {
-    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
-      pose[`foot${n}`] = [0, 0.08, k * 0.2];
-      pose[`knee${n}`] = [0.2, s.hip - s.thigh - low * 0.3, k * 0.2];
-      pose[`hand${n}`] = p.tuck > 0.5 ? [0.45, s.chest - 0.3, k * 0.16] : [0.36, s.chest - 0.36, k * 0.42];
-      pose[`elbow${n}`] = [0.1, s.chest - 0.34, k * 0.42];
-    }
+  const row = p.on ? Math.sin(time * 15) * Math.min(1, Math.abs(p.tilt) * 1.6) * 0.3 : 0;
+  for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+    pose[`foot${n}`] = [0, flying && p.small ? 0.22 : 0.06, k * (p.on ? 0.3 : 0.2)];
+    pose[`knee${n}`] = [0.22, s.hip - s.thigh - low * 0.3, k * 0.22];
+    pose[`hand${n}`] = p.on || (flying && !p.small) ? [0.12, s.chest + 0.1 + row * k, k * 0.72] : p.tuck > 0.5 || p.small ? [0.45, s.chest - 0.32, k * 0.16] : [0.34 - load * 0.5, s.chest - 0.34, k * 0.44];
+    pose[`elbow${n}`] = p.on || (flying && !p.small) ? [0.05, s.chest + 0.04, k * 0.46] : [0.1 - load * 0.2, s.chest - 0.32, k * 0.44];
   }
-  const lift = bike ? 0.44 : 0.05;
-  const [n, k] = p.chain % 2 === 1 ? (['L', -1] as const) : (['R', 1] as const);
-  if (own) {
-    const t = own.t / own.long;
-    const out = own.move === 'whack' ? lerp(0, 1, t / 0.3) : pulse(t, 0.25, 0.5, 0.5);
-    pose[`hand${n}`] = own.move === 'whack' ? [0.25, lerp(s.crown + 0.6, s.chest - 0.1, out), k * lerp(0.2, 1.05, out)] : [0.15, s.chest, k * lerp(0.3, 1.05, out)];
-    pose[`elbow${n}`] = [0.05, s.chest + 0.05, k * lerp(0.35, 0.6, out)];
-    pose.chest[2] += k * 0.15 * out;
-    pose.head[2] += k * 0.12 * out;
-    return { ...a, lift, firm: 2.4 };
+  if (p.grabbing && flying) {
+    // One hand at the ski, the other one up
+    pose.footR = [-0.1, 0.34, 0.24];
+    pose.kneeR = [0.36, s.hip - 0.05, 0.3];
+    pose.handR = [-0.02, 0.42, 0.4];
+    pose.elbowR = [0.05, s.hip + 0.05, 0.5];
+    pose.handL = [0, s.crown + 0.35, -0.5];
   }
-  if (load > 0) {
-    pose.handR = [-0.15 + Math.sin(time * 38) * 0.02, s.crown + 0.45 * load + 0.1, 0.42];
-    pose.elbowR = [-0.12, s.chest + 0.25, 0.5];
-  }
-  if (!p.ground && p.stunt?.t) return { ...a, lift, firm: 1.6, pitch: -Math.min(1, p.stunt.t / 0.62) * Math.PI * 2 };
-  return { ...a, lift, firm: 1.7 };
+  if (p.glide) for (const [n, k] of [['L', -1], ['R', 1]] as const) pose[`hand${n}`] = [0, s.chest + 0.1 + Math.sin(time * 40) * 0.4, k * 0.95];
+  return { ...a, lift: 0.05, firm: 2, pitch: p.flip * p.way };
 }
 
 /** From the board into the water. */
