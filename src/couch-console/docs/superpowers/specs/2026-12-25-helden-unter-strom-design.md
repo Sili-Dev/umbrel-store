@@ -44,6 +44,22 @@ Jeden gibt es nur einmal pro Kampf. 100 Leben, Gammageddon 130, Black Venom und 
 - Gammageddons Wut hat keine Obergrenze: Erlittener und ausgeteilter Schaden macht ihn stärker, Ruhe lässt sie sinken.
 - Fernkampf trifft Vanguard von vorn nicht, solange er steht. Webstrikes Warnung leuchtet kurz vor einem Treffer auf.
 
+### Eigene Attacke auf dem ersten Knopf (seit 0.19.0, gewünscht)
+Der Knopf trägt den Namen der Attacke. Für alle gilt weiter: der dritte Treffer wirft um, halten lädt auf. Bösewichte behalten „Schlag“.
+
+| Held | Attacke | Besonderheit |
+|---|---|---|
+| Titan Zero | Düsenhieb | schießt aus drei Metern auf den Gegner zu |
+| Vanguard | Schildhieb | stößt weit zurück, blockt auch beim Zuschlagen Geschosse von vorn |
+| Thunderborn | Hammerschwung | weiter Bogen, der dritte schickt einen Blitz weiter |
+| Gammageddon | Pranke | trifft rundherum |
+| Black Venom | Schattenhieb | huscht hindurch, von hinten oder unsichtbar 1,7-facher Schaden |
+| Deadeye | Schnellschuss | schwache Pfeile auf sieben Meter |
+| Crimson Hex | Fluchstoß | ohne Berührung auf vier Meter, durch mehrere hindurch, der dritte schleudert hoch |
+| Webstrike | Netzpeitsche | zieht Gegner heran, der dritte tritt sie weg |
+
+Regeln in `strikes.ts`. Durch Häuser trifft keine davon.
+
 ### Stadt als Waffe
 - **Gammageddon** hebt alles: Taxis, Ampeln, abgestürzte Wassertürme.
 - **Crimson Hex** schleudert bis zu drei kleine Teile zugleich, ein Taxi nur allein.
@@ -61,6 +77,19 @@ Jeden gibt es nur einmal pro Kampf. 100 Leben, Gammageddon 130, Black Venom und 
 ## Dynamische Map: Kreuzung am Broadway
 Fest 44 × 32 m, unabhängig von der Spielerzahl (so entschieden): Straßenkreuz, vier begehbare Dächer (4 bis 8 m hoch), hinten Kulisse. Feuerleitern und Markisen bringen
 jeden Helden nach oben. **Eine gemeinsame Kamera** hält alle im Bild; verdeckt ein Haus jemanden, wird es durchsichtig.
+
+Seit 0.19.0 (gewünscht) hat jeder Ort einen eigenen Grundriss, nicht mehr nur Häuser in den Ecken:
+- **Broadway:** Kaufhaus in der Mitte, die Allee führt rechts daran vorbei und vorne links weiter; freistehende Häuser.
+- **Hafen:** Frachter am Kai, grosses Becken mit zwei Stegen hinten rechts, kleines vorne links, Container mitten auf dem Kai.
+- **Rummel:** das Karussell in der Mitte, acht Buden rundherum.
+
+Frei bleiben nur die Bahnen, auf denen etwas rollt oder schwingt. Computer finden ihren Weg über die Ecken der Häuser (`ways.ts`).
+
+**Kamera** (`camera.ts`, gewünscht dynamischer): Anflug beim Countdown, dreht sich bis 20° so, dass Gegner nebeneinander stehen, geht
+bei engem Kampf tiefer und näher, zuckt bei harten Treffern. Der Stick dreht mit. Wer im System weniger Bewegung wünscht, bekommt sie ruhig.
+
+**Aufgebrochener Boden** (gewünscht): bremst auf 60 %, verschluckt aber niemanden mehr. Herunterfallen kann man nur noch in den
+angekündigten U-Bahn-Graben und ins Hafenbecken.
 
 Ereignisse, 3 s vorher angekündigt, immer nur eines:
 - **U-Bahn:** bricht durch die Straße und hinterlässt einen Graben mit Rampe.

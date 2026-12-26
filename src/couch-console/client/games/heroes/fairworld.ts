@@ -163,7 +163,12 @@ export class FairWorld extends World {
       // Trodden grass, and the path between the booths
       blot(160, 'rgba(38, 62, 40, .35)', 0.4, 1.8);
       r(-28, -2.6, 28, 7.6, '#2a2430');
-      r(-5.5, -22, 5.5, 22, '#2a2430');
+      // Around the carousel, and from there out between the booths
+      c.fillStyle = '#2a2430';
+      c.beginPath();
+      c.arc((DISC.x + 28) * S, (DISC.z + 22) * S, 8 * S, 0, 7);
+      c.fill();
+      r(6.8, -22, 10, 0, '#2a2430'), r(-9.6, -22, -6, 0, '#2a2430'), r(-9.4, 4, -3.2, 22, '#2a2430'), r(4.4, 4, 11, 22, '#2a2430');
       blot(90, 'rgba(12, 10, 20, .28)', 0.3, 1.4);
       blot(34, 'rgba(150, 255, 120, .06)', 0.6, 2);
       // Lost tickets and confetti

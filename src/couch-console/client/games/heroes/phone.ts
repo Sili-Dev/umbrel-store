@@ -4,7 +4,7 @@ import { h, pawn } from '../../lib/dom.ts';
 import { joystick, pad } from '../../lib/stick.ts';
 import { botsRow } from '../bots.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
-import { COMBOS, HEROES, KINDS, MOVES } from './cast.ts';
+import { COMBOS, HEROES, KINDS, movesOf } from './cast.ts';
 import { portrait } from './faces.ts';
 import type { HeroesView } from './view.ts';
 import { PLACE_IDS, PLACES, VILLAINS, type Button } from './villains.ts';
@@ -47,7 +47,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     if (v.state === 'stun') return ['Gefesselt!', true];
     if (v.lost) return [`Magna Carta hat: ${v.lost}!`, true];
     if (v.combo) return [`Kraft jetzt: ${v.combo}!`, true];
-    if (v.carry) return ['Kraft oder Schlag: werfen!', true];
+    if (v.carry) return ['Jetzt werfen!', true];
     if (v.light) return ['Du saugst das Licht leer', false];
     if (v.ult >= 100) return ['Ultimate bereit!', true];
     if (v.help) return ['Jemand liegt am Boden: stell dich daneben!', false];
@@ -56,7 +56,9 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   function controls(v: Fight) {
     const hero = v.phase === 'fight' ? HEROES[v.hero]! : null;
     const evil = v.phase === 'villain' ? VILLAINS[v.id] : null;
-    const punch = button('punch', 'Schlag');
+    // Villains keep the plain name.
+    const strike = hero?.strike.name ?? 'Schlag';
+    const punch = button('punch', strike);
     const jump = button('jump', 'Sprung');
     const power = button('power', hero?.force ?? evil!.power);
     const ult = button('ult', hero?.ult ?? evil!.ult);
@@ -91,7 +93,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       power.el.classList.toggle('glow', v.phase === 'fight' && !!v.combo);
       if (v.phase === 'fight') {
         power.set(v.carry ? 'Werfen' : hero!.force);
-        punch.set(v.carry ? 'Werfen' : 'Schlag');
+        punch.set(v.carry ? 'Werfen' : strike);
         if (v.state !== state && (v.state === 'ko' || v.state === 'stun')) navigator.vibrate?.(v.state === 'ko' ? 250 : 80);
         state = v.state;
       }
@@ -126,9 +128,9 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       ...(leader ? botsRow(v.bots, ctx.send) : []),
       v.mode === 'boss' && v.villain === 'human' ? choice(v.want ? 'Du hast dich gemeldet' : 'Ich will der Bösewicht sein', v.want, { t: 'want' }) : null,
       h('h2', null, `Das kann ${c.name}`),
-      h('ul.moves', null, move(c.air, c.id === 'web' ? 'Im Sprung noch einmal Sprung und halten. Loslassen fliegt weiter, bis zu fünfmal' : 'Sprung, dann noch einmal Sprung'), move(c.force, `Kraft, alle ${String(c.cool).replace('.', ',')} Sekunden`), move('Voll aufgeladen', c.full), move(c.finish, 'Schlag, Schlag, Kraft'), move(c.ult, 'Ultimate: an Lichtern und mit Treffern aufladen'), c.city ? move('Stadt als Waffe', c.city) : null),
+      h('ul.moves', null, move(c.strike.name, c.strike.what), move(c.air, c.id === 'web' ? 'Im Sprung noch einmal Sprung und halten. Loslassen fliegt weiter, bis zu fünfmal' : 'Sprung, dann noch einmal Sprung'), move(c.force, `Kraft, alle ${String(c.cool).replace('.', ',')} Sekunden`), move('Voll aufgeladen', c.full), move(c.finish, `${c.strike.name}, ${c.strike.name}, Kraft`), move(c.ult, 'Ultimate: an Lichtern und mit Treffern aufladen'), c.city ? move('Stadt als Waffe', c.city) : null),
       h('h2', null, 'Für alle'),
-      h('ul.combos', null, MOVES.map(([keys, name, what]) => h('li', null, h('span', null, keys.map((k) => h('kbd', { 'data-k': k }, k))), h('b', null, name), h('small', null, what)))),
+      h('ul.combos', null, movesOf(c.strike.name).map(([keys, name, what]) => h('li', null, h('span', null, keys.map((k) => h('kbd', { 'data-k': k }, k))), h('b', null, name), h('small', null, what)))),
       v.mode === 'boss' ? h('h2', null, 'Kräfte kombinieren') : null,
       v.mode === 'boss' ? h('p.tip', null, `Leuchtet der Bösewicht in einer Farbe, trefft ${evil?.whom ?? 'ihn'} mit einer Kraft oder einem Finale:`) : null,
       v.mode === 'boss' ? h('ul.mix', null, Object.values(COMBOS).filter((x) => x.of.includes(c.kind)).map((x) => {

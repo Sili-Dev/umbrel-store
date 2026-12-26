@@ -37,6 +37,20 @@ export const NOISES = {
     k.noise({ type: 'bandpass', from: 700, to: 3000, q: 1.8, long: 0.16, vol: 0.6, attack: 0.04 });
   },
   miss: (k) => k.noise({ type: 'bandpass', from: 900, to: 2600, q: 1.5, long: 0.14, vol: 0.5, attack: 0.05 }),
+  // One for each hero, quiet: they come often, and the hit itself follows.
+  'strike-titan': (k) => k.noise({ type: 'bandpass', from: 500, to: 2200, q: 1, long: 0.2, vol: 0.7, attack: 0.02 }),
+  'strike-vanguard': (k) => {
+    for (const f of [392, 880]) k.tone({ wave: 'triangle', from: f, long: 0.16, vol: 0.16, attack: 0.002 });
+  },
+  'strike-thunder': (k) => k.noise({ type: 'bandpass', from: 250, to: 900, q: 1.4, long: 0.24, vol: 0.9, attack: 0.08 }),
+  'strike-gamma': (k) => k.tone({ from: 95, to: 38, long: 0.2, vol: 0.7 }),
+  'strike-venom': (k) => k.noise({ type: 'bandpass', from: 3400, to: 1500, q: 3, long: 0.1, vol: 0.7 }),
+  'strike-deadeye': (k) => {
+    k.tone({ wave: 'triangle', from: 420, to: 190, long: 0.09, vol: 0.4 });
+    k.noise({ type: 'bandpass', from: 2800, to: 1200, q: 3, at: 0.02, long: 0.1, vol: 0.6 });
+  },
+  'strike-hex': (k) => k.tone({ wave: 'triangle', from: 340, to: 760, long: 0.2, vol: 0.3, shake: [18, 60] }),
+  'strike-web': (k) => k.noise({ type: 'bandpass', from: 2600, to: 900, q: 3, long: 0.13, vol: 0.7 }),
   hop: (k) => {
     k.noise({ type: 'bandpass', from: 300, to: 900, q: 1.2, long: 0.13, vol: 0.4, attack: 0.02 });
   },
@@ -542,7 +556,7 @@ export const NOISES = {
 export type NoiseName = keyof typeof NOISES;
 
 /** Where the name of what happens is not the name of the noise; null is silent. */
-export const SAME: Record<string, NoiseName | null> = { 'pay-cards': 'cards', 'pay-coins': 'coins', 'pay-bombs': 'fuses', 'pay-drums': 'drums', 'pay-seven': 'jackpot', blast: 'crash', meteor: 'crash', storm: null, net: 'rope', ring: 'pull', whip: 'subway', team: 'ult', rift: null, 'force-titan': null, 'force-gamma': null, 'combo-geist': 'ghost', 'combo-albtraum': 'ghost', 'combo-marionette': 'puppet', 'combo-kokon': 'wrap', 'combo-schleuder': 'fling', 'combo-meteor': 'rumble', force: 'fling' };
+export const SAME: Record<string, NoiseName | null> = { 'pay-cards': 'cards', 'pay-coins': 'coins', 'pay-bombs': 'fuses', 'pay-drums': 'drums', 'pay-seven': 'jackpot', blast: 'crash', meteor: 'crash', storm: null, net: 'rope', ring: 'pull', whip: 'subway', team: 'ult', rift: null, 'force-titan': null, 'force-gamma': null, 'combo-geist': 'ghost', 'combo-albtraum': 'ghost', 'combo-marionette': 'puppet', 'combo-kokon': 'wrap', 'combo-schleuder': 'fling', 'combo-meteor': 'rumble', force: 'fling', strike: 'miss' };
 export function noiseFor(kind: string, id?: string): NoiseName | null {
   const own = `${kind}-${id}`;
   if (own in SAME) return SAME[own]!;

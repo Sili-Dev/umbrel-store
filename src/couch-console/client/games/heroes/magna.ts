@@ -102,6 +102,6 @@ export const magnaRules: Rules = {
     for (let k = 0; k < 3; k++) b.rings.push({ x: m.x, y: m.y, z: m.z, r: -5 - k * 6.5, max: 22, speed: 9.5, dmg: 13, by: m, hits: new Set() });
   },
   act(b, _m, s) {
-    if (s.act === 3) lift(b, 'chunk', [[-11, 2.6, 2.2], [11, 2.6, 2.4], [0, 11, 2], [0, -10, 2.5]]);
+    if (s.act === 3) lift(b, 'chunk', [[-11, 2.6, 2.2], [11, 2.6, 2.4], [-2, 12, 2], [9.7, -9.5, 2.5]]);
   },
 };

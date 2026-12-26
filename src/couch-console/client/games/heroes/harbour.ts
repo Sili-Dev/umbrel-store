@@ -12,27 +12,28 @@ export const QUAY = { from: -6, to: 10 };
 
 export function buildHarbour(): Plan {
   const { plan, house, lamp, sign, prop, done } = kit();
-  // The warehouse, the freighter, containers, and the customs house.
-  house(-14, -10.5, 7.5, 5, 6, 1, [-18.5, -15.2]);
-  house(14, -10.5, 7.5, 5, 5, 1, [18.2, 14.4]);
-  house(-15.5, 12.8, 6, 3.2, 5, -1, [-18, -14.4]);
-  house(15.5, 12.8, 6, 3.2, 4, -1, [13]);
+  // The freighter along the quay behind, a tower of containers next to the big basin, containers on the left and
+  // in the middle of the quay, the warehouse on the right, and the customs house.
+  house(1, -9.5, -12, 7.5, 3.5, 4, 1, [-6]);
+  house(2, 3.8, -10, 1.8, 2, 7.5, 1, [3.8, 3.8, 3.8]);
+  house(2, -19.3, -4.4, 2.2, 1.6, 5, 1, [-19.9, -18.7]);
+  house(2, -1, 11.2, 3, 1.5, 2.5, -1, [-1]);
+  house(0, 17.75, 11.25, 3.75, 4.25, 5, -1, [19.5, 16.2]);
+  house(3, 8.5, 13.5, 2, 2, 4, -1, [8.5]);
 
-  plan.holes.push({ x: 0, z: -11.3, hx: 5.9, hz: 4.7, water: true }, { x: 0, z: 13.2, hx: 8.6, hz: 2.8, water: true });
-  plan.blocks.push(platform('pier', 0, -11.3, 1.7, 4.7, 0), platform('pier', -4.6, 13.2, 1.5, 2.8, 0), platform('pier', 4.6, 13.2, 1.5, 2.8, 0));
+  plan.holes.push({ x: 15.25, z: -11, hx: 6.75, hz: 5, water: true }, { x: -15, z: 13, hx: 7, hz: 3, water: true });
+  plan.blocks.push(platform('pier', 12, -11, 1.6, 5, 0), platform('pier', 18.4, -11, 1.6, 5, 0), platform('pier', -15, 13, 1.6, 3, 0));
 
-  for (const x of [-19.5, -9.5, 9.2, 19.8]) lamp(x, -2.2);
-  for (const x of [-19.5, -7.2, 7.2, 19.5]) lamp(x, 7.4);
-  lamp(0, -14.8), lamp(-4.6, 14.9), lamp(4.6, 14.9);
-  sign(-19, 6, -6.8), sign(-9, 6, -6.8), sign(-14, 6, -13.6);
-  sign(19, 5, -6.8), sign(9, 5, -6.8), sign(14, 5, -13.6);
-  sign(-19.5, 5, 11.4), sign(-11, 5, 14.2), sign(19.5, 4, 11.4), sign(11, 4, 14.2);
+  for (const [x, z] of [[-19.6, -13], [0, -13.6], [6.9, -13.8], [-14.6, -5.6], [9.4, -3.6], [20, -3.6], [-19.5, 7.4], [-6.4, 14], [4.4, 14.2], [12, 8], [3.6, 8.4]] as const) lamp(x, z);
+  lamp(12, -14.4), lamp(18.4, -14.4), lamp(-15, 14.4);
+  sign(-15.4, 4, -9.8), sign(-3.6, 4, -9.8), sign(-9.5, 4, -14.2), sign(3.8, 7.5, -10.4), sign(-19.3, 5, -5);
+  sign(-2.4, 2.5, 11.9), sign(20, 5, 9), sign(15.4, 5, 13.8), sign(8.5, 4, 14.4);
 
   prop('taxi', -13, 0, 5.4), prop('taxi', 13, 0, 0.4, Math.PI);
-  prop('crate', -8.4, 0, -3.6), prop('crate', 6.6, 0, -4.4, 0.4), prop('crate', 16.5, 0, 5.6, 0.2), prop('crate', -17, 0, 0.6, -0.3), prop('crate', 10.2, 0, 8), prop('crate', -10.4, 0, 8.2, 0.5);
-  prop('lamp', -4.8, 0, -5.4), prop('lamp', 5, 0, 9.2, Math.PI);
-  prop('board', -12, 6, -6.3), prop('board', 16, 5, -6.3), prop('board', -16, 5, 14.6), prop('board', 16, 4, 14.6);
-  prop('tank', -17.5, 6, -11), prop('tank', 11, 5, -11.5), prop('tank', 18, 4, 13);
+  prop('crate', -10.4, 0, -4.4), prop('crate', 6.8, 0, -4.8, 0.4), prop('crate', 11.6, 0, 5.4, 0.2), prop('crate', -16.4, 0, 0.6, -0.3), prop('crate', 5.2, 0, 11), prop('crate', -6.2, 0, 9.4, 0.5);
+  prop('lamp', -1.2, 0, -6.6), prop('lamp', 11.8, 0, 10.4, Math.PI);
+  prop('board', -9.5, 4, -9.2), prop('board', 17.6, 5, 14.6);
+  prop('tank', -12.6, 4, -12.6), prop('tank', 18.4, 5, 11.4);
   return done();
 }
 

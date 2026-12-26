@@ -434,9 +434,9 @@ export class HeroFigure {
       return;
     }
     if (id === 'deadeye') {
-      // With the bow across the face, then a kick to make room.
-      if (big) Object.assign(p, { fr: out ? [0.05, 1, 0.95] : [0.25, 0.55, 0.1], l: [-0.6, 1.3, 0.1], r: [0.5, 1.2, -0.1], lean: out ? -0.5 : 0.15 });
-      else Object.assign(p, { l: n === 1 ? (out ? [0.4, 1.4, 0.9] : [-0.9, 1.4, 0]) : out ? [-0.75, 1.4, 0.7] : [0.4, 1.35, 0.4], twist: (out ? -0.7 : 0.7) * (n === 1 ? 1 : -1) });
+      // From the hip, from the shoulder, and drawn right back.
+      const y = big ? 1.5 : n === 1 ? 1.2 : 1.4;
+      Object.assign(p, { l: [-0.12, y, 0.85], r: out ? [0.4, y - 0.05, -0.2] : [0.05, y, big ? 0.1 : 0.35], twist: 0.7, ...(big && { hip: 0.76, lean: -0.1 }) });
       return;
     }
     // The armour: straight, straight, and an uppercut with thrust.

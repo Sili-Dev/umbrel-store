@@ -132,6 +132,6 @@ export const krakenRules: Rules = {
   act(b, _m, s) {
     if (s.act < 3) return;
     b.flood = 14;
-    lift(b, 'raft', [[-11, 2.6, 1.5], [11, 2.6, 1.7], [0, 5.5, 1.4], [-3, -2.5, 1.8]], false);
+    lift(b, 'raft', [[-11, 2.6, 1.5], [11, 2.6, 1.7], [0, 5.5, 1.4], [-3, -2.5, 1.8]]);
   },
 };
