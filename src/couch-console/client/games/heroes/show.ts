@@ -1,4 +1,4 @@
-import { platform, type Block, type Hole } from './city.ts';
+import { platform, type Block } from './city.ts';
 import { startEvent } from './events.ts';
 import { smash } from './wreck.ts';
 import { cap, gap, JUMP, newFighter, turnTo, type Act, type Battle, type Extra, type Fighter, type Input, type Who } from './sim.ts';
@@ -68,7 +68,7 @@ export interface Show {
   held: { f: Fighter; t: number; hp: number } | null;
   /** The wheel of fortune while it turns. */
   reel: Reel | null;
-  chunks: { block: Block; hole: Hole; x: number; top: number; t: number }[];
+  chunks: { block: Block; x: number; top: number; t: number }[];
   heroes: number;
   /** Grows while somebody stays close to her; then she bristles, and it bursts. */
   crowd: number;
@@ -77,7 +77,7 @@ export interface Show {
 }
 /** How far the burst reaches from the body, how long it is announced, and how much company is put up with. */
 export const PULSE = { far: 2.6, warn: 0.75, after: 2.6 };
-export const strength = (heroes: number) => Math.round(460 * heroes ** 1.27);
+export const strength = (heroes: number) => Math.round(290 * heroes ** 1.68);
 
 export function newShow(b: Battle, who: Who, heroes: number): Show {
   const m = newFighter(who, 1, 'villain', strength(heroes), 1.3, 4.4);
@@ -266,14 +266,12 @@ function nextAct(b: Battle, m: Fighter) {
   if (!b.event) startEvent(b, s.act === 2 ? 'roof' : undefined);
 }
 /** Pieces of the floor rise into the air and drift. */
-export function lift(b: Battle, kind: Block['kind'], at: readonly (readonly [number, number, number])[], hollow = true) {
+export function lift(b: Battle, kind: Block['kind'], at: readonly (readonly [number, number, number])[]) {
   const s = b.show!;
   for (const [x, z, top] of at) {
     const block = platform(kind, x, z, 2.7, 1.8, 0);
-    const hole = { x, z, hx: 2.5, hz: 1.6 };
     b.blocks.push(block);
-    if (hollow) b.holes.push(hole);
-    s.chunks.push({ block, hole, x, top, t: 0 });
+    s.chunks.push({ block, x, top, t: 0 });
     for (const p of [...b.props]) if (p.state === 'stand' && p.y < 1 && Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 3) b.vanish(p);
   }
 }

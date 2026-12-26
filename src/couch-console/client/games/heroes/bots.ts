@@ -4,7 +4,9 @@ import { onCarousel } from './jackpot.ts';
 import { RAIL, WHEEL } from './fair.ts';
 import { SWIRL } from './kraken.ts';
 import { rulesOf } from './show.ts';
+import { reachOf, walled } from './strikes.ts';
 import { VILLAINS } from './villains.ts';
+import { route } from './ways.ts';
 import { gap, HELP, REST, turnTo, type Battle, type Extra, type Fighter, type Input } from './sim.ts';
 
 // The computer plays with the same buttons as everyone else.
@@ -42,21 +44,17 @@ function walker(rng: Rng) {
       // Climbers go straight up the wall.
       if (h && f.hero?.id !== 'web') goal = h.steps.find((s) => s.top > f.y + 0.5) ?? to;
     }
-    // Around the corner by way of the crossing.
-    const wall = b.houses.find((h) => h.top > f.y + 0.5 && !(goal.top !== undefined && goal.top >= h.top) && crosses(h, f, goal) && !(f.hero?.id === 'web' && inside(h, to.x, to.z)));
-    if (wall) {
-      const inBand = f.z > -4.5 && f.z < 8.6;
-      goal = inBand ? (inside(wall, goal.x, goal.z, 0.4) ? { x: goal.x, z: wall.z < 0 ? -4 : 8.2 } : { x: 0, z: goal.z < -4.5 ? -4 : goal.z > 8.6 ? 8.4 : goal.z }) : { x: 0, z: f.z < 0 ? -3.5 : 8 };
-      if (!inBand && Math.abs(f.x) < 4.5) goal = { x: f.x, z: goal.z };
-    }
+    // Around the houses.
+    const at = b.houses.find((h) => inside(h, goal.x, goal.z)) ?? null;
     goal = dry(b, f, goal);
+    goal = route(b, f, goal, at);
     const m = toward(f, goal);
     const d = gap(f, goal);
     if (d < 0.3) m.mx = m.mz = 0;
     let jump = false;
     if (!f.air && wait <= 0) {
-      const next = { x: f.x + m.mx * 1.5, z: f.z + m.mz * 1.5 };
-      jump = (goal.top !== undefined && goal.top > f.y + 0.5 && d < 2.9) || (up && goal.top === undefined && d < 3) || (b.floor(next.x, next.z, f.y) === null && b.floor(f.x, f.z, f.y) !== null);
+      const ahead = { x: f.x + m.mx * 1.5, z: f.z + m.mz * 1.5 };
+      jump = (goal.top !== undefined && goal.top > f.y + 0.5 && d < 2.9) || (up && goal.top === undefined && d < 3) || (b.floor(ahead.x, ahead.z, f.y) === null && b.floor(f.x, f.z, f.y) !== null);
       if (jump) wait = 0.5;
     }
     // Over the hole or up to the edge: once more in the air.
@@ -67,20 +65,17 @@ function walker(rng: Rng) {
 /** Not through the water, but over the piers. */
 function dry(b: Battle, f: Fighter, goal: { x: number; z: number; top?: number }) {
   if (f.sort === 'villain' || f.air || f.y > 1) return goal;
-  const h = b.holes.find((h) => h.water && crosses(h, f, goal, 0));
-  if (!h) return goal;
-  const piers = b.blocks.filter((k) => k.kind === 'pier' && inside(h, k.x, k.z));
-  const edge = h.z < 0 ? h.z + h.hz + 0.8 : h.z - h.hz - 0.8;
-  const mine = piers.find((k) => inside(k, f.x, f.z));
-  const there = piers.find((k) => inside(k, goal.x, goal.z));
-  if (mine) return mine === there ? goal : { x: mine.x, z: edge };
-  if (there) return Math.abs(f.x - there.x) < there.hx * 0.7 ? { x: there.x, z: goal.z } : { x: there.x, z: edge };
-  // Along the edge, or up to it.
-  return { x: goal.x, z: edge };
-}
-function crosses(h: { x: number; z: number; hx: number; hz: number }, a: { x: number; z: number }, c: { x: number; z: number }, more = -0.1) {
-  for (let k = 1; k <= 8; k++) if (inside(h, a.x + ((c.x - a.x) * k) / 8, a.z + ((c.z - a.z) * k) / 8, more)) return true;
-  return false;
+  const on = (p: { x: number; z: number }) => {
+    const h = b.holes.find((h) => h.water && inside(h, p.x, p.z));
+    const pier = h && b.blocks.find((k) => k.kind === 'pier' && inside(k, p.x, p.z));
+    return h ? { pier, edge: h.z < 0 ? h.z + h.hz + 0.8 : h.z - h.hz - 0.8 } : null;
+  };
+  const [here, there] = [on(f), on(goal)];
+  if (here) return here.pier && here.pier === there?.pier ? goal : { x: here.pier?.x ?? f.x, z: here.edge };
+  if (!there) return goal;
+  // Onto the pier from the front, or up to the edge.
+  if (!there.pier) return { x: goal.x, z: there.edge };
+  return Math.abs(f.x - there.pier.x) < there.pier.hx * 0.7 && Math.abs(f.z - there.edge) < 1 ? { x: there.pier.x, z: goal.z } : { x: there.pier.x, z: there.edge };
 }
 
 export function heroBrain(rng: Rng): Brain {
@@ -107,7 +102,7 @@ export function heroBrain(rng: Rng): Brain {
       if (hold > 0) {
         // It follows, and lets go when it is worth it.
         const near = target ? gap(f, target) - target.r : 9;
-        if (target && f.act!.key === 'punch' && near < 1.5 && f.act!.held! > 0.6) hold = 0;
+        if (target && f.act!.key === 'punch' && near < reachOf(f) - 0.4 && f.act!.held! > 0.6) hold = 0;
         return { ...REST, ...(target && near > 1.2 && toward(f, target)), held: { [f.act!.key!]: hold > 0 } };
       }
     }
@@ -239,18 +234,20 @@ export function heroBrain(rng: Rng): Brain {
         return { ...i, power: true, ...(d > 4 && draw('power', 0.35)) };
       }
     }
-    if (d < 1.7 && level) {
+    // Whoever reaches further strikes from there, but not through houses.
+    const reach = reachOf(f) - 0.2;
+    if (d < reach && level && (d < 1.7 || !walled(b, f, e))) {
       if (tap <= 0) {
         tap = 0.2 + rng() * 0.2;
         const go = toward(f, e);
-        if (f.combo === 2 && last === 2 && mood < 0.6) return { ...i, ...go, power: true };
+        if (f.combo === 2 && last === 2 && mood < 0.6 && d < 2) return { ...i, ...go, power: true };
         last = f.combo + 1;
         return { ...i, ...go, punch: true, ...draw('punch', f.combo === 2 || e.state === 'stun' ? 0.3 : 0.06) };
       }
       return i;
     }
     // Draws back on the way there.
-    if (d < 5 && d > 2.5 && level && !f.air && tap <= 0 && rng() < dt * 0.9) return { ...i, ...toward(f, e), punch: true, ...draw('punch', 1) };
+    if (d < reach + 3.3 && d > reach + 0.8 && level && !f.air && tap <= 0 && rng() < dt * 0.9) return { ...i, ...toward(f, e), punch: true, ...draw('punch', 1) };
     // From above
     if (f.air && !f.fly && e.y < f.y - 1.2 && d < 3.5 && mood < 0.6 && f.aloft > 0.3) return { ...i, punch: true };
     const w = walk(b, f, e, dt);

@@ -42,7 +42,7 @@ test('the big screen asks for a click, then has sound that can be switched off',
   // A fight with sound does not trip over anything; openHost fails on errors.
   await anna.getByRole('button', { name: 'Kampf starten' }).click();
   await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
-  await anna.getByRole('button', { name: 'Schlag' }).dispatchEvent('pointerdown');
+  await anna.locator('.punch').dispatchEvent('pointerdown');
   await anna.getByRole('button', { name: 'Menü' }).click();
   await anna.getByRole('button', { name: 'Spiel für alle beenden' }).click();
   await expect(host.locator('.home')).toBeVisible();

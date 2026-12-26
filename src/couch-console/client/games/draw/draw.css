@@ -3,9 +3,9 @@
 /* Big screen */
 .kp { height: 100%; padding: 4vmin; color: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; text-align: center; }
 .kp h1 { font-size: 5.5em; } .kp .sub { font-size: 1.8em; font-weight: 600; margin-top: .4em; }
-.ring { --left: 1; width: 13em; height: 13em; border-radius: 50%; display: grid; place-items: center; font: 400 1.3em var(--title); background: conic-gradient(var(--sun) calc(var(--left) * 1turn), var(--ink) 0); }
-.ring span { width: 78%; height: 78%; border-radius: 50%; background: var(--felt); display: grid; place-items: center; font-size: 3.6em; font-variant-numeric: tabular-nums; }
-.ring.hurry { --sun: #ff5a47; }
+.kp .ring { --left: 1; width: 13em; height: 13em; border-radius: 50%; display: grid; place-items: center; font: 400 1.3em var(--title); background: conic-gradient(var(--sun) calc(var(--left) * 1turn), var(--ink) 0); }
+.kp .ring span { width: 78%; height: 78%; border-radius: 50%; background: var(--felt); display: grid; place-items: center; font-size: 3.6em; font-variant-numeric: tabular-nums; }
+.kp .ring.hurry { --sun: #ff5a47; }
 .artists { list-style: none; padding: 0; display: flex; gap: 2.5vw; justify-content: center; }
 .artists li { display: grid; justify-items: center; gap: .4em; font-weight: 700; font-size: 1.25em; position: relative; }
 .artists .pawn { height: 13vmin; transition: transform .25s; } .artists .done .pawn { transform: translateY(-1.4vmin); } .artists .away { opacity: .4; }

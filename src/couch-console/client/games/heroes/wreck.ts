@@ -10,8 +10,8 @@ const SLAB_HP = 40;
 const HOUSE_HP = 210;
 /** Seconds a slab stays away. */
 export const MEND = 14;
-/** With more holes there would be nowhere left to walk. */
-const MOST = 7;
+/** With more of them there would be nowhere left to run. */
+const MOST = 5;
 /** What is left of a house at last. */
 export const RUIN = 1.1;
 

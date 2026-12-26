@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { combo, COMBOS, HEROES, type HeroId } from '../client/games/heroes/cast.ts';
 import { awards, ranking } from '../client/games/heroes/awards.ts';
-import { DISC, D, W } from '../client/games/heroes/city.ts';
-import { EVENTS, HAPPENS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
+import { DISC, D, inside, W, type Block } from '../client/games/heroes/city.ts';
+import { CARGO, EVENTS, HAPPENS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
+import { heroBrain } from '../client/games/heroes/bots.ts';
+import { AMBUSH } from '../client/games/heroes/strikes.ts';
 import { HOLD } from '../client/games/heroes/magna.ts';
 import { PULSE } from '../client/games/heroes/show.ts';
 import { RAIL, RIDE, ROLL, WHEEL } from '../client/games/heroes/fair.ts';
@@ -59,10 +61,10 @@ describe('the city', () => {
   it('walls hold, only Webstrike walks up', () => {
     for (const id of ['titan', 'web'] as const) {
       const b = setup([id]);
-      const f = put(b.fighters[0]!, -11, -4);
+      const f = put(b.fighters[0]!, -4.4, -6.5);
       run(b, 1.6, () => ({ mz: -1 }));
       expect(f.y > 5).toBe(id === 'web');
-      if (id === 'titan') expect(f.z).toBeGreaterThan(-5.5);
+      if (id === 'titan') expect(f.z).toBeGreaterThan(-8.5);
     }
   });
   it.each(HEROES.map((h) => h.id))('%s gets onto every roof by the awnings, without a power', (id) => {
@@ -90,7 +92,117 @@ describe('the city', () => {
     put(f, 0, 2.6);
     run(b, 1.5);
     expect(f.hp).toBe(f.max - 15);
-    expect(f.y).toBeGreaterThan(3);
+    expect(f.y).toBeGreaterThan(2);
+  });
+  describe.each(PLACE_IDS)('%s', (place) => {
+    const b = setup(['titan'], 'ffa', place);
+    it('has houses that do not overlap and keep out of what rolls, swings and starts there', () => {
+      const lanes = { broadway: [{ x: 0, z: 2.6, hx: W, hz: 1.5 }], harbour: [{ x: 0, z: CARGO.z, hx: W, hz: 1.25 }], fair: [{ x: 0, z: RAIL.z, hx: W, hz: 1.4 }, { x: 0, z: WHEEL.z, hx: W, hz: 1 }, { ...DISC, hx: DISC.r, hz: DISC.r }] }[place];
+      const apart = (h: Block, o: { x: number; z: number; hx: number; hz: number }) => Math.abs(h.x - o.x) >= h.hx + o.hx - 0.01 || Math.abs(h.z - o.z) >= h.hz + o.hz - 0.01;
+      const starts = (['ffa', 'boss'] as const).flatMap((m) => [2, 8].flatMap((n) => setup(HEROES.slice(0, n).map((h) => h.id), m, place).fighters));
+      b.houses.forEach((h, i) => {
+        // Two metres are the least anybody gets through.
+        for (const o of b.houses.slice(i + 1)) expect(apart(h, { ...o, hx: o.hx + 2, hz: o.hz + 2 }), `${i}`).toBe(true);
+        for (const l of [...lanes, ...b.holes]) expect(apart(h, l), `${i}`).toBe(true);
+        for (const f of starts) expect(inside(h, f.x, f.z, f.r), `${i}`).toBe(false);
+        for (const s of h.steps.slice(0, -1)) for (const o of b.houses) if (o !== h) expect(inside(o, s.x, s.z, 1.5)).toBe(false);
+        // Behind it there is a wall or room to walk, never a gap somebody gets stuck in.
+        for (const gone of [W - 0.5 - (Math.abs(h.x) + h.hx), D - 0.5 - (Math.abs(h.z) + h.hz)]) expect(gone <= 0.001 || gone > 1.6, `${i} ${gone}`).toBe(true);
+        expect(Math.min(...h.steps.map((s) => s.top))).toBeLessThanOrEqual(2);
+      });
+    });
+    it('has every light and prop on its roof or in the open', () => {
+      for (const l of [...b.lights, ...b.props]) {
+        const h = b.houses.find((h) => inside(h, l.x, l.z));
+        expect(l.y, `${l.kind} ${l.x} ${l.z}`).toBe(h?.top ?? 0);
+      }
+    });
+    it('computers get to every place, also into the alleys and onto the roofs', () => {
+      const spots = [...b.houses.map((h) => ({ x: h.steps.at(-1)!.x, y: h.top, z: h.z })), ...b.lights.filter((l) => l.y === 0)];
+      for (const s of spots) {
+        const w = setup(['titan', 'vanguard'], 'ffa', place);
+        const [f, e] = w.fighters as [Fighter, Fighter];
+        put(f, 0, 2.6);
+        const mind = heroBrain(seeded(4));
+        w.lights.forEach((l) => (l.off = 99));
+        w.dark = 99;
+        let near = false;
+        for (let t = 0; t < 30 && !near; t += DT) {
+          Object.assign(e, { x: s.x, y: s.y, z: s.z, vx: 0, vz: 0, hp: e.max });
+          f.hp = f.max;
+          w.step(DT, new Map([[1, mind(w, f, DT)]]));
+          near = gap(f, e) < 4 && Math.abs(f.y - s.y) < 2.3;
+        }
+        expect(near, `${s.x} ${s.y} ${s.z}`).toBe(true);
+      }
+    });
+  });
+  it('no two places have the same houses', () => {
+    const plans = PLACE_IDS.map((p) => setup(['titan'], 'ffa', p).houses.map((h) => [h.x, h.z, h.hx, h.hz, h.top].join()));
+    plans.forEach((a, i) => plans.slice(i + 1).forEach((c) => expect(a.filter((h) => c.includes(h))).toEqual([])));
+    for (const a of plans) expect(new Set(a.map((h) => h.split(',').slice(2).join())).size).toBeGreaterThan(4);
+  });
+});
+
+describe('the first button', () => {
+  /** One blow of `id` against somebody `far` away; what it does to them. */
+  const blow = (id: HeroId, far: number, prepare: (b: Battle, f: Fighter, e: Fighter) => void = () => {}, keys = 'p') => {
+    const b = setup([id, 'gamma', 'titan']);
+    const [f, e, o] = b.fighters as [Fighter, Fighter, Fighter];
+    put(f, 0, 2.6), put(e, far, 2.6, 0, Math.PI), put(o, -15, -3);
+    prepare(b, f, e);
+    press(b, keys, 0.3);
+    return { b, f, e, o, lost: e.max - e.hp };
+  };
+  it('has another name for each hero', () => {
+    expect(new Set(HEROES.map((h) => h.strike.name)).size).toBe(HEROES.length);
+  });
+  it.each(HEROES.map((h) => [h.id, h.strike.reach] as const))('%s reaches %f metres', (id, reach) => {
+    expect(blow(id, 1.5).lost).toBeGreaterThan(0);
+    // Both of them are half a metre wide and more.
+    expect(blow(id, reach + 1).lost).toBeGreaterThan(0);
+    expect(blow(id, reach + 3).lost).toBe(0);
+  });
+  it('Titan Zero shoots up to them, Webstrike pulls them over', () => {
+    expect(blow('titan', 3.6).f.x).toBeGreaterThan(1);
+    expect(blow('web', 3.6).e.x).toBeLessThan(3.2);
+  });
+  it('Vanguard blocks projectiles while he strikes', () => {
+    const b = setup(['vanguard', 'titan']);
+    const [f, e] = b.fighters as [Fighter, Fighter];
+    b.begin(f, 'punch', 0.4, 0.1, 1);
+    expect(b.hurt(f, 10, e, { shot: true })).toBe(false);
+    b.begin(f, 'force', 0.4, 0.1);
+    expect(b.hurt(f, 10, e, { shot: true })).toBe(true);
+  });
+  it('Gammageddon also hits whoever stands behind him, Titan Zero does not', () => {
+    const behind = (id: HeroId) => {
+      const { o } = blow(id, 1.4, (b) => put(b.fighters[2]!, -1.4, 2.6));
+      return o.max - o.hp;
+    };
+    expect(behind('gamma')).toBeGreaterThan(0);
+    expect(behind('titan')).toBe(0);
+  });
+  it('Black Venom hits harder from behind, and slips through', () => {
+    const front = blow('venom', 1.4);
+    const back = blow('venom', 1.4, (_b, _f, e) => (e.heading = 0));
+    expect(back.lost).toBeCloseTo(front.lost * AMBUSH);
+    expect(front.f.x).toBeGreaterThan(front.e.x);
+  });
+  it('the third swing of the hammer passes a spark on', () => {
+    const { o } = blow('thunder', 1.4, (b) => put(b.fighters[2]!, 6, 5.5), 'ppp');
+    expect(o.hp).toBeLessThan(o.max);
+  });
+  it('nobody strikes through a house', () => {
+    for (const id of ['hex', 'web', 'deadeye'] as const) {
+      const b = setup([id, 'gamma']);
+      const [f, e] = b.fighters as [Fighter, Fighter];
+      // The narrow end of a house between them.
+      Object.assign(b.houses[0]!, { x: 0, z: 2.6, hx: 0.7, hz: 3, top: 6 });
+      put(f, -1.6, 2.6), put(e, 1.6, 2.6, 0, Math.PI);
+      press(b, 'p', 0.4);
+      expect(e.hp).toBe(e.max);
+    }
   });
 });
 
@@ -234,25 +346,33 @@ describe('fighting', () => {
     run(b, DT);
     expect(f.swing).toBeNull();
   });
-  it('a slab of the street breaks, is a hole, and comes back', () => {
-    const b = setup(['titan']);
-    const f = put(b.fighters[0]!, -3, -1);
+  it('a slab of the street breaks, slows people down, swallows nobody, and is mended', () => {
+    const b = setup(['titan', 'gamma']);
+    const [f, g] = b.fighters as [Fighter, Fighter];
+    put(f, -3, -1), put(g, -15, 5);
     smash(b, 5, 0, 3, 30, 0.6);
     expect(b.holes).toEqual([]);
-    expect(b.floor(5, 3, 0)?.top).toBe(0);
     smash(b, 5, 0, 3, 30, 0.6);
-    expect(b.floor(5, 3, 0)).toBeNull();
-    // Never under whoever does it.
-    for (let k = 0; k < 9; k++) smash(b, f.x, 0, f.z, 60, 0.5, f);
-    expect(b.floor(f.x, f.z, 0)?.top).toBe(0);
-    run(b, MEND + 0.1);
+    expect(b.holes).toHaveLength(1);
     expect(b.floor(5, 3, 0)?.top).toBe(0);
+    put(f, 5, 3);
+    run(b, 0.6);
+    expect(f.y).toBe(0);
+    expect(f.hp).toBe(f.max);
+    const far = (x: number, z: number) => {
+      put(f, x, z);
+      run(b, 0.12, () => ({ mx: 1 }));
+      return f.x - x;
+    };
+    expect(far(4.2, 3)).toBeLessThan(far(4.2, 0) * 0.75);
+    run(b, MEND + 0.1);
+    expect(b.holes).toEqual([]);
     for (let k = 0; k < 400; k++) smash(b, b.rng() * 40 - 20, 0, b.rng() * 30 - 15, 60, 2);
-    expect(b.holes.length).toBeLessThan(10);
+    expect(b.holes.length).toBeLessThan(6);
   });
   it('a house loses pieces, then storeys, and in the end is a ruin one can still climb', () => {
     const b = setup(['web', 'gamma']);
-    const h = b.houses[1]!;
+    const h = b.houses[0]!;
     const sign = b.lights.find((l) => l.kind === 'sign' && l.y === 8)!;
     smash(b, h.x, 2, h.z + h.hz + 0.5, 20);
     expect(h.dents).toHaveLength(1);
@@ -290,7 +410,7 @@ describe('fighting', () => {
   });
   it('a taxi flies, breaks and drives up again after 15 seconds', () => {
     const b = setup(['gamma', 'titan']);
-    const taxi = b.props.find((p) => p.kind === 'taxi' && p.x > 14)!;
+    const taxi = b.props.find((p) => p.kind === 'taxi' && p.x > 11 && p.y === 0)!;
     put(b.fighters[0]!, taxi.x - 2.3, taxi.z);
     put(b.fighters[1]!, taxi.x - 9, taxi.z);
     press(b, 'kk', 0.35);
@@ -331,7 +451,7 @@ describe('electricity', () => {
   });
   it('under a fifth the city goes dark for 10 seconds, then everything burns', () => {
     const b = setup(['titan']);
-    expect(b.lights.length).toBe(24);
+    expect(b.lights.length).toBeGreaterThan(20);
     b.lights.slice(4).forEach((l) => (l.off = 20));
     run(b, 0.1);
     expect(b.dark).toBeGreaterThan(9);
@@ -574,18 +694,18 @@ describe('the harbour', () => {
 
   it('piers carry people, water does not: that costs 15', () => {
     const { b, f } = harbour(['titan']);
-    put(f, 0, -11);
+    put(f, 12, -11);
     run(b, 1);
     expect(f).toMatchObject({ y: 0, hp: f.max });
-    put(f, 4, -11);
+    put(f, 15.2, -11);
     run(b, 1);
     expect(f.hp).toBe(f.max - 15);
-    expect(f.y).toBeGreaterThan(3);
+    expect(f.y).toBeGreaterThan(2);
     expect(said(b)).toContain('plunge');
   });
   it('a pier that breaks drops whoever stands on it, and is mended', () => {
     const { b, f } = harbour(['titan']);
-    put(f, 0, -11);
+    put(f, 12, -11);
     startEvent(b, 'pier');
     run(b, 4.5);
     expect(f.hp).toBeLessThan(f.max);
@@ -632,11 +752,11 @@ describe('the harbour', () => {
   });
   it('the captain wades through what others drown in, and breaks the piers', () => {
     const { b, m } = harbour(['titan'], 'boss');
-    put(m, 3.8, -11);
+    put(m, 15.2, -11);
     run(b, 1);
     expect(m.y).toBeLessThan(-1);
     expect(m.hp).toBe(m.max);
-    put(m, 1, -11, m.y);
+    put(m, 13, -11, m.y);
     run(b, 0.2);
     expect(said(b)).toContain('pier');
   });

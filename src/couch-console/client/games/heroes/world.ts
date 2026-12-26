@@ -77,6 +77,18 @@ export function thing(kind: PropKind, i = 0, ads = ADS): THREE.Group {
   return g;
 }
 
+/** Whether a house is between the camera and somebody's chest. */
+function hidden(h: House, from: THREE.Vector3, f: { x: number; y: number; z: number; h: number }) {
+  const at = [f.x, f.y + Math.min(f.h, 2) * 0.6, f.z];
+  let [a, c] = [0, 1];
+  for (const [p, q, lo, hi] of [[at[0]!, from.x, h.x - h.hx - 0.6, h.x + h.hx + 0.6], [at[1]!, from.y, 0, h.top], [at[2]!, from.z, h.z - h.hz, h.z + h.hz]] as const) {
+    const d = q - p || 1e-6;
+    a = Math.max(a, Math.min((lo - p) / d, (hi - p) / d));
+    c = Math.min(c, Math.max((lo - p) / d, (hi - p) / d));
+  }
+  return a < c;
+}
+
 const RAIN = 420;
 
 /** Colours of the walls, for the houses and for what breaks out of them. */
@@ -100,7 +112,7 @@ export class World {
   protected thing(kind: PropKind, i: number) {
     return thing(kind, i);
   }
-  /** The four walls of a house, by its number. */
+  /** The four walls of a house, by its look. */
   protected wall(i: number, w: number, h: number) {
     return facade(w, h, this.style.walls[i]!, this.rng);
   }
@@ -119,6 +131,8 @@ export class World {
   protected holes: THREE.Group[] = [];
   protected train: THREE.Group;
   protected whip: THREE.Group;
+  /** Off in the lobby and at the end: what stands in front would hide the heroes. */
+  front = true;
   protected field: THREE.Group;
   protected warn: THREE.Mesh;
   protected rng = dice(77);
@@ -186,17 +200,23 @@ export class World {
       r(-28, -22, 28, 22, '#252b4a');
       for (let x = -28; x < 28; x += 2) r(x, -22, x + 0.06, 22, '#1d2240');
       for (let z = -22; z < 22; z += 2) r(-28, z, 28, z + 0.06, '#1d2240');
+      // The street across, the avenue behind on the right and in front on the left.
+      const [back, front] = [[6, 13.4], [-6.4, 2.6]] as const;
       r(-28, -1.8, 28, 7, '#12162a');
-      r(-4, -22, 4, 22, '#12162a');
-      for (const z of [-1.85, 6.95]) for (const s of [-1, 1]) r(s < 0 ? -28 : 4, z, s < 0 ? -4 : 28, z + 0.12, '#4a5486');
-      for (const x of [-4.05, 3.95]) {
-        r(x, -22, x + 0.12, -1.8, '#4a5486');
-        r(x, 7, x + 0.12, 22, '#4a5486');
-      }
-      for (let x = 7; x < 28; x += 3) for (const s of [-1, 1]) r(s * x - 0.8, 2.5, s * x + 0.8, 2.7, '#d9a92c');
+      r(back[0], -22, back[1], -1.8, '#12162a');
+      r(front[0], 7, front[1], 22, '#12162a');
+      const curb = '#4a5486';
+      r(-28, -1.85, back[0], -1.73, curb), r(back[1], -1.85, 28, -1.73, curb);
+      r(-28, 6.95, front[0], 7.07, curb), r(front[1], 6.95, 28, 7.07, curb);
+      for (const x of back) r(x - 0.06, -22, x + 0.06, -1.8, curb);
+      for (const x of front) r(x - 0.06, 7, x + 0.06, 22, curb);
+      for (let x = -27; x < 28; x += 3) if (x < -8 || x > 15) r(x - 0.8, 2.5, x + 0.8, 2.7, '#d9a92c');
+      for (let z = -21; z < -5; z += 3) r(9.6, z - 0.8, 9.8, z + 0.8, '#d9a92c');
+      for (let z = 11; z < 22; z += 3) r(-2, z - 0.8, -1.8, z + 0.8, '#d9a92c');
       for (let k = -3; k <= 3; k++) {
-        for (const z of [-3.6, 7.3]) r(k * 1.1 - 0.3, z, k * 1.1 + 0.3, z + 1.7, '#aab4e0');
-        for (const x of [-6, 4.4]) r(x, 2.6 + k * 1.1 - 0.3, x + 1.7, 2.6 + k * 1.1 + 0.3, '#aab4e0');
+        r(9.7 + k - 0.28, -3.7, 9.7 + k + 0.28, -2, '#aab4e0');
+        r(-1.9 + k * 1.2 - 0.32, 7.3, -1.9 + k * 1.2 + 0.32, 9, '#aab4e0');
+        for (const x of [-8.6, 14.4]) r(x, 2.6 + k * 1.1 - 0.3, x + 1.7, 2.6 + k * 1.1 + 0.3, '#aab4e0');
       }
       // Puddles
       for (let i = 0; i < 26; i++) {
@@ -218,7 +238,7 @@ export class World {
     const tall = h.top + 0.02;
     const mats: THREE.Material[] = [];
     const side = (w: number) => {
-      const m = new THREE.MeshStandardMaterial({ ...this.wall(i, w, tall), emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.7 });
+      const m = new THREE.MeshStandardMaterial({ ...this.wall(h.look, w, tall), emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.7 });
       this.windows.push(m);
       mats.push(m);
       return m;
@@ -235,7 +255,7 @@ export class World {
       add(g, box(h.hx * 2 + 0.2, 0.16, 0.2, 0.04), edge, 0, h.top + 0.05, s * h.hz);
       add(g, box(0.2, 0.16, h.hz * 2 + 0.2, 0.04), edge, s * h.hx, h.top + 0.05, 0);
     }
-    const tube = glow(this.style.neon[i]!, 1.4);
+    const tube = glow(this.style.neon[i % this.style.neon.length]!, 1.4);
     mats.push(tube);
     add(g, box(h.hx * 2, 0.07, 0.07, 0.02), tube, 0, h.top - 0.35, (h.z < 0 ? 1 : -1) * (h.hz + 0.06), false);
     add(g, box(1.5, 0.7, 1.1, 0.08), edge, h.hx * 0.1, h.top + 0.35, -h.hz * 0.15).visible = false;
@@ -244,7 +264,7 @@ export class World {
     const ruin = new THREE.Group();
     ruin.visible = false;
     ruin.position.y = h.top;
-    const brick = skin(WALLS[b.place][i]!, { roughness: 0.9 });
+    const brick = skin(WALLS[b.place][h.look]!, { roughness: 0.9 });
     mats.push(brick);
     for (let k = 0; k < 34; k++) {
       const along = this.rng() * 2 - 1;
@@ -268,11 +288,11 @@ export class World {
       const geo = new THREE.BoxGeometry(w, h, w);
       add(this.group, geo, [mat[i % 3]!, mat[i % 3]!, top, top, mat[i % 3]!, mat[i % 3]!], x, h / 2, z);
     };
-    [[-27, -23, 9, 20], [-17, -24, 9, 15], [-9, -25, 6, 22], [10, -25, 7, 17], [19, -24, 9, 23], [28, -23, 8, 16], [-31, -10, 9, 13], [31, -10, 9, 15], [-31, 3, 8, 9], [32, 4, 8, 10], [-36, -26, 9, 27], [37, -27, 9, 25]].forEach(([x, z, w, h], i) => tower(x!, z!, w!, h!, i));
+    [[-27, -23, 9, 20], [-17, -24, 9, 15], [-9, -25, 6, 22], [1, -25, 7, 17], [19, -24, 9, 23], [28, -23, 8, 16], [-31, -10, 9, 13], [31, -10, 9, 15], [-31, 3, 8, 9], [32, 4, 8, 10], [-36, -26, 9, 27], [37, -27, 9, 25]].forEach(([x, z, w, h], i) => tower(x!, z!, w!, h!, i));
     // The one everybody knows, at the end of the street.
     const e = mat[0]!;
-    for (const [w, h, y] of [[8, 26, 13], [5.6, 7, 29], [3.2, 4, 34]] as const) add(this.group, new THREE.BoxGeometry(w, h, w), [e, e, top, top, e, e], 0, y, -52, false);
-    add(this.group, new THREE.CylinderGeometry(0.1, 0.3, 7, 8), glow('#ff3d7f', 1.6), 0, 39, -52, false);
+    for (const [w, h, y] of [[8, 26, 13], [5.6, 7, 29], [3.2, 4, 34]] as const) add(this.group, new THREE.BoxGeometry(w, h, w), [e, e, top, top, e, e], 11, y, -52, false);
+    add(this.group, new THREE.CylinderGeometry(0.1, 0.3, 7, 8), glow('#ff3d7f', 1.6), 11, 39, -52, false);
   }
 
   protected hole(x: number, z: number, hx: number, hz: number) {
@@ -348,24 +368,23 @@ export class World {
       if (m.map !== map) [m.map, m.needsUpdate] = [map, true];
     }
   }
-  /** Where a slab broke out: a dark pit, and pieces of the street standing up around it. */
+  /** Where a slab broke: a shallow heap of rubble, clearly not a hole. */
   protected pit(x: number, z: number) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     const shape = new THREE.Shape();
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      const r = 1.08 + this.rng() * 0.3;
+      const r = 0.95 + this.rng() * 0.25;
       shape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
     }
-    const flat = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-    add(g, flat.clone().scale(1.1, 1, 1.1), glow('#ff6a2e', 0.9), 0, 0.02, 0, false);
-    add(g, flat, new THREE.MeshBasicMaterial({ color: '#02030a' }), 0, 0.035, 0, false);
-    const tar = skin('#39406e', { roughness: 0.8 });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + this.rng() * 0.4;
-      const o = add(g, box(0.5 + this.rng() * 0.5, 0.14, 0.4 + this.rng() * 0.3, 0.03), tar, Math.cos(a) * 1.3, 0.14, Math.sin(a) * 1.3);
-      o.rotation.set(0, -a, 0.5 + this.rng() * 0.5);
+    add(g, new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), skin('#6a5f58', { roughness: 1 }), 0, 0.03, 0, false);
+    const tar = ['#7d7f92', '#5d6076', '#94826e'].map((c) => skin(c, { roughness: 0.95 }));
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4;
+      const far = 0.25 + Math.sqrt(i / 13) * 0.95;
+      const o = add(g, box(0.3 + this.rng() * 0.35, 0.16, 0.25 + this.rng() * 0.3, 0.03), tar[i % 3]!, Math.cos(a) * far, 0.08, Math.sin(a) * far);
+      o.rotation.set(this.rng() * 0.5 - 0.25, a, this.rng() * 0.5 - 0.25);
     }
     this.group.add(g);
     return g;
@@ -403,6 +422,7 @@ export class World {
 
   update(dt: number, time: number, seeFrom: THREE.Vector3) {
     const b = this.battle;
+    const ahead = (z: number) => !this.front && z > 7.5;
     // In a blackout only the heroes glow.
     const dark = b.dark > 0;
     const share = b.lights.filter((l) => !l.off).length / b.lights.length;
@@ -415,6 +435,7 @@ export class World {
       let want = l.off || dark ? 0.06 : 1;
       if (drained) want = 0.4 + Math.random() * 0.9;
       v.at.position.y = l.y;
+      v.at.visible = !ahead(l.z);
       v.level += (want - v.level) * Math.min(1, dt * 14);
       v.bulb.color.copy(v.on).multiplyScalar(v.level);
       if (v.cone) v.cone.visible = v.level > 0.3;
@@ -424,9 +445,10 @@ export class World {
     });
 
     for (const o of this.houses) {
+      o.g.visible = !ahead(o.h.z);
       o.g.position.y = o.h.top - o.from + (o.h.sink > 0 ? Math.sin(time * 70) * 0.06 : 0);
-      // A house in front lets one see who is behind it.
-      const hides = o.h.z > 0 && b.fighters.some((f) => f.state !== 'out' && f.y < o.h.top - 0.3 && f.z < o.h.z && f.z > o.h.z - o.h.hz - (o.h.top - f.y) * 1.25 && Math.abs(f.x - o.h.x) < o.h.hx + 1);
+      // A house lets one see who is behind it, from wherever one looks.
+      const hides = b.fighters.some((f) => f.state !== 'out' && f.y < o.h.top - 0.3 && f.sort !== 'fan' && hidden(o.h, seeFrom, f));
       o.seen += ((hides ? 0.3 : 1) - o.seen) * Math.min(1, dt * 7);
       for (const m of o.mats) {
         m.transparent = o.seen < 0.98;
@@ -434,7 +456,6 @@ export class World {
         m.depthWrite = o.seen > 0.6;
       }
     }
-    void seeFrom;
     for (const o of this.houses) {
       for (const d of o.h.dents) {
         let g = o.dents.get(d);
@@ -462,6 +483,7 @@ export class World {
       let o = this.blocks.get(k);
       if (!o) this.blocks.set(k, (o = this.platform(k)));
       o.position.set(k.x, k.top, k.z);
+      if (k.kind === 'awning') o.visible = !ahead(k.z);
     }
     b.props.forEach((p, i) => {
       let o = this.props.get(p);
@@ -469,7 +491,7 @@ export class World {
         this.props.set(p, (o = this.thing(p.kind, i)));
         this.group.add(o);
       }
-      o.visible = p.state !== 'gone';
+      o.visible = p.state !== 'gone' && !ahead(p.z);
       o.position.set(p.x, p.y, p.z);
       o.rotation.set(0, p.turn, 0);
       if (p.state === 'fly') o.rotation.set(p.turn * 0.7, p.turn, p.turn * 0.4);

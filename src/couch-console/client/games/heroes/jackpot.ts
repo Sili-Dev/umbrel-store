@@ -184,7 +184,7 @@ export const jackpotRules: Rules = {
   },
   act(b, _m, s) {
     s.reel = null;
-    if (s.act === 3) lift(b, 'gondola', [[-11, 2.6, 2.1], [11, 2.6, 2.3], [0, 11.4, 2], [0, 1, 2.6]], false);
+    if (s.act === 3) lift(b, 'gondola', [[-11, 2.6, 2.1], [11, 2.6, 2.3], [-6, 11, 2], [0, 1, 2.6]]);
   },
 };
 
