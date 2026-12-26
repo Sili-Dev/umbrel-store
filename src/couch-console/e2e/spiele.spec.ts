@@ -20,7 +20,7 @@ test('two phones choose animals, vote and play volleyball', async ({ browser }) 
   await open(anna);
 
   await ben.getByRole('button', { name: 'Flitze-Fiete' }).click({ timeout: 30_000 });
-  await expect(ben.locator('.me')).toContainText('Fuchsfinte');
+  await expect(ben.locator('.me')).toContainText('Fuchsfinte', { timeout: 30_000 });
   // Only the leader has the options.
   await expect(ben.getByRole('button', { name: 'Gnadenlos' })).toHaveCount(0);
   await anna.getByRole('button', { name: 'Gnadenlos' }).click();
@@ -41,12 +41,13 @@ test('two phones choose animals, vote and play volleyball', async ({ browser }) 
 
   await expect(host.locator('.won')).toHaveText('Volleyball!', { timeout: 30_000 });
   await shot(host, 'spiele-draw');
-  await expect(host.locator('.squad').first()).toContainText('Anna, Ben');
+  // Two seconds of the game, which take much longer where few pictures are drawn per second.
+  await expect(host.locator('.squad').first()).toContainText('Anna, Ben', { timeout: 30_000 });
   await expect(ben.getByRole('heading', { name: 'Team Rot' })).toBeVisible();
   await shot(host, 'spiele-how'); await shot(ben, 'phone-spiele-how');
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
 
-  await expect(host.locator('.points b')).toHaveText(['0', '0']);
+  await expect(host.locator('.points b')).toHaveText(['0', '0'], { timeout: 30_000 });
   await expect(ben.getByRole('button', { name: 'Sprung' })).toBeVisible();
   // The stick moves Ben's animal.
   const before = await at(host, 'Ben');
