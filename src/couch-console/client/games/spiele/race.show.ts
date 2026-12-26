@@ -10,10 +10,10 @@ const LOOKS = {
   ski: { land: '#b9cdf2', track: '#d6e4fa', edge: '#7ba9e6', leaf: ['#2a7a63', '#236a58'], cap: '#ffffff', rock: '#7d8ba6', hill: '#9db9e6', top: '#ffffff', dust: '#ffffff', sky: '#6db4ee', fog: '#cfe4fa', soft: '#a9c4ec' },
   bike: { land: '#7dbb55', track: '#c9945c', edge: '#9a6a3c', leaf: ['#e8892f', '#3f9448'], cap: '#f0b03a', rock: '#8b8375', hill: '#7fa877', top: '#b9cdae', dust: '#d9ab74', sky: '#8fd0f0', fog: '#dcecd2', soft: '#a88a5a' },
 } as const;
-const UPRIGHT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), SLOPE);
+export const UPRIGHT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), SLOPE);
 
 /** Many of the same thing in one go. */
-function many(group: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, at: { x: number; y?: number; z: number; s?: number; turn?: number; up?: boolean }[]) {
+export function many(group: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, at: { x: number; y?: number; z: number; s?: number; turn?: number; up?: boolean }[]) {
   const o = new THREE.InstancedMesh(geo, m, Math.max(1, at.length));
   const [mx, q, up] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0)];
   o.count = at.length;

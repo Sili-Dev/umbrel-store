@@ -239,3 +239,56 @@ test('diving: two people and four computers jump three times', async ({ browser 
   await expect(host.locator('.ranks span')).toHaveCount(2, { timeout: 300_000 });
   await expect(ben.getByText(/^\d+ Punkte$/)).toBeVisible();
 });
+
+test('sumo: two people and four computers push each other out of the ring', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await vote('Sumo', [anna, ben]);
+  await expect(host.locator('.squad')).toContainText('Alle gegen alle', { timeout: 40_000 });
+  await expect(host.locator('.arena .name')).toHaveCount(6);
+  await shot(host, 'spiele-sumo-how');
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.board')).toContainText('Runde 1 von 4', { timeout: 60_000 });
+  // A push or a fall ends the wind-up, so she may need more than one try.
+  await expect(async () => {
+    await anna.locator('.hit').dispatchEvent('pointerdown');
+    try {
+      await expect(host.locator('.power')).toBeVisible({ timeout: 1_500 });
+    } finally {
+      await anna.locator('.hit').dispatchEvent('pointerup');
+    }
+  }).toPass({ timeout: 90_000 });
+  await shot(host, 'spiele-sumo'); await shot(anna, 'phone-spiele-sumo');
+  await host.setViewportSize({ width: 480, height: 270 });
+  // Whoever does nothing is out soon, and has cushions then.
+  await expect(ben.getByRole('button', { name: 'Kissen' })).toBeVisible({ timeout: 120_000 });
+  await shot(ben, 'phone-spiele-sumo-out');
+  await expect(host.locator('.ranks span')).toHaveCount(2, { timeout: 300_000 });
+  await expect(ben.getByText(/^\d+ Punkte?$/)).toBeVisible();
+});
+
+test('bobsleigh: two people in two bobs, each with a computer', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await vote('Bobrennen', [anna, ben]);
+  await expect(ben.getByRole('heading', { name: /^Team/ })).toBeVisible({ timeout: 40_000 });
+  await expect(host.locator('.arena .name')).toHaveCount(4);
+  await shot(host, 'spiele-bob-how');
+  // Small pictures are drawn faster, and a run is long.
+  await host.setViewportSize({ width: 480, height: 270 });
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.board')).toContainText('1. Lauf', { timeout: 60_000 });
+  // Pressed again and again they push, and later jump or climb in.
+  await expect(async () => {
+    for (const p of [anna, ben]) { await p.locator('.hit').dispatchEvent('pointerdown'); await p.locator('.hit').dispatchEvent('pointerup'); }
+    await expect(anna.getByRole('button', { name: 'Rempeln' })).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 90_000, intervals: [50] });
+  await shot(host, 'spiele-bob'); await shot(anna, 'phone-spiele-bob');
+  await expect(host.locator('.board')).toContainText('2. Lauf', { timeout: 300_000 });
+});

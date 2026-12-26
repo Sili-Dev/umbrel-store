@@ -281,3 +281,117 @@ export function plunge(p: Athlete & { place: string; tilt: number; tuck: number;
   }
   return { ...a, firm: 2.2, pitch: p.turn * p.way, twist: p.twist * Math.PI * 2 };
 }
+
+/** In a fat suit: legs apart, arms beside the belly. */
+export function squat(p: Athlete & { roll: number; brace: number | null; dash: unknown; where: string }, time: number, cheer: boolean, load: number): Aim {
+  const s = sizes(p.char);
+  const special = p.act && !['belly', 'throw'].includes(p.act.move) ? p.act : null;
+  const thrown = p.act?.move === 'throw' ? { ...p.act, move: 'punch' as const } : null;
+  const act = special ?? thrown;
+  const a = fightAim({ ...p, state: 'free', act: act && { ...act, move: act.move as 'punch', long: 9, done: true, hit: new Set() } }, time, cheer);
+  const { pose } = a;
+  if (p.state === 'down') {
+    // A ball with arms and legs
+    const w = (n: number) => Math.sin(time * 17 + n * 2) * 0.12;
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      pose[`hand${n}`] = [0.1 + w(k), s.chest + 0.05 + w(k + 5), k * 0.85];
+      pose[`elbow${n}`] = [0.05, s.chest, k * 0.6];
+      pose[`knee${n}`] = [0.12, s.hip - s.thigh, k * 0.34];
+      pose[`foot${n}`] = [0.1 + w(k + 2), 0.02, k * 0.42];
+    }
+    return { ...a, pitch: p.roll, lift: 0.62 - s.hip, firm: 1.6 };
+  }
+  if (cheer || act) return a;
+  const low = p.brace !== null ? 0.17 : 0.07 + load * 0.12;
+  for (const n of ['hip', 'chest', 'head'] as const) pose[n][1] -= low;
+  for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+    pose[`foot${n}`][2] = k * 0.32;
+    pose[`knee${n}`][2] = k * 0.36;
+    pose[`hand${n}`] = [0.3, s.chest - 0.12 - low, k * 0.72];
+    pose[`elbow${n}`] = [0.05, s.chest - 0.02 - low, k * 0.58];
+  }
+  if (p.brace !== null) {
+    // Palms out
+    const k = Math.min(1, p.brace / 0.08);
+    for (const [n, side] of [['L', -1], ['R', 1]] as const) {
+      pose[`hand${n}`] = [lerp(0.3, 0.86, k), s.chest, side * 0.26];
+      pose[`elbow${n}`] = [lerp(0, 0.45, k), s.chest - 0.08, side * 0.46];
+      pose[`foot${n}`][0] = side * 0.2;
+    }
+    pose.chest[0] += 0.12;
+    pose.head[0] += 0.2;
+    return { ...a, firm: 2.4 };
+  }
+  if (p.act?.move === 'belly') {
+    const k = pulse(p.act.t, 0.06, 0.26, 0.2);
+    for (const [n, side] of [['L', -1], ['R', 1]] as const) pose[`hand${n}`] = [lerp(0.2, -0.45, k), s.chest + 0.2, side * 0.72];
+    pose.hip[0] += 0.24 * k;
+    pose.chest[0] += 0.12 * k;
+    return { ...a, firm: 2.4, lift: 0.16 * k };
+  }
+  if (load > 0) {
+    const w = Math.sin(time * 38) * 0.02 * load;
+    for (const [n, side] of [['L', -1], ['R', 1]] as const) pose[`hand${n}`] = [-0.25 * load + w, s.chest - 0.1, side * 0.74];
+    pose.chest[0] -= 0.14 * load;
+    pose.head[0] -= 0.1 * load;
+    return { ...a, firm: 2 };
+  }
+  return a;
+}
+
+/** In a bob, beside it, or behind it. */
+export function sled(p: Athlete & { where: string; lean: number; duck: boolean; roll: number }, time: number, cheer: boolean, speed: number): Aim {
+  const s = sizes(p.char);
+  const kind = p.act?.move ?? '';
+  if (p.where === 'spill') return aim({ ...p, act: null }, time, false, false);
+  if (p.where === 'push') {
+    const a = fightAim({ ...p, vx: speed, vz: 0, act: null }, time, false);
+    const k = kind === 'heave' ? pulse(p.act!.t, 0.08, 0.14, 0.14) : 0;
+    Object.assign(a.pose, { handL: [0.6, s.chest - 0.3, -0.2], handR: [0.6, s.chest - 0.3, 0.2] });
+    a.pose.chest[0] += 0.2 + k * 0.15;
+    a.pose.head[0] += 0.3 + k * 0.25;
+    if (kind === 'trip') a.pose.head[1] -= 0.25;
+    return { ...a, firm: 2 };
+  }
+  const a = fightAim({ ...p, vx: 0, vz: 0, act: null, state: 'free' }, time, false);
+  const { pose } = a;
+  if (p.where === 'drag') {
+    // Flat behind it, holding on
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+      pose[`hand${n}`] = [0.1, s.crown + 0.5, k * 0.16];
+      pose[`elbow${n}`] = [0.06, s.crown + 0.1, k * 0.3];
+      pose[`foot${n}`] = [Math.sin(time * 20 + k) * 0.15, 0.05, k * 0.25];
+    }
+    return { ...a, pitch: 1.35, lift: 0.45 - s.hip, firm: 2 };
+  }
+  const low = p.duck ? 0.22 : 0;
+  const jolt = Math.sin(time * 27 + p.who.id) * 0.012 * Math.min(1, speed / 12);
+  const seat = 0.36 + jolt;
+  const side = p.lean;
+  pose.hip = [-0.08, seat, side * 0.03];
+  pose.chest = [0.02 + low * 0.9, seat + (s.chest - s.hip) - low * 0.7, side * 0.24];
+  pose.head = [0.1 + low * 1.5, seat + (s.crown - s.hip) - low * 1.5, side * 0.5];
+  for (const [n, k] of [['L', -1], ['R', 1]] as const) {
+    pose[`foot${n}`] = [0.42, 0.1, k * 0.17];
+    pose[`knee${n}`] = [0.3, 0.42, k * 0.24];
+    pose[`hand${n}`] = cheer ? [0.05, seat + s.crown - s.hip + 0.45 + Math.sin(time * 9 + k) * 0.15, k * 0.4] : [0.36, seat + 0.32 - low * 0.4, k * 0.4 + side * 0.12];
+    pose[`elbow${n}`] = [0.1, seat + 0.3, k * 0.46 + side * 0.15];
+  }
+  if (kind === 'shove') {
+    const [n, k] = p.chain % 2 === 1 ? (['L', -1] as const) : (['R', 1] as const);
+    const out = pulse(p.act!.t / p.act!.long, 0.25, 0.5, 0.5);
+    pose[`hand${n}`] = [0.15, seat + 0.5, k * lerp(0.4, 1.2, out)];
+    pose[`elbow${n}`] = [0.05, seat + 0.5, k * lerp(0.4, 0.7, out)];
+    pose.chest[2] += k * 0.16 * out;
+    pose.head[2] += k * 0.2 * out;
+  } else if (kind === 'flatter') {
+    for (const [n, k] of [['L', -1], ['R', 1]] as const) pose[`hand${n}`] = [0, seat + 0.6 + Math.sin(time * 40) * 0.4, k * 0.95];
+  }
+  // Everything turns with the bob.
+  const [c, r] = [Math.cos(p.roll), Math.sin(p.roll)];
+  for (const n of Object.keys(pose) as (keyof typeof pose)[]) {
+    const [x, h, z] = pose[n];
+    pose[n] = [x, h * c - z * r, z * c + h * r];
+  }
+  return { ...a, firm: 2.2 };
+}
