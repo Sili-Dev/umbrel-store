@@ -197,9 +197,15 @@ for (const [sport, id] of [['Skifahren', 'ski'], ['Biken', 'bike']] as const) te
   await expect(host.locator('.board')).toContainText(/Noch 9\d\d m/, { timeout: 60_000 });
   await expect(ben.locator('.hint')).toContainText(/Platz \d von 6/, { timeout: 60_000 });
   await shot(host, `spiele-${id}`); await shot(ben, `phone-spiele-${id}`);
-  await hold(anna, 'Schubsen');
-  await expect(anna.getByRole('button', { name: 'Zuschlagen!' })).toBeVisible();
-  await anna.locator('.hit').dispatchEvent('pointerup');
+  // A push, a fall or a jump ends the wind-up, so she may need more than one try.
+  await expect(async () => {
+    await anna.locator('.hit').dispatchEvent('pointerdown');
+    try {
+      await expect(anna.getByRole('button', { name: 'Zuschlagen!' })).toBeVisible({ timeout: 2_000 });
+    } finally {
+      await anna.locator('.hit').dispatchEvent('pointerup');
+    }
+  }).toPass({ timeout: 60_000 });
   await host.setViewportSize({ width: 480, height: 270 });
   await expect(host.locator('.ranks span')).toHaveCount(2, { timeout: 300_000 });
   await host.setViewportSize({ width: 1280, height: 720 });
