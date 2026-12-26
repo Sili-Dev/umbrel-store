@@ -1,0 +1,128 @@
+import type { Desk } from '../../lib/sound.ts';
+import type { Song } from '../wrestle/songs.ts';
+import { Kit } from '../wrestle/sounds.ts';
+import type { Happening } from './sim.ts';
+
+// Everything that is heard, made from oscillators and noise.
+
+type Noise = (k: Kit) => void;
+const tock = (k: Kit, at = 0, vol = 0.6) => {
+  k.tone({ wave: 'triangle', from: 260, to: 150, at, long: 0.07, vol });
+  k.noise({ type: 'bandpass', from: 1500, to: 700, at, long: 0.04, vol: vol * 0.7 });
+};
+const ting = (k: Kit, from: number, at = 0, vol = 0.35) => [1, 2.76].forEach((m, i) => k.tone({ from: from * m, to: from * m * 0.995, at, long: 0.6 - i * 0.3, vol: vol / (i * 2 + 1) }));
+const clink = (k: Kit, at = 0, vol = 0.25) => [2100, 3300].forEach((from) => k.tone({ from, to: from * 0.98, at, long: 0.09, vol }));
+const splat = (k: Kit) => {
+  k.noise({ from: 1400, to: 160, long: 0.22, vol: 0.9 });
+  k.tone({ from: 190, to: 60, long: 0.16, vol: 0.6 });
+};
+/** Somebody mutters; higher is friendlier. */
+const mutter = (k: Kit, notes: number[], mouth: number) => notes.forEach((from, i) => k.tone({ wave: 'sawtooth', from, to: from * 0.88, at: i * 0.12, long: 0.13, vol: 0.5, mouth }));
+
+const NOISES: Partial<Record<Happening, Noise>> = {
+  take: (k) => k.tone({ wave: 'triangle', from: 320, to: 460, long: 0.07, vol: 0.35 }),
+  put: (k) => tock(k, 0, 0.45),
+  plate: (k) => clink(k),
+  chop: (k) => tock(k),
+  cut: (k) => [660, 880].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.07, long: 0.12, vol: 0.35 })),
+  toss: (k) => k.tone({ from: 260, to: 820, long: 0.3, vol: 0.35 }),
+  catch: (k) => k.noise({ from: 900, to: 250, long: 0.1, vol: 0.7 }),
+  stick: splat,
+  splat,
+  sizzle: (k) => k.noise({ type: 'highpass', from: 3500, to: 5200, long: 0.7, vol: 0.3, attack: 0.02 }),
+  done: (k) => [0, 0.16].forEach((at) => ting(k, 1320, at, 0.25)),
+  burnt: (k) => k.tone({ wave: 'sawtooth', from: 220, to: 90, long: 0.5, vol: 0.4, mouth: 600 }),
+  fire: (k) => [0, 0.22, 0.44].forEach((at) => k.tone({ wave: 'square', from: 940, to: 700, at, long: 0.2, vol: 0.3 })),
+  out: (k) => k.noise({ type: 'bandpass', from: 3000, to: 700, long: 0.6, vol: 0.6, attack: 0.03 }),
+  washed: (k) => clink(k, 0, 0.2),
+  bell: (k) => ting(k, 1760, 0, 0.45),
+  seat: (k) => k.noise({ type: 'bandpass', from: 380, to: 220, long: 0.18, vol: 0.5, attack: 0.04 }),
+  raise: (k) => mutter(k, [240, 280], 1100),
+  order: (k) => [0, 0.05, 0.1, 0.15].forEach((at) => k.noise({ type: 'highpass', from: 2600, to: 2200, at, long: 0.03, vol: 0.35 })),
+  serve: (k) => {
+    clink(k);
+    [523, 659, 784].forEach((from, i) => k.tone({ wave: 'triangle', from, at: 0.08 + i * 0.07, long: 0.18, vol: 0.35 }));
+  },
+  nearly: (k) => mutter(k, [220, 200, 170], 800),
+  refuse: (k) => mutter(k, [260, 200, 150], 700),
+  angry: (k) => mutter(k, [320, 300, 330, 210], 1500),
+  cash: (k) => {
+    tock(k);
+    ting(k, 1568, 0.08);
+    ting(k, 2093, 0.18);
+  },
+  toomuch: (k) => {
+    tock(k);
+    ting(k, 1568, 0.08);
+  },
+  short: (k) => mutter(k, [200, 260], 900),
+  calm: (k) => [392, 523].forEach((from, i) => k.tone({ from, at: i * 0.14, long: 0.35, vol: 0.35 })),
+  clear: (k) => [0, 0.06, 0.13].forEach((at) => clink(k, at, 0.18)),
+  smash: (k) => {
+    k.noise({ type: 'highpass', from: 2500, to: 4200, long: 0.35, vol: 0.7 });
+    [0, 0.05, 0.12].forEach((at) => clink(k, at, 0.35));
+  },
+  fall: (k) => {
+    k.tone({ from: 620, to: 140, long: 0.3, vol: 0.4 });
+    k.tone({ from: 120, to: 45, at: 0.22, long: 0.25, vol: 0.9 });
+  },
+  mad: (k) => k.tone({ wave: 'sawtooth', from: 90, to: 520, long: 0.9, vol: 0.5, attack: 0.05, mouth: 1300, shake: [19, 30] }),
+  meat: (k) => k.noise({ type: 'bandpass', from: 500, to: 1900, long: 0.2, vol: 0.5, attack: 0.05 }),
+  tame: (k) => k.tone({ wave: 'sawtooth', from: 420, to: 70, long: 0.6, vol: 0.4, mouth: 900 }),
+  warn: (k) => k.tone({ wave: 'sawtooth', from: 130, to: 95, long: 1, vol: 0.9, attack: 0.1, mouth: 520, shake: [7, 6] }),
+  bull: (k) => [0, 0.13, 0.26, 0.39, 0.52].forEach((at) => k.tone({ from: 100, to: 48, at, long: 0.1, vol: 0.9 })),
+  rush: (k) => [523, 659, 784, 1047].forEach((from, i) => k.tone({ wave: 'square', from, at: i * 0.1, long: 0.16, vol: 0.28 })),
+  last: (k) => [784, 523].forEach((from, i) => ting(k, from, i * 0.35, 0.5)),
+  slice: (k) => k.noise({ type: 'highpass', from: 3000, to: 4500, long: 0.14, vol: 0.4 }),
+  dash: (k) => k.noise({ type: 'bandpass', from: 500, to: 1500, long: 0.14, vol: 0.35, attack: 0.02 }),
+  bin: (k) => tock(k, 0, 0.8),
+  sauce: (k) => k.noise({ type: 'bandpass', from: 700, to: 300, long: 0.3, vol: 0.5, attack: 0.05 }),
+  come: (k) => mutter(k, [280, 320], 1300),
+};
+export type NoiseName = Happening;
+
+/** The same twice at once is only loud. */
+export class Noisemaker {
+  private last = new Map<string, number>();
+  play({ ctx, fx }: Desk, name: NoiseName) {
+    const t = ctx.currentTime;
+    if (t - (this.last.get(name) ?? -1) < 0.07) return;
+    this.last.set(name, t);
+    NOISES[name]?.(new Kit(ctx, fx, t));
+  }
+}
+
+// Our own tunes: one before the shift, one for each house, and one for the rush.
+export const TUNES = {
+  pause: {
+    bpm: 104, swing: 0.3, lead: 'accordion', second: 'chime', comp: 'pluck', low: 'bass',
+    compBar: '....x..x....x...', lowBar: '1.......5...3...', kick: 'x.......x.......', snare: '....x.......x...', hat: 'x...x.x.x...x.x.',
+    a: { chords: 'C Am Dm G', tune: 'e5.4 g5.2 e5.2 c5.4 -.4 | c5.4 e5.2 c5.2 a4.4 -.4 | d5.3 f5.1 a5.4 f5.4 d5.4 | b4.2 d5.2 g5.4 d5.6 -.2' },
+    b: { chords: 'F C D G', tune: 'a5.4 f5.4 c5.4 f5.4 | g5.4 e5.4 c5.6 -.2 | f#5.2 a5.2 f#5.4 d5.4 a4.4 | b4.4 d5.4 g5.6 -.2' },
+  },
+  doener: {
+    bpm: 126, swing: 0.1, lead: 'fiddle', second: 'accordion', comp: 'pluck', low: 'bass',
+    compBar: '..x..x..x.x..x..', lowBar: '1..1..5.1..1.5..', kick: 'x..x..x.x..x..x.', snare: '....x.......x.x.', hat: 'x.xxx.x.x.xxx.x.',
+    a: { chords: 'Am Am G Am', tune: 'a4.2 c5.2 b4.2 a4.2 e5.4 e5.4 | f5.2 e5.2 d5.2 c5.2 b4.4 a4.4 | g4.2 b4.2 d5.2 f5.2 e5.2 d5.2 b4.4 | c5.2 b4.2 a4.2 g#4.2 a4.6 -.2' },
+    b: { chords: 'Dm Am E Am', tune: 'd5.2 f5.2 a5.4 g5.2 f5.2 d5.4 | c5.2 e5.2 a5.4 e5.4 c5.4 | b4.2 d5.2 g#5.4 f5.2 e5.2 d5.4 | c5.2 b4.2 a4.4 a4.4 -.4' },
+  },
+  pizza: {
+    bpm: 132, swing: 0.12, lead: 'accordion', second: 'fiddle', comp: 'pluck', low: 'tuba',
+    compBar: '..x...x...x...x.', lowBar: '1...5...1...5...', kick: 'x...x...x...x...', snare: '..x...x...x...xx', hat: '..x...x...x...x.',
+    a: { chords: 'Am E E Am', tune: 'e5.2 e5.2 a5.4 g#5.2 a5.2 b5.4 | b5.2 a5.2 g#5.4 e5.4 -.4 | d5.2 e5.2 f5.4 e5.2 d5.2 b4.4 | c5.2 b4.2 a4.4 a4.4 -.4' },
+    b: { chords: 'F C E Am', tune: 'a5.4 c6.4 a5.4 f5.4 | g5.4 e5.4 c5.4 g5.4 | g#5.2 b5.2 g#5.2 e5.2 d5.4 b4.4 | a4.2 c5.2 e5.2 c5.2 a4.4 -.4' },
+  },
+  steak: {
+    bpm: 122, swing: 0.2, lead: 'fiddle', second: 'banjo', comp: 'banjo', low: 'bass',
+    compBar: '..3.5.8...3.5.8.', lowBar: '1.......5.......', kick: 'x.......x.......', snare: '....x.......x..x', hat: 'x.x.x.xxx.x.x.xx',
+    a: { chords: 'D D G A', tune: 'd5.2 e5.2 f#5.2 a5.2 f#5.4 d5.4 | a4.2 d5.2 f#5.2 e5.2 d5.4 a4.4 | b4.2 d5.2 g5.4 f#5.2 e5.2 d5.4 | c#5.2 e5.2 a5.4 g5.2 e5.2 c#5.4' },
+    b: { chords: 'G D A D', tune: 'g5.4 b5.2 g5.2 d5.4 b4.4 | f#5.4 a5.2 f#5.2 d5.4 a4.4 | e5.2 c#5.2 a4.2 c#5.2 e5.4 g5.4 | f#5.2 e5.2 d5.4 d5.4 -.4' },
+  },
+  andrang: {
+    bpm: 152, lead: 'lead', second: 'fiddle', comp: 'guitar', low: 'bass',
+    compBar: 'x..x..x.x..x..x.', lowBar: '1.1.8.1.1.1.8.5.', kick: 'x...x...x...x...', snare: '....x.......x.xx', hat: '..x...x...x...x.',
+    a: { chords: 'Am F G Am', tune: 'a4.2 a4.1 c5.1 e5.2 c5.2 a4.2 c5.2 e5.4 | f5.2 f5.1 e5.1 c5.2 a4.2 f4.2 a4.2 c5.4 | d5.2 d5.1 b4.1 g4.2 b4.2 d5.2 g5.2 d5.4 | e5.2 c5.2 b4.2 g#4.2 a4.6 -.2' },
+    b: { chords: 'F G Am E', tune: 'c5.2 f5.2 a5.4 f5.2 c5.2 f5.4 | d5.2 g5.2 b5.4 g5.2 d5.2 g5.4 | e5.2 a5.2 c6.4 a5.2 e5.2 a5.4 | g#5.2 e5.2 b4.2 e5.2 g#5.6 -.2' },
+  },
+} satisfies Record<string, Song>;
+export type TuneName = keyof typeof TUNES;

@@ -157,6 +157,10 @@ export class Figure {
     const far = this.c.id === 'moni' ? [2.45, -1.15] : [0.95, -0.25];
     return this.head.localToWorld(out.set(far[0]! * sizes(this.c).radius, far[1]! * sizes(this.c).radius, 0));
   }
+  /** Something to put on; it is placed in the resting pose, with the feet at 0. */
+  wear(o: THREE.Object3D) {
+    this.trunk.add(o);
+  }
   hit() {
     this.flash = 0.12;
   }

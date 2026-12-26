@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.18.0"
+version: "0.19.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -12,7 +12,7 @@ description: >-
   anything.
 
 
-  Six games are included. Stille Kritzelpost (3 to 8 players): write a
+  Seven games are included. Stille Kritzelpost (3 to 8 players): write a
   sentence, draw it, guess what the drawing was, and watch the stories fall
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with items and drifting. Wabbel-Wrestling
@@ -27,7 +27,9 @@ description: >-
   volleyball, basketball, boxing, ice hockey, a snowball fight, freestyle
   skiing, biking, diving, sumo or a bobsleigh race. Kutter über Land (1 to 8
   players, all together): a crew of sea birds hauls an old fishing cutter on wheels across a
-  dune, with anchor winch, planks and a lot of pushing.
+  dune, with anchor winch, planks and a lot of pushing. Volle Hütte (1 to 8
+  players, all together): run a restaurant, from the chopping board to the till,
+  in a kebab shop, a pizzeria or a steakhouse.
 
 
   In every game but Stille Kritzelpost you choose whether computers play along,
@@ -54,7 +56,32 @@ releaseNotes: >-
   was tiny.
 
 
-  New in 0.17.0: Biking in Wabbel-Spiele is new from the ground up, and skiing has become
+  New in 0.18.0: a new game for everyone together, Volle Hütte. You run a restaurant, and not
+  only the kitchen.
+
+
+  Everyone picks a job on the phone. Preparation fetches, chops and washes up.
+  The stove cooks and fills the plates. Service takes the orders, serves and
+  clears the tables. The till seats the guests, works out the change and calms
+  down whoever is about to burst. Several players can share a job, and
+  computers take the ones that nobody wants.
+
+
+  Only the waiter's phone tells what a guest would like. The kitchen cooks
+  whatever was typed in, right or wrong.
+
+
+  There are three places, each with its own menu, music and trouble: a kebab
+  shop whose spit goes mad, a pizzeria where the dough sticks to the ceiling,
+  and a steakhouse with a bull in the dining room. A shift takes about five
+  minutes and ends with up to three stars, reviews by your guests and an award
+  for everyone.
+
+
+  The covers in the menu now stand in two rows, so they are larger.
+
+
+  New in 0.17.0: biking in Wabbel-Spiele is new from the ground up, and skiing has become
   freestyle skiing.
 
 

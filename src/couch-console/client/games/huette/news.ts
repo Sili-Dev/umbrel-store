@@ -1,0 +1,102 @@
+import { GUESTS, PAYS } from './guests.ts';
+import { partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
+import { isPlate, nameOf, state, type Item, type Player, type Shift } from './sim.ts';
+import type { Form, News } from './view.ts';
+
+// What a phone tells its player. No DOM in here.
+
+const items = (t: Shift): Item[] => [...t.stations.flatMap((s) => (s.item ? [s.item] : [])), ...t.players.flatMap((p) => (p.item ? [p.item] : []))];
+
+/** What the orders need and nobody has fetched yet, the oldest order first. */
+export function shopping(t: Shift) {
+  const have = new Map<Food, number>();
+  const count = (f: Food | null) => f && have.set(f, (have.get(f) ?? 0) + 1);
+  for (const i of items(t)) {
+    if (i.k === 'dreck' || state(i) === 'black') continue;
+    if (i.k !== 'teller') count(i.k);
+    for (const p of i.on) count(SOURCE(p));
+  }
+  const out = new Map<Food, number>();
+  for (const k of t.tickets) for (const p of k.parts) {
+    const f = SOURCE(p);
+    if (!f || f === 'doener') continue;
+    const left = have.get(f) ?? 0;
+    if (left > 0) have.set(f, left - 1);
+    else out.set(f, (out.get(f) ?? 0) + 1);
+  }
+  return [...out].map(([food, n]) => ({ food, n }));
+}
+/** Those with a wish or a doneness get it in words, too. */
+const cooking = (t: Shift) => t.tickets.map((k) => ({ table: k.table, dish: t.menu.dishes[k.order.dish]!.name, wish: k.order.wish && WISHES[k.order.wish].name, parts: k.parts as Part[], late: k.t > 50 }));
+
+function floor(t: Shift, p: Player) {
+  const out: { table: number | null; what: string; hot: boolean }[] = [];
+  if (t.has(p, 'service')) {
+    const food = t.stations.filter((s) => s.kind === 'hatch' && s.item).length;
+    if (food) out.push({ table: null, what: food > 1 ? `${food} Teller stehen in der Durchreiche` : 'Essen steht in der Durchreiche', hot: true });
+    for (const s of t.tables) {
+      const g = t.mine(s);
+      if (g?.state === 'order') out.push({ table: s.no, what: 'will bestellen', hot: g.mood < 0.5 });
+      else if (!g && s.dirty) out.push({ table: s.no, what: 'abräumen', hot: false });
+    }
+  }
+  if (t.has(p, 'till')) {
+    const [pay, queue] = [t.paying().length, t.queue().length];
+    if (pay) out.push({ table: null, what: pay > 1 ? `${pay} wollen zahlen` : 'Jemand will zahlen', hot: true });
+    if (queue) out.push({ table: null, what: queue > 1 ? `${queue} Gruppen warten an der Tür` : 'Gäste an der Tür', hot: false });
+    for (const s of t.tables) {
+      const g = t.mine(s);
+      if (g && g.mood < 0.45 && g.calm <= 0 && (g.state === 'wait' || g.state === 'order')) out.push({ table: s.no, what: 'kocht vor Wut', hot: true });
+    }
+  }
+  return out;
+}
+export function news(t: Shift, p: Player): News[] {
+  const out: News[] = [];
+  if (t.has(p, 'prep')) out.push({ k: 'buy', list: shopping(t) });
+  if (t.has(p, 'cook')) out.push({ k: 'cook', list: cooking(t) });
+  if (t.has(p, 'service') || t.has(p, 'till')) out.push({ k: 'floor', list: floor(t, p) });
+  return out;
+}
+
+/** Whose plate this is, going by the orders as they were typed in. */
+export const plateFor = (t: Shift, on: readonly Part[]) => t.tickets.find((k) => !wrong(on, k.parts))?.table ?? null;
+
+/** One sentence at most; `loud` ones shake the phone. */
+export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
+  const say = (hint: string, loud = false) => ({ hint, loud });
+  const kitchen = t.inKitchen(p);
+  if (p.down > 0) return say('Autsch!', true);
+  if (t.ceiling.some((c) => c.t < 1.8 && Math.hypot(c.x - p.x, c.z - p.z) < 1.4)) return say('Teig von oben! Weg da!', true);
+  if (t.bull && Math.abs(t.bull.z - p.z) < 1.3 && !kitchen) return say('Rosi kommt! Weg da!', true);
+  if (kitchen && t.stations.some((s) => s.fire)) return say('Es brennt! Löschen!', true);
+  if (kitchen && t.stations.some((s) => s.mad > 0)) return say('Der Spieß dreht durch! Festhalten!', true);
+  if (p.lead) return say('Bring sie an einen freien, sauberen Tisch.');
+  const i = p.item;
+  if (!i) return say('');
+  if (i.k === 'dreck') return say('Ab in die Klappe an der Wand.');
+  if (isPlate(i)) {
+    if (!i.on.length) return say('Was kommt drauf?');
+    const no = plateFor(t, i.on);
+    if (no) return say(kitchen ? 'Fertig! Ab in die Durchreiche.' : `Das ist für Tisch ${no}.`);
+    return say(kitchen ? 'Da fehlt noch was.' : 'Das hat so niemand bestellt.');
+  }
+  const s = state(i);
+  if (s === 'black') return say('In den Müll damit. Niemand hat etwas gesehen.');
+  if (s === 'raw') return say('Erst aufs Brett.');
+  if (i.k === 'teig' && !i.heat) return say(i.on.length ? 'Belegt? Dann in den Ofen.' : 'Erst belegen, dann in den Ofen.');
+  return say('');
+}
+export const hands = (p: Player) => p.item && nameOf(p.item);
+
+export function form(t: Shift, p: Player): Form | null {
+  const m = p.mode;
+  if (!m) return null;
+  const g = m.group;
+  const kind = GUESTS[g.kind];
+  if (m.k === 'cash') return { k: 'cash', key: `c${g.id}`, who: kind.name, text: g.log.short ? 'Da fehlt doch was!' : PAYS[g.kind][g.id % PAYS[g.kind].length]!, due: g.bill, given: g.given };
+  const x = g.guests[m.guest]!;
+  return { k: 'order', key: `o${g.id}/${m.guest}/${t.ticketOf(g, m.guest) ? 1 : 0}`, place: t.place.id, table: g.table?.no ?? 0, who: g.guests.length > 1 ? `${kind.name} ${m.guest + 1} von ${g.guests.length}` : kind.name, text: `${kind.hello[x.look % kind.hello.length]} ${x.text}` };
+}
+/** For the big screen: what is right is never shown there, only what was typed in. */
+export const rail = (t: Shift) => t.tickets.map((k) => ({ id: k.id, table: k.table, parts: k.parts, add: k.order.wish ? partsOf(t.menu, k.order).find((p) => p === (WISHES[k.order.wish!] as { add?: Part }).add) ?? null : null, wish: k.order.wish && WISHES[k.order.wish].name, late: k.t > 75 ? 2 : k.t > 45 ? 1 : 0 }));
