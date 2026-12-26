@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.15.0"
+version: "0.16.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -24,9 +24,9 @@ description: >-
   lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
   votes on the phone, every vote is a lot, and one lot is drawn: beach
-  volleyball, basketball, boxing, ice hockey, a snowball fight, skiing,
-  biking, diving, sumo or a bobsleigh race. Kutter über Land (1 to 8 players, all
-  together): a crew of sea birds hauls an old fishing cutter on wheels across a
+  volleyball, basketball, boxing, ice hockey, a snowball fight, freestyle
+  skiing, biking, diving, sumo or a bobsleigh race. Kutter über Land (1 to 8
+  players, all together): a crew of sea birds hauls an old fishing cutter on wheels across a
   dune, with anchor winch, planks and a lot of pushing.
 
 
@@ -34,7 +34,25 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Two new sports in Wabbel-Spiele: sumo and a bobsleigh race.
+  Biking in Wabbel-Spiele is new from the ground up, and skiing has become
+  freestyle skiing.
+
+
+  Biking now starts at the summit, high above the clouds. Everyone rides down
+  at once, past meadows and through the woods into the village, and whoever is
+  first wins. There is no more hitting: hold the button to pedal hard as long
+  as your breath lasts, and make yourself small where it is steep. Whoever is
+  behind has the wind in their back.
+
+
+  In freestyle skiing you ride one after another through a snow park. Let go at
+  the edge of a kicker to fly high, turn somersaults, spin and grab your skis,
+  and keep your balance on boxes, rails and a rainbow. The others sit in the
+  chairlift, throw snowballs at you, and then give you a mark on the phone.
+  Everyone rides twice, and the better run counts.
+
+
+  New in 0.15.0: two sports in Wabbel-Spiele, sumo and a bobsleigh race.
 
 
   In sumo everyone is in the ring at once, in fat suits. Tap to push, hold to

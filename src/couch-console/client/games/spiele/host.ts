@@ -34,6 +34,22 @@ const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 /** First in the middle, second on the left, third on the right. */
 const PODIUM = [{ x: 0, y: 1.2 }, { x: -2.3, y: 0.8 }, { x: 2.3, y: 0.4 }];
 const READY = SPORTS.map((s) => s.ready);
+/** The way down the mountain, in percent of the picture. */
+const BENDS = [[50, 12], [60, 26], [38, 40], [64, 55], [33, 70], [70, 84], [50, 95]] as const;
+/** A small mountain with everyone on it. */
+function hill(way: { color: number; at: number }[]) {
+  const spot = (at: number) => {
+    const k = (at / 100) * (BENDS.length - 1);
+    const i = Math.min(BENDS.length - 2, Math.floor(k));
+    const [a, b] = [BENDS[i]!, BENDS[i + 1]!];
+    return { left: `${a[0] + (b[0] - a[0]) * (k - i)}%`, top: `${a[1] + (b[1] - a[1]) * (k - i)}%` };
+  };
+  return h('div.hill', { 'aria-hidden': 'true' }, h('u'), BENDS.slice(1).map((b, i) => {
+    const a = BENDS[i]!;
+    const [x, y] = [b[0] - a[0], b[1] - a[1]];
+    return h('s', { style: { left: `${a[0]}%`, top: `${a[1]}%`, width: `${Math.hypot(x, y)}%`, rotate: `${Math.atan2(y, x)}rad` } });
+  }), way.map((p) => h('i', { style: { ...spot(p.at), '--pawn': pawnHex(p.color) } })));
+}
 
 export default function create(ctx: HostCtx): HostGame {
   const stage = new Stage();
@@ -58,7 +74,7 @@ export default function create(ctx: HostCtx): HostGame {
   let gains = new Map<number, number>();
   let star: number | null = null;
   let minds: Brain[] = [];
-  const pads = new Map<number, { x: number; z: number; keys: Key[] }>();
+  const pads = new Map<number, { x: number; z: number; keys: Key[]; mark?: number }>();
   const sent = new Map<number, string>();
   let shown = '';
   let frame = 0;
@@ -200,7 +216,8 @@ export default function create(ctx: HostCtx): HostGame {
     coop = united(ids.length);
     const teams: [number[], number[]] = coop ? [ids, []] : mix(ids, table.points, Math.random);
     // On their own people only need someone if one is left over; together everyone meets several computers.
-    const size: [number, number] = s.single ? (coop ? [ids.length, Math.max(3, ids.length, (s.field ?? 0) - ids.length)] : [0, 0].map(() => Math.ceil(Math.max(ids.length, s.field ?? 0) / 2)) as [number, number]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
+    // One after another nobody wants to wait for computers.
+    const size: [number, number] = s.turns ? (coop ? [ids.length, Math.max(2, ids.length)] : [teams[0].length, teams[1].length]) : s.single ? (coop ? [ids.length, Math.max(3, ids.length, (s.field ?? 0) - ids.length)] : [0, 0].map(() => Math.ceil(Math.max(ids.length, s.field ?? 0) / 2)) as [number, number]) : [0, 0].map(() => (coop ? Math.max(2, ids.length) : teamSize(ids.length))) as [number, number];
     const colors = PAWNS.map((_, i) => i).filter((c) => !list.some((p) => p.color === c));
     const beasts = CHARS.map((_, i) => i).filter((c) => !ids.some((id) => charOf(id) === c)).sort(() => Math.random() - 0.5);
     let bots = 0;
@@ -242,7 +259,7 @@ export default function create(ctx: HostCtx): HostGame {
     shown = key;
     const clock = b.clock === null ? null : h('span.clock', null, `${Math.floor(b.clock / 60)}:${String(b.clock % 60).padStart(2, '0')}`);
     const score = b.score?.map((n, k) => h('span', { style: { '--hex': TEAMS[k]!.hex } }, h('small', null, TEAMS[k]!.name), h('b', null, n)));
-    panel.replaceChildren(h('div.points', null, score ? [score[0]!, clock, score[1]!] : clock), ...(b.note ? [h('p', null, b.note)] : []));
+    panel.replaceChildren(h('div.points', null, score ? [score[0]!, clock, score[1]!] : clock), ...(b.note ? [h('p', null, b.note)] : []), ...(b.way ? [hill(b.way)] : []));
   }
   function toAfter() {
     const r = game!.result();
@@ -307,7 +324,9 @@ export default function create(ctx: HostCtx): HostGame {
     const q = pads.get(p.who.id);
     if (!q) return { ...REST, help: true };
     const key = q.keys.shift();
-    return { ...REST, mx: q.x, mz: q.z, help: true, ...(key && { [key]: true }) };
+    const { mark } = q;
+    delete q.mark;
+    return { ...REST, mx: q.x, mz: q.z, help: true, ...(mark && { mark }), ...(key && { [key]: true }) };
   }
   function beat(left: number) {
     const n = Math.ceil(left);
@@ -435,7 +454,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown; o?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; o?: unknown; n?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const leads = id === ctx.leader();
       if (phase === 'lobby') {
@@ -473,6 +492,7 @@ export default function create(ctx: HostCtx): HostGame {
         const s = cleanStick(d);
         if (s) [p.x, p.z] = s;
       }
+      if (m.t === 'mark' && Number.isInteger(m.n) && (m.n as number) >= 1 && (m.n as number) <= 10) p.mark = m.n as number;
       if (m.t === 'key' && KEYS.includes(m.b as Key) && p.keys.length < 8) p.keys.push(m.b as Key);
     },
     playersChanged() {

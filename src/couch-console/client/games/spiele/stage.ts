@@ -276,7 +276,7 @@ export class Stage {
       const gone = !!show.hidden?.(p);
       f.group.visible = !gone;
       this.tags[i]!.el.hidden = gone || !p.who.name;
-      if (this.discs[i]) this.discs[i]!.visible = !gone && !!p.who.name;
+      if (this.discs[i]) this.discs[i]!.visible = !gone && !!p.who.name && (show.disc?.(p) ?? true);
       if (gone) return;
       // Stars fly around the head of whoever is dizzy.
       f.update(show.dizzy?.(p) ? { body: p.body, heading: p.heading, who: p.who, act: null, state: 'ko' } : p, DEEP, dt, this.time, part);

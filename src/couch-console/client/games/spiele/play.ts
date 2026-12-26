@@ -36,6 +36,8 @@ export interface Input {
   extra: boolean;
   /** Leave walking to the game when the stick is not touched. */
   help: boolean;
+  /** A mark from the jury, 1 to 10. */
+  mark?: number;
 }
 export const REST: Input = { mx: 0, mz: 0, main: false, mainUp: false, second: false, secondUp: false, extra: false, help: false };
 
@@ -88,12 +90,16 @@ export interface Says {
   loud: boolean;
   /** The main button shines. */
   glow: boolean;
+  /** The jury is asked: ten buttons instead. What was given, or 0. */
+  rate?: number;
 }
 /** What is at the top of the big screen. */
 export interface Board {
   score: [number, number] | null;
   clock: number | null;
   note: string;
+  /** How far down the mountain everyone is, in percent. */
+  way?: { color: number; at: number }[];
 }
 export interface Result {
   /** Which team has won, or null where everyone is on their own. */

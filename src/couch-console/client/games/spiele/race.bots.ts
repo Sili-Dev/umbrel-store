@@ -1,10 +1,10 @@
 import { clamp, REST, type Input, type Level } from './play.ts';
-import { HALF, LONG, middle, type Race, type Rider, RAMP, STUNT } from './race.ts';
+import { HALF, LONG, middle, type Race, type Rider, RAMP, steep, STUNT } from './race.ts';
 
 const SKILL = [
-  { tuck: 0.1, see: 9, push: 0.5, hard: 0.2, hop: 0.35, stunt: 0.3, extra: 0.25, wobble: 1.6 },
-  { tuck: 0.55, see: 13, push: 1.1, hard: 0.4, hop: 0.65, stunt: 0.6, extra: 0.6, wobble: 0.8 },
-  { tuck: 0.95, see: 17, push: 2.2, hard: 0.6, hop: 0.9, stunt: 0.9, extra: 1.4, wobble: 0.3 },
+  { tuck: 0.1, see: 9, pedal: 0.25, hop: 0.35, stunt: 0.3, extra: 0.25, wobble: 1.6 },
+  { tuck: 0.55, see: 13, pedal: 0.6, hop: 0.65, stunt: 0.6, extra: 0.6, wobble: 0.8 },
+  { tuck: 0.95, see: 17, pedal: 0.95, hop: 0.9, stunt: 0.9, extra: 1.4, wobble: 0.3 },
 ] as const;
 
 /** A computer on the mountain. It presses the same buttons as people. */
@@ -13,7 +13,7 @@ export function brain(rng: () => number, level: Level) {
   let was = 0;
   let lane = 0;
   let think = 0;
-  let goal = -1;
+  let rest = 0;
   let tuck = false;
   let feat: unknown = null;
   let leap = false;
@@ -48,7 +48,7 @@ export function brain(rng: () => number, level: Level) {
     }
     const want = middle(p.s + 5) + lane;
     out.mx = clamp((want - p.x) * 0.55 - p.vx * 0.05, -1, 1) * (p.dizzy > 0 && rng() > 0.3 ? -1 : 1);
-    if (tuck && p.power === null && Math.abs(out.mx) < 0.7) out.mz = -1;
+    if (tuck && steep(p.s) > 0.4 && Math.abs(out.mx) < 0.7) out.mz = -1;
     if (p.trick) return out;
 
     if (!p.ground) {
@@ -80,17 +80,15 @@ export function brain(rng: () => number, level: Level) {
       const kind = p.char.special;
       if (place > 1 || kind === 'pups') out.extra = true;
     }
-    const foe = g.near(p, 0, 2.4);
-    if (p.power !== null) {
-      if ((foe && g.load(p) > goal) || p.power > 1.8 || goal < 0) out.mainUp = true;
-      if (foe) out.mx = clamp((foe.x - p.x) * 0.5, -1, 1);
-      return out;
-    }
-    if (foe && !p.lock && now(k.push * 1.6)) {
-      out.main = true;
-      out.mx = Math.sign(foe.x - p.x);
-      goal = rng() < k.hard ? 0.5 + rng() * 0.4 : -1;
-    }
+    // Pedal where it is flat, and stop before the breath is gone.
+    rest -= dt;
+    const even = steep(p.s) < 0.45 || p.s > LONG - 60;
+    if (p.held) {
+      if (p.breath < 0.12 * k.pedal || !even) {
+        out.mainUp = true;
+        rest = 1 + (1 - k.pedal) * 3;
+      }
+    } else if (even && rest < 0 && p.breath > 0.45 && now(k.pedal * 6)) out.main = true;
     return out;
   };
 }

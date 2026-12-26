@@ -5,7 +5,7 @@
 
 ## Gewünscht (vom Auftraggeber entschieden)
 - Viele kleine Sportarten, davor Abstimmung am Handy. Jede Stimme ist ein Los, der Zufall zieht eines.
-- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren, Biken, Turmspringen, dann Sumo und Bobrennen (Skispringen spielt sich zu ähnlich wie Turmspringen).
+- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren (seit 0.16.0 Freestyle-Ski), Biken, Turmspringen, dann Sumo und Bobrennen (Skispringen spielt sich zu ähnlich wie Turmspringen).
 - Stil: die Tiere aus dem Wabbel-Wrestling. Steuerung mit Laufhilfe. Der richtige Moment zählt.
 - Pannen gibt es in jeder Sportart, in der Lobby abschaltbar. Das Eishockeyfeld wird größer als im Entwurf.
 
@@ -62,14 +62,26 @@
 - Drei Treffer: sieben Sekunden Schneemann, Teamkameraden tauen einen in einer Sekunde auf. Schneemauern brechen mit der Zeit.
 - **Pannen:** Schneesturm, Riesenkugel, lebender Schneemann.
 
-## Skifahren und Biken (seit 0.13.0, auf Wunsch)
+## Biken (seit 0.13.0, seit 0.16.0 neu)
 
-- Alle gleichzeitig auf einem Bild den Berg hinunter, knapp eine Minute, jeder für sich. Computer füllen auf sechs auf. Wer zuerst im Ziel ist, gewinnt; Abwürfe zählen für die Glanzleistung.
-- **Schubsen:** tippen drückt zur Seite, halten und loslassen schlägt zu; voll geladen fällt jeder. Schubsen beide gleichzeitig, prallen sie ab. Wer nach einem Schubser in einen Felsen fährt, zählt als Abwurf.
-- **Sprung:** über Hindernisse, an der Schanze kurz vor der Kante höher. In der Luft Salto (0,62 s je Drehung, wer nicht fertig wird, stürzt).
-- **Stick:** lenkt, nach oben klein machen (schneller, lenkt schlechter), nach unten bremsen. Wer weiter hinten ist, hat Rückenwind; niemand fällt mehr als 17 m zurück, damit alle im Bild bleiben.
-- **Pannen:** Kühe, Riesenschneeball oder Felsbrocken, Sturmböen.
-- Technik: `race.ts` für beide. Die Welt fährt unter den Tieren durch, sie selbst bleiben nah am Nullpunkt (Schatten, Körperphysik).
+- Alle gleichzeitig vom Gipfel ins Dorf, gut eine Minute, jeder für sich. Computer füllen auf sechs auf. Wer zuerst im Ziel ist, gewinnt.
+- Vom Auftraggeber entschieden: Es soll wirklich wie ein Berg aussehen. Schlagen gibt es nicht mehr, wer sich berührt, schiebt sich nur leicht weg. Wer hinten ist, hat Rückenwind; niemand fällt mehr als 17 m zurück, damit alle im Bild bleiben.
+- **Treten:** halten macht schneller, am meisten wo es flach ist (`steep`), und kostet Puste. Leer gefahren ist man kurz außer Puste.
+- **Sprung:** über Hindernisse, an der Schanze kurz vor der Kante höher. In der Luft wird aus Treten ein Salto (0,62 s je Drehung, wer nicht fertig wird, stürzt).
+- **Stick:** lenkt, nach oben klein machen (lohnt sich, wo es steil ist), nach unten bremsen.
+- **Pannen:** Kühe, Felsbrocken, Sturmböen.
+- **Bild:** Gipfelkreuz, Wolkenmeer, Almwiese, Wald, Dorf. `bend.ts` biegt den Boden nach vorn weg, dadurch sieht man über die Kuppe ins Tal, das beim Fahren näher kommt.
+- Technik: Die Welt fährt unter den Tieren durch, sie selbst bleiben nah am Nullpunkt (Schatten, Körperphysik).
+
+## Freestyle-Ski (seit 0.16.0, statt Skifahren)
+
+- Vom Auftraggeber entschieden: Schanzen und Grinds, einer nach dem anderen, zwei Läufe, der bessere zählt; die anderen werfen Schneebälle und sind danach die Jury.
+- Ein Lauf dauert gut 20 s. Computer füllen nicht auf, damit niemand auf sie wartet (allein oder zusammen: mindestens zwei Computer). Im zweiten Lauf fährt der Beste zuletzt.
+- **Schanze:** halten, an der Kante loslassen. **Luft:** Salto (halten), Dreher (Stick), Grab. Schief gelandet zählt der Trick nicht. Derselbe Trick noch einmal gibt die Hälfte.
+- **Schienen:** Box ×1 (geht von selbst), Schiene ×1,4 und Bogen ×1,8 (hinaufhüpfen), Balance mit dem Stick, Drehung auf der Schiene.
+- **Jury:** Noten von 1 bis 10 auf dem Handy, der Schnitt zählt doppelt (höchstens 20 Punkte). Das Publikum hat eine faire Stimme, damit zu zweit nicht der Gegner allein entscheidet.
+- **Schneebälle:** zwei bis vier je Lauf, je nachdem wie viele mitspielen. Sie bringen nur ins Wackeln; Ducken hilft. Im gleichen Team feuert man stattdessen an.
+- **Pannen:** Mondschnee, vereiste Schienen oder ein Yeti, für alle gleich im ganzen zweiten Lauf.
 
 ## Turmspringen (seit 0.14.0, auf Wunsch)
 
@@ -99,7 +111,7 @@
 - **Pannen:** Schneemänner auf der Bahn, eine Kufe bricht ab.
 
 ## Aufbau
-`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts`, `race.ts`, `dive.ts`, `sumo.ts`, `bob.ts` Regeln ·
+`evening.ts` Lose, Punkte, Teams · `play.ts` was alle Sportarten gemeinsam haben · `volley.ts`, `box.ts`, `hockey.ts`, `basket.ts`, `snow.ts`, `race.ts`, `freestyle.ts`, `dive.ts`, `sumo.ts`, `bob.ts` Regeln ·
 `moves.ts` Haltungen · `stage.ts` Bild, `show.ts` was ein Ort dafür liefert. Regeln ohne DOM, damit sie testbar sind.
 
 - Neue Sportart: Regeln (`Game` aus `play.ts`), Computer (`*.bots.ts`) und Ort (`*.show.ts`), zusammen eingetragen in `kits.ts`; dazu Texte in `sports.ts`, Musik in `tunes.ts`, Geräusche in `noises.ts`.

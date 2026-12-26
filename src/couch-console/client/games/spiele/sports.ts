@@ -11,6 +11,8 @@ export interface Sport {
   single: boolean;
   /** Computers fill up to so many, however few people there are. */
   field?: number;
+  /** One after another: computers only fill up a team that would be empty. */
+  turns?: boolean;
   /** What stands on the stick, if it is not walking. */
   stick?: string;
   /** Explained in a few lines before it starts. */
@@ -67,22 +69,23 @@ export const SPORTS: Sport[] = [
     legs: 'Nach drei Treffern bist du ein Schneemann. Stell dich zu Schneemännern aus deinem Team, um sie aufzutauen.',
   },
   {
-    id: 'ski', name: 'Skifahren', season: 'Winter', hex: '#8fe6ef', ready: true, single: true, field: 6, stick: 'Lenken',
+    id: 'ski', name: 'Freestyle-Ski', season: 'Winter', hex: '#8fe6ef', ready: true, single: true, turns: true, stick: 'Lenken und drehen',
     how: [
-      ['Schubsen', 'Tippen schubst, wer neben dir fährt. Halten holt aus: Ein voller Schlag wirft jeden um!'],
-      ['Sprung', 'Über Felsen hinweg. Kurz vor der Kante einer Schanze springst du höher.'],
-      ['Schubsen in der Luft', 'Salto! Fertig gedreht gibt er Schwung, zu spät tut er weh.'],
+      ['Schwung holen', 'Vor der Schanze halten und genau an der roten Kante loslassen.'],
+      ['In der Luft', 'Salto halten dreht dich über Kopf, der Stick dreht dich im Kreis, und mit dem Grab greifst du an den Ski. Lande gerade!'],
+      ['Schienen', 'Hüpf hinauf und halte mit dem Stick die Balance. Schwere Schienen zählen mehr.'],
+      ['Im Sessellift', 'Wirf Schneebälle auf den, der fährt. Danach gibst du eine Note.'],
     ],
-    legs: 'Stick nach oben: klein machen, das ist schneller. Tore geben Schwung. Alle fahren gleichzeitig, wer zuerst unten ist, gewinnt.',
+    legs: 'Einer nach dem anderen, jeder zweimal, der bessere Lauf zählt. Derselbe Trick noch einmal gibt nur halbe Punkte.',
   },
   {
     id: 'bike', name: 'Biken', season: 'Sommer', hex: '#f3b9d2', ready: true, single: true, field: 6, stick: 'Lenken',
     how: [
-      ['Schubsen', 'Tippen schubst, wer neben dir fährt. Halten holt aus: Ein voller Schlag wirft jeden um!'],
+      ['Treten', 'Halten macht dich schnell, vor allem wo es flach ist. Aber es kostet Puste!'],
       ['Sprung', 'Über Steine und Baumstümpfe hinweg. Kurz vor der Kante einer Schanze springst du höher.'],
-      ['Schubsen in der Luft', 'Salto! Fertig gedreht gibt er Schwung, zu spät tut er weh.'],
+      ['Treten in der Luft', 'Salto! Fertig gedreht gibt er Schwung, zu spät tut er weh.'],
     ],
-    legs: 'Stick nach oben: klein machen, das ist schneller. Tore geben Schwung. Alle fahren gleichzeitig, wer zuerst unten ist, gewinnt.',
+    legs: 'Vom Gipfel bis ins Dorf, alle gleichzeitig. Bergab Stick nach oben: klein machen, das ist schneller. Tore geben Schwung und Puste. Wer zuerst unten ist, gewinnt.',
   },
   {
     id: 'dive', name: 'Turmspringen', season: 'Sommer', hex: '#8fdcb8', ready: true, single: true, field: 6, stick: 'Balance',
@@ -116,58 +119,58 @@ export const SPORTS: Sport[] = [
 /** What each animal can do in each sport, in the order of CHARS. */
 export const EXTRAS: (Record<SportId, string> & { name: Record<SportId, string> })[] = [
   {
-    name: { volley: 'Zungenrettung', boxen: 'Zungenzug', hockey: 'Puckzunge', basket: 'Schnappzunge', snow: 'Kaltmacher', ski: 'Skilift-Zunge', bike: 'Zungenschlepper', dive: 'Zungenbungee', sumo: 'Zungenschleuder', bob: 'Schleppzunge' },
+    name: { volley: 'Zungenrettung', boxen: 'Zungenzug', hockey: 'Puckzunge', basket: 'Schnappzunge', snow: 'Kaltmacher', ski: 'Zungensprung', bike: 'Zungenschlepper', dive: 'Zungenbungee', sumo: 'Zungenschleuder', bob: 'Schleppzunge' },
     volley: 'Deine Zunge holt den Ball, auch wenn er schon verloren ist.', boxen: 'Deine Zunge zieht den anderen heran und reißt die Deckung weg.', hockey: 'Deine Zunge schnappt den Puck von weitem.', basket: 'Deine Zunge angelt den Ball aus fremden Händen.', snow: 'Deine Zunge zieht jemanden zu dir und verpasst ihm eine Ladung Schnee.',
-    ski: 'Deine Zunge zieht dich am Vordermann vorbei.', bike: 'Deine Zunge zieht dich am Vordermann vorbei.',
+    ski: 'Deine Zunge zieht dich in der Luft noch einmal hoch.', bike: 'Deine Zunge zieht dich am Vordermann vorbei.',
     dive: 'Deine Zunge zieht dich in der Luft noch einmal hoch.',
     sumo: 'Deine Zunge packt jemanden und schleudert ihn an dir vorbei.', bob: 'Deine Zunge zieht euch nach vorn und bremst die anderen.',
   },
   {
-    name: { volley: 'Rammball', boxen: 'Sturmlauf', hockey: 'Schneepflug', basket: 'Durchmarsch', snow: 'Schneewalze', ski: 'Lawinen-Rumms', bike: 'Bulldozer', dive: 'Brettbeben', sumo: 'Dampfwalze', bob: 'Rammbob' },
+    name: { volley: 'Rammball', boxen: 'Sturmlauf', hockey: 'Schneepflug', basket: 'Durchmarsch', snow: 'Schneewalze', ski: 'Standfest', bike: 'Bulldozer', dive: 'Brettbeben', sumo: 'Dampfwalze', bob: 'Rammbob' },
     volley: 'Dein nächster Ball übers Netz wirft um, wer ihn nicht perfekt annimmt.', boxen: 'Du rennst los und schleuderst den anderen in die Seile.', hockey: 'Du pflügst übers Eis und fegst alle Gegner weg.', basket: 'Du rennst alle um und nimmst den Ball mit.', snow: 'Du walzt durch Gegner und Schneemauern.',
-    ski: 'Du rast los und wirfst alle um.', bike: 'Du rast los und wirfst alle um.',
+    ski: 'Eine Weile wirft dich nichts um: kein Schneeball, keine Schiene, keine schiefe Landung.', bike: 'Du rast los und schiebst alle zur Seite.',
     dive: 'Du stampfst aufs Brett, und alle anderen wackeln.',
     sumo: 'Du stürmst los und schiebst alle vor dir her.', bob: 'Euer Bob stürmt los und wirft den anderen um.',
   },
   {
-    name: { volley: 'Fuchsfinte', boxen: 'Fuchstrick', hockey: 'Doppelpuck', basket: 'Fuchssprung', snow: 'Hinterhalt', ski: 'Fuchstausch', bike: 'Reifentausch', dive: 'Jurytrick', sumo: 'Platztausch', bob: 'Bobtausch' },
+    name: { volley: 'Fuchsfinte', boxen: 'Fuchstrick', hockey: 'Doppelpuck', basket: 'Fuchssprung', snow: 'Hinterhalt', ski: 'Jurytrick', bike: 'Reifentausch', dive: 'Jurytrick', sumo: 'Platztausch', bob: 'Bobtausch' },
     volley: 'Der Ring zeigt den anderen erst die falsche Stelle.', boxen: 'Puff! Du stehst plötzlich hinter dem anderen.', hockey: 'Bei deinem nächsten Schuss fliegen zwei Pucks. Nur einer ist echt.', basket: 'Puff! Mit Ball stehst du plötzlich am Korb, ohne Ball hinter dem, der ihn hat.', snow: 'Puff! Du stehst hinter jemandem und triffst perfekt.',
-    ski: 'Puff! Du tauschst den Platz mit dem, der vor dir fährt.', bike: 'Puff! Du tauschst den Platz mit dem, der vor dir fährt.',
+    ski: 'Dein nächster Trick zählt doppelt.', bike: 'Puff! Du tauschst den Platz mit dem, der vor dir fährt.',
     dive: 'Die Jury hält deinen Sprung für viel schwieriger.',
     sumo: 'Puff! Du tauschst den Platz mit dem, der am besten steht.', bob: 'Puff! Ihr tauscht den Platz mit dem Bob vor euch.',
   },
   {
-    name: { volley: 'Sandtaucher', boxen: 'Ringtaucher', hockey: 'Eistaucher', basket: 'Straßenhai', snow: 'Schneehai', ski: 'Tiefschneehai', bike: 'Erdhai', dive: 'Haifischsprung', sumo: 'Ringhai', bob: 'Haifischkufen' },
+    name: { volley: 'Sandtaucher', boxen: 'Ringtaucher', hockey: 'Eistaucher', basket: 'Straßenhai', snow: 'Schneehai', ski: 'Haifischlandung', bike: 'Erdhai', dive: 'Haifischsprung', sumo: 'Ringhai', bob: 'Haifischkufen' },
     volley: 'Du tauchst durch den Sand zum Ball und spielst ihn perfekt.', boxen: 'Du tauchst ab und kommst mit einem Kinnhaken wieder hoch.', hockey: 'Du schwimmst unter dem Eis. Niemand kann dich aufhalten.', basket: 'Du tauchst unter dem Platz durch. Niemand kann dich aufhalten.', snow: 'Du schwimmst unter dem Schnee und tauchst unter jemandem auf.',
-    ski: 'Du tauchst schnell unter allem hindurch.', bike: 'Du tauchst schnell unter allem hindurch.',
+    ski: 'Du landest perfekt, egal wie schief du bist.', bike: 'Du tauchst schnell unter allem hindurch.',
     dive: 'Du tauchst perfekt ein, egal wie schief du bist.',
     sumo: 'Du tauchst unter jemandem auf und wirfst ihn um.', bob: 'Euer Bob liegt wie auf Schienen und kann nicht kippen.',
   },
   {
-    name: { volley: 'Stinkball', boxen: 'Stinkbombe', hockey: 'Stinktor', basket: 'Stinkkorb', snow: 'Stinkschnee', ski: 'Pupsantrieb', bike: 'Auspuff', dive: 'Raketenpups', sumo: 'Stinkbombe', bob: 'Pupsantrieb' },
+    name: { volley: 'Stinkball', boxen: 'Stinkbombe', hockey: 'Stinktor', basket: 'Stinkkorb', snow: 'Stinkschnee', ski: 'Raketenpups', bike: 'Auspuff', dive: 'Raketenpups', sumo: 'Stinkbombe', bob: 'Pupsantrieb' },
     volley: 'Eine Wolke verdeckt den anderen den Ring.', boxen: 'Der andere läuft eine Weile verkehrt herum.', hockey: 'Eine Wolke vor dem Tor: Der Torwart sieht nichts mehr.', basket: 'Eine Wolke um euren Korb: Die anderen treffen kaum noch.', snow: 'Wer in der Wolke steht, läuft verkehrt herum und kann nicht werfen.',
-    ski: 'Schub für dich, Stinkwolken für alle hinter dir.', bike: 'Schub für dich, Stinkwolken für alle hinter dir.',
+    ski: 'Ein Pups schiebt dich hoch und dreht dich schneller.', bike: 'Schub für dich, Stinkwolken für alle hinter dir.',
     dive: 'Ein Pups schiebt dich hoch und dreht dich schneller.',
     sumo: 'Der Pups schiebt alle weg, und in der Wolke läuft jeder verkehrt herum.', bob: 'Schub für euch, Stinkwolken für die anderen.',
   },
   {
-    name: { volley: 'Rüsselkanone', boxen: 'Rüsseldusche', hockey: 'Rüsselkanone', basket: 'Rüsselwurf', snow: 'Schneekanone', ski: 'Schneekanone', bike: 'Hochdruckreiniger', dive: 'Rüsseldusche', sumo: 'Rüsseldusche', bob: 'Glatteis' },
+    name: { volley: 'Rüsselkanone', boxen: 'Rüsseldusche', hockey: 'Rüsselkanone', basket: 'Rüsselwurf', snow: 'Schneekanone', ski: 'Rüsseldusche', bike: 'Hochdruckreiniger', dive: 'Rüsseldusche', sumo: 'Rüsseldusche', bob: 'Glatteis' },
     volley: 'Du saugst den Ball an und schießt ihn übers Netz.', boxen: 'Ein Wasserstrahl drückt den anderen in die Seile und nimmt ihm die Puste.', hockey: 'Du saugst den Puck an und schießt sofort perfekt.', basket: 'Dein Rüssel trifft von überall.', snow: 'Dein Rüssel schießt acht Schneebälle auf einmal.',
-    ski: 'Dein Wasserstrahl spritzt alle vor dir zur Seite.', bike: 'Dein Wasserstrahl spritzt alle vor dir zur Seite.',
+    ski: 'Du spritzt den Sessellift nass. Eine Weile kann niemand werfen.', bike: 'Dein Wasserstrahl spritzt alle vor dir zur Seite.',
     dive: 'Dein Wasserstrahl bringt alle in der Nähe ins Wackeln.',
     sumo: 'Dein Wasserstrahl spült die anderen aus dem Ring.', bob: 'Dein Wasserstrahl bringt den anderen Bob ins Rutschen.',
   },
   {
     name: { volley: 'Flatterschlag', boxen: 'Flatterfäuste', hockey: 'Flatterflug', basket: 'Flatterdunk', snow: 'Bombenhuhn', ski: 'Skiflug', bike: 'Flugrad', dive: 'Flattersprung', sumo: 'Hühnerbombe', bob: 'Flugbob' },
     volley: 'Du bleibst in der Luft stehen und schmetterst perfekt.', boxen: 'Vier schnelle Treffer hintereinander.', hockey: 'Du fliegst mit dem Puck über alle hinweg.', basket: 'Du flatterst von weit weg bis zum Korb und dunkst.', snow: 'Du flatterst hoch und lässt Schneebälle regnen.',
-    ski: 'Du fliegst über alles hinweg.', bike: 'Du fliegst über alles hinweg.',
+    ski: 'Du fliegst viel länger und hast mehr Zeit für Tricks.', bike: 'Du fliegst über alles hinweg.',
     dive: 'Du flatterst und hast viel mehr Zeit für Tricks.',
     sumo: 'Du flatterst hoch und plumpst auf die anderen. Rettet dich sogar, wenn du schon fällst!', bob: 'Euer Bob fliegt ein Stück und kann nicht umkippen.',
   },
   {
-    name: { volley: 'Bauchrutscher', boxen: 'Bauchrutscher', hockey: 'Bauchrutscher', basket: 'Bauchrutscher', snow: 'Bauchrutscher', ski: 'Bauchrakete', bike: 'Bauchrakete', dive: 'Doppelschraube', sumo: 'Bauchrutscher', bob: 'Pinguinschub' },
+    name: { volley: 'Bauchrutscher', boxen: 'Bauchrutscher', hockey: 'Bauchrutscher', basket: 'Bauchrutscher', snow: 'Bauchrutscher', ski: 'Pinguinkreisel', bike: 'Bauchrakete', dive: 'Doppelschraube', sumo: 'Bauchrutscher', bob: 'Pinguinschub' },
     volley: 'Du rutschst zum Ball und rettest ihn.', boxen: 'Du rutschst dem anderen die Beine weg und triffst danach doppelt.', hockey: 'Du rutschst durch die Gegner hindurch und wirfst sie um.', basket: 'Du rutschst allen die Beine weg.', snow: 'Du rutschst durch die anderen und seifst sie ein.',
-    ski: 'Du rutschst auf dem Bauch allen davon und reißt sie um.', bike: 'Du rutschst auf dem Bauch allen davon und reißt sie um.',
+    ski: 'Du drehst dich blitzschnell im Kreis.', bike: 'Du rutschst auf dem Bauch allen davon und schiebst sie zur Seite.',
     dive: 'Zwei blitzschnelle Schrauben auf einmal.',
     sumo: 'Du rutschst los und wirfst alle um.', bob: 'Du schiebst euren Bob mit voller Kraft an.',
   },

@@ -183,34 +183,65 @@ for (const [sport, key, shot1] of [['Basketball', 'Klauen', 'basket'], ['Schneeb
   await shot(host, `spiele-${shot1}`); await shot(anna, `phone-spiele-${shot1}`);
 });
 
-for (const [sport, id] of [['Skifahren', 'ski'], ['Biken', 'bike']] as const) test(`${sport}: two people and four computers race down the mountain`, async ({ browser }) => {
+test('biking: two people and four computers race from the summit to the village', async ({ browser }) => {
   test.setTimeout(420_000);
   const host = await openHost(browser);
   const anna = await join(browser, 'Anna', true);
   const ben = await join(browser, 'Ben');
   await open(anna);
-  await vote(sport, [anna, ben]);
+  await vote('Biken', [anna, ben]);
   await expect(host.locator('.squad')).toContainText('Alle gegen alle', { timeout: 40_000 });
   await expect(host.locator('.arena .name')).toHaveCount(6);
-  await shot(host, `spiele-${id}-how`);
+  await shot(host, 'spiele-bike-how');
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
-  await expect(host.locator('.board')).toContainText(/Noch 9\d\d m/, { timeout: 60_000 });
+  await expect(host.locator('.board')).toContainText(/Noch 1?\d\d\d m/, { timeout: 60_000 });
+  await expect(host.locator('.hill i')).toHaveCount(6);
   await expect(ben.locator('.hint')).toContainText(/Platz \d von 6/, { timeout: 60_000 });
-  await shot(host, `spiele-${id}`); await shot(ben, `phone-spiele-${id}`);
-  // A push, a fall or a jump ends the wind-up, so she may need more than one try.
-  await expect(async () => {
-    await anna.locator('.hit').dispatchEvent('pointerdown');
-    try {
-      await expect(anna.getByRole('button', { name: 'Zuschlagen!' })).toBeVisible({ timeout: 2_000 });
-    } finally {
-      await anna.locator('.hit').dispatchEvent('pointerup');
-    }
-  }).toPass({ timeout: 60_000 });
+  await expect(anna.getByRole('button', { name: 'Treten' })).toBeVisible();
+  // Whoever pedals all the time is out of breath.
+  await anna.locator('.hit').dispatchEvent('pointerdown');
+  await expect(anna.locator('.hint')).toContainText('Außer Puste', { timeout: 90_000 });
+  await anna.locator('.hit').dispatchEvent('pointerup');
+  await shot(host, 'spiele-bike'); await shot(ben, 'phone-spiele-bike');
   await host.setViewportSize({ width: 480, height: 270 });
   await expect(host.locator('.ranks span')).toHaveCount(2, { timeout: 300_000 });
   await host.setViewportSize({ width: 1280, height: 720 });
   await expect(ben.getByText(/\d\. im Ziel/)).toBeVisible();
-  await shot(host, `spiele-${id}-after`);
+  await shot(host, 'spiele-bike-after');
+});
+
+test('freestyle: one rides, the other one throws snowballs and gives a mark', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await vote('Freestyle-Ski', [anna, ben]);
+  await expect(host.locator('.squad')).toContainText('Alle gegen alle', { timeout: 40_000 });
+  // Nobody has to wait for computers.
+  await expect(host.locator('.arena .name')).toHaveCount(2);
+  await shot(host, 'spiele-ski-how');
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.board')).toContainText(/(Anna|Ben) beginnt/, { timeout: 60_000 });
+  const first = (await host.locator('.board').textContent())!.includes('Anna beginnt') ? 'Anna' : 'Ben';
+  const [rider, juror] = first === 'Anna' ? [anna, ben] : [ben, anna];
+  await expect(juror.getByRole('button', { name: 'Schneeball ●●●●' })).toBeVisible({ timeout: 60_000 });
+  await expect(async () => {
+    await juror.locator('.hit').dispatchEvent('pointerdown');
+    await juror.locator('.hit').dispatchEvent('pointerup');
+    await expect(juror.getByRole('button', { name: 'Schneeball ●●●●' })).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 60_000 });
+  await shot(host, 'spiele-ski'); await shot(rider, 'phone-spiele-ski'); await shot(juror, 'phone-spiele-ski-lift');
+  await host.setViewportSize({ width: 480, height: 270 });
+  const note = juror.getByRole('group', { name: 'Note' });
+  await expect(note).toBeVisible({ timeout: 200_000 });
+  await expect(rider.getByRole('group', { name: 'Note' })).toBeHidden();
+  await shot(juror, 'phone-spiele-ski-jury');
+  await note.getByRole('button', { name: '8' }).click();
+  await expect(host.locator('.label.note:visible')).toHaveText('8', { timeout: 30_000 });
+  await expect(host.locator('.board')).toContainText(new RegExp(`${first}: \\d+ \\+ \\d+ = \\d+ Punkte`), { timeout: 30_000 });
+  // Then it is the other one's turn.
+  await expect(rider.getByRole('button', { name: /Schneeball/ })).toBeVisible({ timeout: 60_000 });
 });
 
 test('diving: two people and four computers jump three times', async ({ browser }) => {
