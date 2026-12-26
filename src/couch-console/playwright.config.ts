@@ -7,6 +7,7 @@ const PORT = process.env.E2E_PORT ?? '3123';
 export default defineConfig({
   testDir: 'e2e',
   timeout: 90_000,
+  expect: { timeout: 15_000 }, // without a graphics card a phone waits seconds for the next picture
   outputDir: `test-results/${PORT}`,
   workers: 1, // one console, one room
   use: {

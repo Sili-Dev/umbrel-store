@@ -2,6 +2,7 @@ import type { GameInfo } from './types.ts';
 import drawCover from './draw/cover.svg';
 import heroesCover from './heroes/art/cover.webp';
 import kartCover from './kart/cover.svg';
+import kutterCover from './kutter/cover.svg';
 import spieleCover from './spiele/art/cover.webp';
 import wrestleCover from './wrestle/art/cover.webp';
 
@@ -55,6 +56,16 @@ export const GAMES: GameInfo[] = [
     cover: spieleCover,
     host: () => import('./spiele/host.ts'),
     phone: () => import('./spiele/phone.ts'),
+  },
+  {
+    id: 'kutter',
+    name: 'Kutter über Land',
+    tagline: 'Alle zusammen: Bringt einen alten Fischkutter auf Rädern über die Düne.',
+    min: 1,
+    max: 8,
+    cover: kutterCover,
+    host: () => import('./kutter/host.ts'),
+    phone: () => import('./kutter/phone.ts'),
   },
 ];
 
