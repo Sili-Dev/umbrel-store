@@ -1,0 +1,347 @@
+import { describe, expect, test } from 'vitest';
+import { awards, reviews } from '../client/games/huette/awards.ts';
+import { cleanOrder, FOOD, isSteak, LEVELS, MENUS, menuOf, partsOf, price, SOURCE, wrong, type Order } from '../client/games/huette/menu.ts';
+import { PLACES, survey } from '../client/games/huette/places.ts';
+import { order as think } from '../client/games/huette/guests.ts';
+import { assign, cleanStick, DT, partOf, REST, ROLES, Shift, SHIFT, state, type Input, type Player, type Role, type Station } from '../client/games/huette/sim.ts';
+import { seeded, who } from './huette.play.ts';
+
+const press = (o: Partial<Input>): Input => ({ ...REST, ...o });
+const shift = (place = 0, roles: Role[][] = [['prep'], ['cook'], ['service'], ['till']], seed = 3) => new Shift(PLACES[place]!, roles.map((r, i) => ({ who: { ...who(i), id: i + 1 }, roles: r })), seeded(seed));
+const run = (t: Shift, s: number, inputs: Input[] = []) => {
+  for (let i = 0; i < Math.round(s / DT); i++) t.step(DT, inputs);
+};
+/** Puts somebody next to a station, looking at it. */
+function stand(t: Shift, p: Player, s: Station) {
+  for (const [a, b] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
+    if (!t.mayStand(p, s.x + a, s.z + b)) continue;
+    Object.assign(p, { x: s.x + a, z: s.z + b, heading: Math.atan2(-b, -a), vx: 0, vz: 0 });
+    return s;
+  }
+  throw new Error('nowhere to stand');
+}
+const find = (t: Shift, kind: Station['kind'], f: (s: Station) => boolean = () => true) => t.stations.find((s) => s.kind === kind && f(s))!;
+const tap = (t: Shift, i: number, b: 'mainTap' | 'secondTap' = 'mainTap') => t.step(DT, t.players.map((_, k) => (k === i ? press({ [b]: true }) : REST)));
+const hold = (t: Shift, i: number, s: number) => run(t, s, t.players.map((_, k) => (k === i ? press({ second: true }) : REST)));
+/** One group that sits and wants this. */
+function sit(t: Shift, orders: Order[], kind: 'normal' | 'oma' = 'normal') {
+  run(t, 2);
+  const g = t.groups[0]!;
+  const table = t.tables[0]!;
+  g.guests = orders.map((o) => ({ ...g.guests[0]!, order: o, plate: [], got: null }));
+  Object.assign(g, { kind, table, state: 'order', t: 1, mood: 1 });
+  return { g, table };
+}
+
+describe('the places', () => {
+  test.each(PLACES.map((p, i) => [p.name, i] as const))('%s is closed, and everything can be reached', (_, i) => {
+    const p = PLACES[i]!;
+    const menu = MENUS[p.id];
+    expect(new Set(p.rows.map((r) => r.length)).size).toBe(1);
+    const g = survey(p, menu.food);
+    // Nobody walks out.
+    for (let x = 0; x < g.w; x++) for (const z of [0, g.d - 1]) expect(g.floor[z * g.w + x]).toBe(0);
+    for (let z = 0; z < g.d; z++) for (const x of [0, g.w - 1]) expect(g.floor[z * g.w + x]).toBe(0);
+    expect(new Set(g.spots.filter((s) => s.kind === 'crate').map((s) => s.food))).toEqual(new Set(menu.food));
+    const t = shift(i);
+    const near = (s: { x: number; z: number }, room: number, from: { x: number; z: number }) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => t.floorAt(s.x + a!, s.z + b!) === room && t.way(from, s.x + a!, s.z + b!, room === 2).left < 900);
+    const [cook, waiter] = [t.players[0]!, t.players[2]!];
+    for (const s of t.stations) {
+      const out = ['table', 'till', 'door', 'chute', 'hatch'].includes(s.kind);
+      if (out) expect(near(s, 2, waiter), `${s.kind} ${s.x},${s.z}`).toBe(true);
+      if (!out || s.kind === 'hatch') expect(near(s, 1, cook), `${s.kind} ${s.x},${s.z}`).toBe(true);
+    }
+    for (const k of ['crate', 'counter', 'board', 'sink', 'plates', 'bin', 'heat', 'hatch', 'chute', 'table', 'till', 'door'] as const) expect(t.stations.some((s) => s.kind === k), k).toBe(true);
+  });
+  test('every order can be made with what is there', () => {
+    for (const p of PLACES) {
+      const m = menuOf(p.id);
+      const t = new Shift(p, []);
+      for (const [dish, d] of m.dishes.entries()) for (const wish of [null, ...d.wishes]) for (const level of isSteak(d) ? LEVELS.map((l) => l.id) : [null]) {
+        const o = cleanOrder(m, { dish, wish, level });
+        expect(o).not.toBeNull();
+        const parts = partsOf(m, o!);
+        expect(parts.length).toBeGreaterThan(0);
+        expect(price(m, o!) % 50).toBe(0);
+        if (wish) expect(wrong(parts, partsOf(m, { ...o!, wish: null })), `${d.name} ${wish}`).toBe(1);
+        for (const x of parts) {
+          const f = SOURCE(x);
+          if (x === 'scharf') expect(find(t, 'sauce')).toBeTruthy();
+          else if (f === 'doener') expect(find(t, 'spit')).toBeTruthy();
+          else {
+            expect(m.food).toContain(f);
+            if (FOOD[f!].heat) expect(find(t, 'heat', (s) => s.heat === FOOD[f!].heat)).toBeTruthy();
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('jobs', () => {
+  test('from one to eight people every job is done', () => {
+    for (let a = 0; a < 4 ** 3; a++) for (let n = 1; n <= 3; n++) {
+      const want = Array.from({ length: n }, (_, i) => ROLES[Math.floor(a / 4 ** i) % 4]!);
+      const got = assign(want);
+      expect(new Set(got.flat())).toEqual(new Set(ROLES));
+      got.forEach((r, i) => expect(r[0]).toBe(want[i]));
+    }
+    expect(assign([])).toEqual([]);
+    expect(assign([...ROLES, ...ROLES]).every((r) => r.length === 1)).toBe(true);
+  });
+  test('who has a job in one room only stays there', () => {
+    const t = shift();
+    const [cook, waiter] = [t.players[1]!, t.players[2]!];
+    for (const dir of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (let k = 0; k < 8; k++) {
+      run(t, 0.5, t.players.map(() => press({ x: dir[0]!, z: dir[1]!, secondTap: true })));
+      expect(t.floorAt(cook.x, cook.z)).toBe(1);
+      expect(t.floorAt(waiter.x, waiter.z)).toBe(2);
+    }
+    const solo = shift(0, assign(['cook']));
+    expect(solo.both(solo.players[0]!)).toBe(true);
+  });
+  test('the stove does not chop and the waiter does not touch the till', () => {
+    const t = shift();
+    const [prep, cook, waiter] = t.players as [Player, Player, Player, Player];
+    stand(t, cook, find(t, 'crate'));
+    expect(t.offer(cook).main).toBe('–');
+    stand(t, prep, find(t, 'crate'));
+    expect(t.offer(prep).main).toBe('Fladenbrot');
+    run(t, 2);
+    stand(t, waiter, t.door());
+    expect(t.offer(waiter).main).toBe('–');
+  });
+});
+
+describe('kitchen', () => {
+  test('fetch, cut, fry, put on a plate, and out it goes', () => {
+    const t = shift();
+    const [prep, cook] = t.players as [Player, Player];
+    stand(t, prep, find(t, 'crate', (s) => s.food === 'kartoffel'));
+    tap(t, 0);
+    expect(prep.item?.k).toBe('kartoffel');
+    const board = stand(t, prep, find(t, 'board'));
+    tap(t, 0);
+    expect(board.item?.k).toBe('kartoffel');
+    hold(t, 0, 1.5);
+    expect(board.item!.cut).toBe(true);
+    tap(t, 0);
+    const potato = prep.item!;
+    [cook.item, prep.item] = [potato, null];
+    const pan = stand(t, cook, find(t, 'heat'));
+    tap(t, 1);
+    expect(pan.item).toBe(potato);
+    run(t, 6.5);
+    expect(partOf(potato)).toBe('pommes');
+    stand(t, cook, find(t, 'plates'));
+    tap(t, 1);
+    stand(t, cook, pan);
+    tap(t, 1);
+    expect(cook.item!.on).toEqual(['pommes']);
+    const hatch = stand(t, cook, find(t, 'hatch'));
+    tap(t, 1);
+    expect(hatch.item!.on).toEqual(['pommes']);
+    expect(t.plates()).toBe(9);
+  });
+  test('what stays on the heat turns black, then burns, and can be put out', () => {
+    const t = shift();
+    const pan = find(t, 'heat');
+    pan.item = { ...t.make('kartoffel'), cut: true };
+    run(t, 16);
+    expect(state(pan.item)).toBe('black');
+    run(t, 7);
+    expect(pan.fire).toBe(true);
+    stand(t, t.players[0]!, pan);
+    hold(t, 0, 2);
+    expect(pan.fire).toBe(false);
+    expect(pan.item).toBeNull();
+  });
+  test('a pizza gets its toppings before the oven, not after', () => {
+    const t = shift(1);
+    const cook = t.players[1]!;
+    const counter = stand(t, cook, find(t, 'counter'));
+    counter.item = { ...t.make('teig'), cut: true };
+    cook.item = { ...t.make('kaese'), cut: true };
+    tap(t, 1);
+    expect(counter.item.on).toEqual(['kaese']);
+    counter.item.heat = 9;
+    cook.item = { ...t.make('salami'), cut: true };
+    expect(t.offer(cook).main).toBe('–');
+    cook.item = t.make('teller');
+    t.clean--;
+    tap(t, 1);
+    expect([...cook.item!.on].sort()).toEqual(['kaese', 'teig']);
+  });
+  test('dough: caught twice it is done, missed it comes back from the ceiling', () => {
+    const t = shift(1);
+    const p = t.players[0]!;
+    const board = stand(t, p, find(t, 'board'));
+    board.item = t.make('teig');
+    for (let i = 0; i < 2; i++) {
+      tap(t, 0, 'secondTap');
+      // Too early does no harm.
+      tap(t, 0, 'secondTap');
+      run(t, 0.8);
+      expect(t.offer(p).second).toBe('Fangen!');
+      tap(t, 0, 'secondTap');
+    }
+    expect(board.item!.cut).toBe(true);
+    board.item = t.make('teig');
+    tap(t, 0, 'secondTap');
+    run(t, 1.4);
+    expect(board.item).toBeNull();
+    expect(t.ceiling).toHaveLength(1);
+    run(t, 12.5);
+    expect(p.stats.falls).toBe(1);
+    expect(t.ceiling).toHaveLength(0);
+  });
+  test('the mad spit throws meat until somebody holds it', () => {
+    const t = shift();
+    const spit = find(t, 'spit');
+    spit.mad = 13;
+    run(t, 2);
+    expect(t.events.some((e) => e.kind === 'meat')).toBe(true);
+    stand(t, t.players[1]!, spit);
+    t.players[1]!.down = 0;
+    for (let i = 0; i < 40 && spit.mad > 0; i++) hold(t, 1, 0.25);
+    expect(spit.mad).toBe(0);
+  });
+});
+
+describe('guests', () => {
+  const doener: Order = { dish: 0, wish: 'scharf', level: null };
+  test('come in, are seated, and raise their hand', () => {
+    const t = shift();
+    const till = t.players[3]!;
+    run(t, 5);
+    const g = t.groups[0]!;
+    stand(t, till, t.door());
+    tap(t, 3);
+    expect(till.lead).toBe(g);
+    const table = stand(t, till, t.tables[0]!);
+    tap(t, 3);
+    expect(g.table).toBe(table);
+    run(t, 12);
+    expect(g.state).toBe('order');
+  });
+  test('right, nearly and wrong', () => {
+    for (const [on, got, holds] of [[['brot', 'doener', 'salat', 'scharf'], 'right', false], [['brot', 'doener', 'salat'], 'nearly', false], [['pommes'], null, true]] as const) {
+      const t = shift();
+      const { g, table } = sit(t, [doener]);
+      const p = t.players[2]!;
+      stand(t, p, table);
+      tap(t, 2, 'secondTap');
+      expect(p.mode?.k).toBe('order');
+      // Nonsense changes nothing.
+      for (const d of [null, 'x', {}, { dish: 9 }, { dish: 0, wish: 'ananas' }, { dish: 0, level: 'rare' }, { dish: 0.5 }]) expect(t.type(p, d)).toBe(false);
+      expect(t.type(p, { dish: 0, wish: null, level: null })).toBe(true);
+      expect(p.stats.typos).toBe(1);
+      expect(g.state).toBe('wait');
+      // Asked again and put right.
+      tap(t, 2, 'secondTap');
+      t.type(p, doener);
+      expect(t.tickets).toHaveLength(1);
+      expect(t.tickets[0]!.parts).toContain('scharf');
+      t.clean--;
+      p.item = { ...t.make('teller'), on: [...on] };
+      tap(t, 2);
+      expect(g.guests[0]!.got).toBe(got);
+      expect(!!p.item).toBe(holds);
+      expect(t.plates()).toBe(9);
+      if (!holds) expect(g.state).toBe('eat');
+    }
+  });
+  test('change: right, too little, too much', () => {
+    const t = shift();
+    const p = t.players[3]!;
+    const pay = (kind: 'normal' | 'oma' = 'normal') => {
+      const { g } = sit(t, [doener], kind);
+      Object.assign(g, { state: 'pay', table: null, t: 1, bill: 750, given: 1000 });
+      Object.assign(p, { mode: { k: 'cash', group: g } });
+      return g;
+    };
+    const g = pay();
+    for (const c of [NaN, -5, '250', 2.5, 1e9, null]) expect(t.change(p, c)).toBe(false);
+    expect(t.change(p, 200)).toBe(true);
+    expect(p.mode).not.toBeNull();
+    expect(g.mood).toBeLessThan(0.85);
+    t.change(p, 250);
+    // Cheated guests give no tip.
+    expect(t.money).toBe(750);
+    t.groups = [];
+    t.money = 0;
+    const h = shift(0, undefined, 9);
+    const q = h.players[3]!;
+    const { g: g2 } = sit(h, [doener]);
+    Object.assign(g2, { state: 'pay', table: null, bill: 750, given: 2000 });
+    q.mode = { k: 'cash', group: g2 };
+    h.change(q, 1750);
+    expect(h.money).toBe(250);
+    expect(h.past).toContain(g2);
+  });
+  test('what they give is always more than the bill, granny gets round money back', () => {
+    const rng = seeded(4);
+    for (let bill = 350; bill < 5000; bill += 50) for (const k of ['normal', 'oma'] as const) {
+      const given = think.given(bill, k, rng);
+      expect(given).toBeGreaterThan(bill);
+      if (k === 'oma') expect((given - bill) % 500).toBe(0);
+    }
+  });
+  test('who waits too long leaves, and the forms close', () => {
+    const t = shift();
+    const { g, table } = sit(t, [doener]);
+    const p = t.players[2]!;
+    stand(t, p, table);
+    tap(t, 2, 'secondTap');
+    g.mood = 0.001;
+    run(t, 0.2);
+    expect(p.mode).toBeNull();
+    expect(g.state).toBe('leave');
+    expect(t.past.filter((x) => x === g)).toHaveLength(1);
+    expect(t.type(p, doener)).toBe(false);
+    run(t, 17);
+    expect(t.groups).not.toContain(g);
+  });
+  test('who leads guests and goes away sends them back to the door', () => {
+    const t = shift();
+    run(t, 5);
+    const g = t.groups[0]!;
+    stand(t, t.players[3]!, t.door());
+    tap(t, 3);
+    expect(g.state).toBe('follow');
+    t.leave(4);
+    expect(g.state).toBe('queue');
+    run(t, 3);
+    expect(g.state).toBe('queue');
+  });
+});
+
+test('the bull runs people over, and their plates go to the sink', () => {
+  const t = shift(2);
+  const p = t.players[2]!;
+  const gate = t.ground.gate!;
+  t.clean--;
+  p.item = { ...t.make('teller'), on: ['salat'] };
+  (t as unknown as { trouble: number }).trouble = 0;
+  for (let i = 0; i < 60 * 7 && !p.stats.falls; i++) {
+    Object.assign(p, { x: 4, z: gate.z });
+    t.step(DT, []);
+  }
+  expect(p.stats.falls).toBe(1);
+  expect(p.item).toBeNull();
+  expect(t.plates()).toBe(9);
+  run(t, 6);
+  expect(t.bull).toBeNull();
+});
+test('a shift without anybody doing anything ends, with no star', () => {
+  const t = shift();
+  run(t, SHIFT + 46);
+  expect(t.over).toBe(true);
+  expect(t.stars()).toBe(0);
+  expect(reviews(t).length).toBeGreaterThan(0);
+  expect(awards(t.players).size).toBe(4);
+});
+test('sticks are cleaned', () => {
+  expect(cleanStick({ x: 3, z: 4 })).toEqual({ x: 0.6, z: 0.8 });
+  for (const d of [null, {}, { x: 'a', z: 1 }, { x: NaN, z: 0 }]) expect(cleanStick(d)).toBeNull();
+});

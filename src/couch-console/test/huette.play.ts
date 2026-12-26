@@ -1,0 +1,22 @@
+import { helpers, obey } from '../client/games/huette/bots.ts';
+import { PLACES } from '../client/games/huette/places.ts';
+import { assign, DT, REST, ROLES, Shift, type Role } from '../client/games/huette/sim.ts';
+
+export const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+export const who = (i: number) => ({ id: -1 - i, name: `C${i + 1}`, color: i, char: i });
+export const wants = (n: number): Role[] => Array.from({ length: n }, (_, i) => ROLES[i % 4]!);
+
+/** Only computers, a whole evening. */
+export function evening(place: number, n: number, seed = 5, each?: (t: Shift) => void) {
+  const rng = seeded(seed);
+  const t = new Shift(PLACES[place]!, assign(wants(n)).map((roles, i) => ({ who: who(i), roles, bot: true })), rng);
+  const minds = helpers(rng);
+  while (!t.over) {
+    const deeds = minds(t);
+    for (const p of t.players) obey(t, p, deeds.get(p.who.id)?.form);
+    t.step(DT, t.players.map((p) => deeds.get(p.who.id)?.input ?? REST));
+    each?.(t);
+    t.events.length = 0;
+  }
+  return t;
+}

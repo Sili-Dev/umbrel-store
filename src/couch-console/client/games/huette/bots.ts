@@ -1,0 +1,321 @@
+import { FOOD, HEAT, partsOf, SOURCE, wrong, type Food, type Part } from './menu.ts';
+import { DT, isPlate, partOf, ready, REST, state, type Input, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
+
+/** What a computer does in one step: buttons and stick like a phone, and what a phone sends from its forms. */
+export interface Deed { input: Input; form?: { t: 'order'; d: unknown } | { t: 'change'; cents: number } }
+/** Go there, then press. */
+interface Plan { at: Station; press: 'main' | 'second'; hold?: boolean }
+interface Memory { wait: number; think: number; stuck: number; x: number; z: number; dodge: number }
+
+const TOPS: Part[] = ['tomate', 'kaese', 'salami', 'pilze', 'ananas'];
+const missing = (want: readonly Part[], has: readonly Part[]) => want.filter((p) => !has.includes(p));
+const fits = (want: readonly Part[], has: readonly Part[]) => has.every((p) => want.includes(p));
+/** What is on it already, the base of a pizza included. */
+const holds = (i: Item): Part[] => (i.k === 'teig' ? ['teig', ...i.on] : i.on);
+
+/** The computers of a crew. */
+export function helpers(rng: () => number = Math.random) {
+  const minds = new Map<number, Memory>();
+
+  const at = (t: Shift, p: Player, ok: (s: Station) => boolean) => {
+    let [best, far]: [Station | null, number] = [null, 1e9];
+    for (const s of t.stations) {
+      if (!ok(s)) continue;
+      const d = reach(t, p, s).left;
+      if (d < far) [best, far] = [s, d];
+    }
+    return best;
+  };
+  /** The nearest place to stand next to a station. */
+  function reach(t: Shift, p: Player, s: Station) {
+    let [best, to] = [1e9, { x: s.x, z: s.z }];
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const [x, z] = [s.x + a, s.z + b];
+      if (!t.mayStand(p, x, z) || t.floorAt(x, z) === 3) continue;
+      // From the right side of the wall.
+      const outside = ['chute', 'table', 'till', 'door'].includes(s.kind) || (s.kind === 'hatch' && t.has(p, 'service') && !p.item);
+      if ((t.floorAt(x, z) === 2) !== outside) continue;
+      const way = t.way(p, x, z, false);
+      if (way.left < best) [best, to] = [way.left, { x, z }];
+    }
+    return { ...to, left: best };
+  }
+
+  /** Lies somewhere in the kitchen and nobody else is after it. */
+  const lying = (t: Shift) => t.stations.filter((s) => s.item && !s.fire && s.toss === null && s.kind !== 'hatch');
+  const items = (t: Shift) => [...t.stations.flatMap((s) => (s.item ? [s.item] : [])), ...t.players.flatMap((p) => (p.item ? [p.item] : []))];
+
+  /** Orders for which there is no full plate yet, the oldest first; each plate counts for one. */
+  function open(t: Shift) {
+    const full = items(t).filter(isPlate);
+    return t.tickets.filter((k) => {
+      const i = full.findIndex((x) => x.on.length === k.parts.length && fits(k.parts, x.on));
+      if (i < 0) return true;
+      full.splice(i, 1);
+      return false;
+    });
+  }
+  /** What still has to be fetched and cut, in the order it is needed. */
+  function shopping(t: Shift): Food[] {
+    const stock: (Part | 'steak')[] = items(t).flatMap((i): (Part | 'steak')[] => {
+      if (state(i) === 'black') return [];
+      if (i.k === 'teller') return i.on.map((p) => (p.startsWith('steak') ? 'steak' : p));
+      if (i.k === 'dreck') return [];
+      return [i.k === 'kartoffel' ? 'pommes' : i.k === 'fleisch' ? 'steak' : (i.k as Part), ...i.on];
+    });
+    const out: Food[] = [];
+    for (const k of open(t)) for (const part of k.parts) {
+      const f = SOURCE(part);
+      if (!f || f === 'doener') continue;
+      const i = stock.indexOf(part.startsWith('steak') ? 'steak' : part);
+      if (i >= 0) stock.splice(i, 1);
+      else out.push(f);
+    }
+    return out;
+  }
+  const free = (t: Shift, p: Player) => at(t, p, (s) => s.kind === 'counter' && !s.item);
+  const bin = (t: Shift, p: Player) => at(t, p, (s) => s.kind === 'bin');
+  const go = (s: Station | null, press: Plan['press'], hold = false): Plan | null => s && { at: s, press, hold };
+  const trouble = (t: Shift, p: Player) => (p.item && !isPlate(p.item) ? null : go(at(t, p, (s) => s.fire || s.mad > 0), 'second', true));
+
+  function prep(t: Shift, p: Player): Plan | null {
+    const h = p.item;
+    const turn = t.players.filter((x) => t.has(x, 'prep') && !x.item).indexOf(p);
+    if (h) {
+      if (h.k === 'teller' || h.k === 'dreck') return null;
+      if (FOOD[h.k].cut && !h.cut) return go(at(t, p, (s) => s.kind === 'board' && !s.item), 'main') ?? go(free(t, p), 'main');
+      return t.has(p, 'cook') ? null : go(free(t, p), 'main') ?? go(at(t, p, (s) => s.kind === 'board' && !s.item), 'main') ?? go(bin(t, p), 'main');
+    }
+    const fix = trouble(t, p);
+    if (fix) return fix;
+    // Somebody else may stand at the board already.
+    const taken = (s: Station) => t.players.some((x) => x !== p && t.has(x, 'prep') && !x.item && Math.hypot(x.x - s.x, x.z - s.z) < 1.15 && Math.hypot(p.x - s.x, p.z - s.z) > 1.15);
+    const raw = at(t, p, (s) => s.kind === 'board' && !!s.item && s.item.k !== 'teller' && s.item.k !== 'dreck' && !!FOOD[s.item.k].cut && !s.item.cut && !taken(s));
+    if (raw) return go(raw, 'second', raw.item!.k !== 'teig');
+    const sink = t.dirty ? at(t, p, (s) => s.kind === 'sink') : null;
+    if (sink && t.clean < 2) return go(sink, 'second', true);
+    const list = shopping(t);
+    const boards = t.stations.filter((s) => s.kind === 'board');
+    if (list.length && boards.every((s) => s.item)) {
+      // The boards are full of things nobody took away.
+      const s = free(t, p) && at(t, p, (x) => x.kind === 'board' && !!x.item);
+      if (s) return go(s, 'main');
+    }
+    const lies = t.stations.find((s) => s.kind === 'counter' && s.item && s.item.k !== 'teller' && s.item.k !== 'dreck' && FOOD[s.item.k].cut && !s.item.cut);
+    if (lies && boards.some((s) => !s.item)) return go(lies, 'main');
+    const need = list[Math.min(turn, list.length - 1)];
+    if (need) return go(at(t, p, (s) => s.kind === 'crate' && s.food === need), 'main');
+    return sink && go(sink, 'second', true);
+  }
+
+  /** Something that would go on this, or something to do to get it. */
+  function add(t: Shift, p: Player, base: Item, want: Part[]): Plan | null {
+    // What belongs on a pizza goes there before it is baked, not on the plate.
+    const pie = want.includes('teig');
+    const lack = missing(want, holds(base)).filter((x) => (base.k === 'teig' ? TOPS.includes(x) : !pie || !TOPS.includes(x)));
+    const s = at(t, p, (x) => !!x.item && !x.fire && x.toss === null && x.kind !== 'hatch' && !isPlate(x.item) && !!partOf(x.item) && lack.includes(partOf(x.item)!) && x.item.on.every((y) => want.includes(y))
+      // A pizza that is baked must be the right one.
+      && (x.item.k !== 'teig' || want.filter((y) => y !== 'teig' && TOPS.includes(y)).every((y) => x.item!.on.includes(y))));
+    if (s) return go(s, 'main');
+    if (base.k === 'teig') return null;
+    if (lack.includes('doener')) return go(at(t, p, (x) => x.kind === 'spit' && x.mad <= 0), 'second', true);
+    if (lack.length === 1 && lack[0] === 'scharf') return go(at(t, p, (x) => x.kind === 'sauce'), 'main');
+    return null;
+  }
+
+  function cook(t: Shift, p: Player): Plan | null {
+    const h = p.item;
+    const orders = open(t);
+    const inHands = (i: Item) => t.players.some((x) => x !== p && x.item === i);
+    // Which ticket a plate or a pizza is meant for: the first it fits.
+    const goal = (i: Item) => {
+      const have = holds(i);
+      const list = i.k === 'teig' ? orders.filter((k) => k.parts.includes('teig')) : orders.filter((k) => !k.parts.includes('teig') || !have.length || have.includes('teig'));
+      const others = items(t).filter((x) => x !== i && x.k === i.k && holds(x).length > have.length && (inHands(x) || x.id < i.id));
+      const spoken = new Set(others.map((x) => list.find((k) => fits(k.parts, holds(x)))));
+      return list.find((k) => fits(k.parts, have) && !spoken.has(k)) ?? list.find((k) => fits(k.parts, have)) ?? null;
+    };
+    const full = (i: Item) => t.tickets.some((k) => k.parts.length === i.on.length && fits(k.parts, i.on));
+    const pans = t.stations.filter((s) => s.kind === 'heat');
+    /** The steak has to be right, not only done. */
+    const due = (s: Station) => {
+      const i = s.item;
+      if (!i || s.fire || i.k === 'teller' || i.k === 'dreck' || state(i) !== 'done') return false;
+      if (i.k !== 'fleisch') return true;
+      const levels = orders.flatMap((k) => k.parts.filter((x) => x.startsWith('steak')));
+      return levels.includes(partOf(i)!) || !levels.length;
+    };
+    const load = (i: Item) => {
+      if (i.k === 'teller' || i.k === 'dreck') return null;
+      const f = FOOD[i.k].heat;
+      if (!f || !ready(i, f) || state(i) === 'done') return null;
+      if (i.k === 'teig') {
+        const g = goal(i);
+        if (!g || missing(g.parts, holds(i)).some((x) => TOPS.includes(x))) return null;
+      }
+      return at(t, p, (s) => s.kind === 'heat' && s.heat === f && !s.item && !s.fire);
+    };
+
+    if (h && h.k !== 'dreck') {
+      if (isPlate(h)) {
+        if (h.on.length && full(h)) return go(at(t, p, (s) => s.kind === 'hatch' && !s.item), 'main') ?? go(free(t, p), 'main');
+        const g = goal(h);
+        if (!g) return h.on.length ? go(bin(t, p), 'main') : go(at(t, p, (s) => s.kind === 'plates'), 'main');
+        return add(t, p, h, g.parts) ?? trouble(t, p) ?? go(free(t, p), 'main');
+      }
+      if (state(h) === 'black') return go(bin(t, p), 'main');
+      if (state(h) === 'raw' && t.has(p, 'prep')) return null;
+      const pan = load(h);
+      if (pan) return go(pan, 'main');
+      if (h.k === 'teig' && h.cut && !h.heat) {
+        const g = goal(h);
+        return (g && add(t, p, h, g.parts)) ?? go(free(t, p), 'main') ?? go(bin(t, p), 'main');
+      }
+      const part = partOf(h);
+      if (part) {
+        const dish = at(t, p, (s) => !!s.item && isPlate(s.item) && s.kind !== 'hatch' && !!goal(s.item)?.parts.includes(part) && !s.item.on.includes(part));
+        if (dish) return go(dish, 'main');
+      }
+      return go(free(t, p), 'main') ?? go(bin(t, p), 'main');
+    }
+    const fix = trouble(t, p);
+    if (fix) return fix;
+    const coal = pans.find((s) => s.item && !s.fire && state(s.item) === 'black');
+    if (coal) return go(coal, 'main');
+    // Whatever could be heated, as long as somebody wants it.
+    const loads = lying(t).filter((s) => s.kind !== 'heat' && load(s.item!));
+    if (loads.length) return go(at(t, p, (s) => loads.includes(s)), 'main');
+    // A pizza that waits for its toppings.
+    const pie = at(t, p, (s) => !!s.item && s.item.k === 'teig' && s.item.cut && !s.item.heat && s.kind !== 'hatch' && !!goal(s.item) && !!add(t, p, s.item, goal(s.item)!.parts));
+    if (pie) return go(pie, 'main');
+    const started = at(t, p, (s) => {
+      if (!isPlate(s.item) || s.kind === 'hatch') return false;
+      if (full(s.item)) return true;
+      const g = goal(s.item);
+      if (!s.item.on.length) return !!g && !!orders.find((k) => add(t, p, s.item!, k.parts));
+      return !g || !!add(t, p, s.item, g.parts);
+    });
+    if (started) return go(started, 'main');
+    const plate: Item = { id: 1e9, k: 'teller', cut: false, heat: 0, on: [], n: 1 };
+    const busy = items(t).filter((i) => isPlate(i) && i.on.length && !full(i)).length;
+    const next = orders.find((k) => add(t, p, plate, k.parts));
+    if ((next && busy < Math.max(1, orders.length)) || pans.some(due)) {
+      const rack = t.clean ? at(t, p, (s) => s.kind === 'plates') : null;
+      if (rack) return go(rack, 'main');
+      // No plate: off the heat at least before it burns.
+      const hot = pans.find((s) => s.item && due(s) && s.item.heat > HEAT[s.heat!].black - 2.5);
+      if (hot && free(t, p)) return go(hot, 'main');
+    }
+    // Nobody wants it any more, and it blocks the way.
+    const counters = t.stations.filter((s) => s.kind === 'counter');
+    if (counters.every((s) => s.item)) return go(at(t, p, (s) => s.kind === 'counter' && !!s.item && !isPlate(s.item)), 'main');
+    return null;
+  }
+
+  function service(t: Shift, p: Player): Plan | null {
+    const h = p.item;
+    const wants = (i: Item) => t.tickets.find((k) => k.parts.length === i.on.length && fits(k.parts, i.on));
+    const chute = () => go(at(t, p, (s) => s.kind === 'chute'), 'main');
+    if (isPlate(h)) {
+      // Half done and still in the kitchen.
+      if (t.has(p, 'cook') && t.inKitchen(p) && !wants(h)) return null;
+      const k = wants(h) ?? t.tickets.find((x) => wrong(h.on, partsOf(t.menu, x.group.guests[x.guest]!.order)) <= 1);
+      return k ? go(k.group.table, 'main') : chute();
+    }
+    const others = t.players.filter((x) => x !== p && t.has(x, 'service'));
+    const near = (s: Station) => others.some((x) => !x.item && Math.hypot(x.x - s.x, x.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) - 0.4);
+    if (!h) {
+      const food = at(t, p, (s) => s.kind === 'hatch' && !!s.item && !near(s));
+      if (food) return go(food, 'main');
+      const ask = at(t, p, (s) => s.kind === 'table' && t.mine(s)?.state === 'order' && !t.players.some((x) => x !== p && x.mode?.group.table === s) && !near(s));
+      if (ask) return go(ask, 'second');
+    }
+    if (!h || (h.k === 'dreck' && h.n < 3)) {
+      const plates = at(t, p, (s) => s.kind === 'table' && s.dirty > 0 && !near(s));
+      if (plates) return go(plates, 'main');
+    }
+    return h ? chute() : null;
+  }
+
+  function till(t: Shift, p: Player): Plan | null {
+    if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && !s.dirty && !t.mine(s)), 'main');
+    if (p.item) return null;
+    if (t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash')) return go(t.desk(), 'main');
+    const room = t.tables.filter((s) => !s.dirty && !t.mine(s)).length > t.players.filter((x) => x.lead).length;
+    if (room && t.queue().some((g) => g.t > 0)) return go(t.door(), 'main');
+    const sad = (g: ReturnType<Shift['mine']>) => !!g && g.calm <= 0 && g.mood < 0.55 && (g.state === 'wait' || g.state === 'order');
+    return go(at(t, p, (s) => s.kind === 'table' && sad(t.mine(s))), 'second', true);
+  }
+  const JOBS: Record<Role, (t: Shift, p: Player) => Plan | null> = { cook, prep, service, till };
+  // The end of the chain first, so that nothing piles up.
+  const RANK: Role[] = ['till', 'service', 'cook', 'prep'];
+
+  function deed(t: Shift, p: Player): Deed {
+    let m = minds.get(p.who.id);
+    if (!m) minds.set(p.who.id, (m = { wait: 0, think: 0, stuck: 0, x: p.x, z: p.z, dodge: 0 }));
+    m.wait -= DT;
+    if (p.down > 0) return { input: REST };
+    if (p.mode) {
+      m.think += DT;
+      if (m.think < (p.mode.k === 'order' ? 1.6 : 2)) return { input: REST };
+      m.think = 0;
+      const g = p.mode.group;
+      return p.mode.k === 'order' ? { input: REST, form: { t: 'order', d: g.guests[p.mode.guest]!.order } } : { input: REST, form: { t: 'change', cents: g.given - g.bill } };
+    }
+    m.think = 0;
+    // Dirty plates and plates with food know where they belong; the rest goes by rank.
+    let plan: Plan | null = null;
+    // Before it burns.
+    if (t.has(p, 'cook') && t.has(p, 'service') && !p.lead && t.stations.some((x) => x.fire || (x.kind === 'heat' && x.item && x.item.heat > HEAT[x.heat!].done))) plan = cook(t, p);
+    for (const r of RANK) if (!plan && t.has(p, r) && allowed(p, r)) plan = JOBS[r](t, p);
+    if (!plan) return { input: REST };
+    const s = plan.at;
+    const to = reach(t, p, s);
+    if (to.left > 900) return { input: REST };
+    if (Math.hypot(to.x - p.x, to.z - p.z) > 0.2) {
+      const act = t.acts(p)[plan.press];
+      // Close enough already?
+      if (act?.at !== s) {
+        const w = t.way(p, to.x, to.z, false);
+        // Two who want to pass each other step aside.
+        m.stuck = Math.hypot(p.x - m.x, p.z - m.z) < 0.008 ? m.stuck + DT : Math.max(0, m.stuck - DT);
+        [m.x, m.z] = [p.x, p.z];
+        if (m.stuck > 0.4) [m.dodge, m.stuck] = [0.35, 0];
+        m.dodge -= DT;
+        const k = m.dodge > 0 ? (p.who.id % 2 ? 1 : -1) : 0;
+        return { input: { ...REST, x: (w.x - w.z * k) * 0.92, z: (w.z + w.x * k) * 0.92 } };
+      }
+    }
+    // Looks at it, then presses.
+    const [dx, dz] = [s.x - p.x, s.z - p.z];
+    const l = Math.hypot(dx, dz) || 1;
+    const look = { x: (dx / l) * 0.2, z: (dz / l) * 0.2 };
+    const act = t.acts(p)[plan.press];
+    if (act?.at !== s) return { input: { ...REST, ...look } };
+    if (plan.press === 'second' && act.hold) return { input: { ...REST, ...look, second: true } };
+    if (s.toss !== null) {
+      // Now and then it slips through the fingers.
+      if (s.toss < 0.75 || (s.toss < 0.8 && rng() < 0.03)) return { input: { ...REST, ...look } };
+      return { input: { ...REST, ...look, secondTap: true } };
+    }
+    if (m.wait > 0) return { input: { ...REST, ...look } };
+    m.wait = 0.35;
+    return { input: { ...REST, ...look, mainTap: plan.press === 'main', secondTap: plan.press === 'second' } };
+  }
+  /** With something in the hands only the job that it belongs to counts. */
+  function allowed(p: Player, r: Role) {
+    if (p.lead) return r === 'till';
+    const h = p.item;
+    if (!h) return true;
+    if (h.k === 'dreck') return r === 'service';
+    if (isPlate(h)) return r === 'service' ? !p.roles.includes('cook') || h.on.length > 0 : r === 'cook';
+    return r === 'prep' || r === 'cook';
+  }
+
+  return (t: Shift): Map<number, Deed> => new Map(t.players.filter((p) => p.bot).map((p) => [p.who.id, deed(t, p)]));
+}
+/** Does what a computer or a phone has decided. */
+export function obey(t: Shift, p: Player, form: Deed['form']) {
+  if (form?.t === 'order') t.type(p, form.d);
+  if (form?.t === 'change') t.change(p, form.cents);
+}

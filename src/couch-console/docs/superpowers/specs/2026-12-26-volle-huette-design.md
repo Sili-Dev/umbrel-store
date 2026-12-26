@@ -1,0 +1,35 @@
+# Volle Hütte
+
+A co-op restaurant for the couch, inspired by Overcooked. The crew runs the kitchen **and** the dining room.
+Name, places, figures, sounds and tunes are our own.
+
+## Goals
+
+- Everybody has a job of their own, several people can share one. People depend on each other and have to shout.
+- Each job sees something different on its phone; the guest's words and the money are seen there only.
+- Funny. Three places at the start, more later. Not a goal: playing against each other, unlocking, saving.
+
+## Approaches
+
+- **Fixed jobs (chosen by the user):** the kitchen stays in the kitchen, the service in the dining room, the hatch is between them.
+- Everybody may help everywhere and is only quicker at their own job: more flexible, but in the end all do all.
+
+## Rules
+
+- Jobs: **Vorbereitung** (fetch, cut, throw dough, wash up), **Herd** (heat, meat off the spit, plates, hatch),
+  **Service** (take orders, serve, clear), **Kasse** (seat guests, give change, calm people down).
+- Free jobs are taken by computers („Auto“), or go to whoever works in the same room; with nobody in a room, to everybody.
+  Only who has jobs in both rooms may use the door.
+- An order is typed in on the phone from what the guest says. The kitchen cooks what was typed. Wrong by one thing: the guest eats it and grumbles,
+  no tip. More: the guest sends it back. „Nachfragen“ corrects it.
+- Mood falls while guests wait; at zero they leave. Paying: change by hand; too much costs money, too little costs mood.
+- A shift is 4 minutes, then no new guests, and at most 45 seconds for the last ones. Up to three stars from the mood of all guests, reviews, an award for everyone.
+- Left on the heat: burnt, then fire. Whoever is hit falls over and loses what they carry; plates go to the sink.
+- Dönerladen: the spit goes mad and throws meat until someone holds it; at night the disco crowd comes.
+  Pizzeria: missed dough sticks to the ceiling and comes down later. Steakhouse: how well done the steak is, and a bull that runs through the dining room.
+- Guests: normal, influencer, granny, hurried, critic (counts three times), party people.
+- A phone that is away: a computer does its job.
+
+## Our calls
+
+Guests per minute grow with the crew. The leader chooses the place. Steering as in Kutter: stick and two buttons that say what they do.
