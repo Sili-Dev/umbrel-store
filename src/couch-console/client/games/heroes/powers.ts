@@ -257,7 +257,7 @@ export function igniteCombo(b: Battle, id: ComboId, e: Fighter, a: Fighter, c: F
   if (id === 'geist') for (let k = 0; k < 3 * size; k++) Object.assign(b.shoot('ghost', k % 2 ? a : c, e, 12 + k, { dmg: 9, ghost: true, steer: 4, t: 3 }), { vy: 9 });
   if (id === 'beben') for (const o of others) if (!o.air) b.hurt(o, base, c, { up: 8, down: true });
   if (id === 'schleuder') {
-    const p = b.props.find((p) => (p.kind === 'taxi' || p.kind === 'crate') && p.state === 'stand') ?? b.rubble(c.x, c.y, c.z);
+    const p = b.props.find((p) => (p.kind === 'taxi' || p.kind === 'crate' || p.kind === 'horse') && p.state === 'stand') ?? b.rubble(c.x, c.y, c.z);
     Object.assign(p, { x: c.x, y: c.y + 2, z: c.z });
     Object.assign(b.throwProp(p, c, e, null, 1.1 * size), { ghost: true, steer: 9 });
   }

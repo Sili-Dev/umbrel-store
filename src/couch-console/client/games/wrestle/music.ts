@@ -33,6 +33,9 @@ const BAND: Record<VoiceName, Instrument> = {
   pulse: { wave: 'square', attack: 0.004, fade: 0.16, cut: 700, vol: 0.62 },
   drone: { wave: 'sawtooth', also: 0.09, attack: 0.5, fade: 0, cut: 190, vol: 1 },
   stab: { wave: 'sawtooth', also: 0.2, attack: 0.006, fade: 0.28, cut: 1500, vol: 0.7 },
+  // A music box and a steam organ, both a little out of tune.
+  box: { wave: 'sine', also: 24.28, attack: 0.002, fade: 1.1, cut: 9000, vol: 0.62 },
+  steam: { wave: 'triangle', also: 0.24, attack: 0.03, fade: 0, cut: 3000, vibrato: 13, vol: 0.5 },
 };
 /** The echo of a large, empty room, once for each device. */
 const halls = new WeakMap<BaseAudioContext, AudioBuffer>();

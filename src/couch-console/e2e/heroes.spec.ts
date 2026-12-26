@@ -21,8 +21,11 @@ test('two phones choose heroes and fight each other', async ({ browser }) => {
   // Nobody shares a hero. By chance Ben might have the one that Anna wants.
   await ben.locator('.crew button:enabled:not([aria-label="Gammageddon"])').first().click();
   await expect(ben.getByRole('heading', { name: 'Gammageddon', exact: true })).toHaveCount(0);
-  await anna.getByRole('button', { name: 'Gammageddon' }).click();
-  await expect(anna.getByRole('heading', { name: 'Gammageddon', exact: true })).toBeVisible();
+  // Ben's choice redraws Anna's page; a tap in that very moment gets lost.
+  await expect(async () => {
+    await anna.getByRole('button', { name: 'Gammageddon' }).click();
+    await expect(anna.getByRole('heading', { name: 'Gammageddon', exact: true })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await expect(ben.getByRole('button', { name: 'Gammageddon' })).toBeDisabled();
   await ben.getByRole('button', { name: 'Webstrike' }).click();
   await expect(host.locator('.arena .name')).toHaveText([/Anna.*Gammageddon/, /Ben.*Webstrike/]);
@@ -130,4 +133,34 @@ test('the leader chooses the harbour, and one of them plays its captain', async 
     await expect(arms).toHaveClass(/wait/, { timeout: 4_000 });
   }).toPass({ timeout: 40_000 });
   await shot(ben, 'phone-kraken'); await shot(host, 'heroes-kraken');
+});
+
+test('at the fair the one who plays Don Jackpot stops his wheel', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await open(anna);
+  await anna.getByRole('button', { name: 'Geister-Rummel' }).click();
+  await expect(host.locator('.where')).toContainText('Ort: Geister-Rummel');
+  await shot(host, 'heroes-fair-lobby');
+  await anna.getByRole('button', { name: 'Gegen Don Jackpot' }).click();
+  await anna.getByRole('button', { name: 'Jemand von uns' }).click();
+  await ben.getByRole('button', { name: 'Ich will der Bösewicht sein' }).click();
+  await shot(anna, 'phone-heroes-fair');
+  await anna.getByRole('button', { name: 'Kampf starten' }).click();
+
+  await expect(host.locator('.bossbar')).toContainText('Don Jackpot (Ben)', { timeout: 20_000 });
+  await expect(host.locator('.stage > .count')).toHaveText('Los!', { timeout: 60_000 });
+  const wheel = ben.locator('.extra').first();
+  await expect(wheel).toHaveText('Glücksrad');
+  await expect(async () => {
+    await expect(wheel).not.toHaveClass(/wait/, { timeout: 15_000 });
+    await press(ben, 'Glücksrad');
+    // The same button now says what it does next.
+    await expect(wheel).toHaveText('Stopp!', { timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+  await shot(ben, 'phone-jackpot'); await shot(host, 'heroes-jackpot');
+  await expect(wheel).toHaveText('Glücksrad', { timeout: 20_000 });
+  await expect(wheel).toHaveClass(/wait/, { timeout: 5_000 });
 });

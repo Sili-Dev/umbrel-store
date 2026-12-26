@@ -8,7 +8,7 @@ export type HeroesView =
   | { phase: 'lobby'; hero: number; taken: number[]; mode: Mode; place: Choice; villain: 'cpu' | 'human'; want: boolean }
   | { phase: 'watch' }
   | { phase: 'fight'; hero: number; state: State; held: boolean; ult: number; ready: boolean; carry: boolean; charge: 0 | 1 | 2; lost: string | null; light: boolean; combo: string | null; help: boolean; wait: number }
-  | { phase: 'villain'; id: VillainId; act: number; charge: 0 | 1 | 2; ult: number; ready: boolean; light: boolean; waits: Partial<Record<Extra, boolean>> }
+  | { phase: 'villain'; id: VillainId; act: number; charge: 0 | 1 | 2; ult: number; ready: boolean; light: boolean; waits: Partial<Record<Extra, boolean>>; stop: Extra | null }
   | { phase: 'results'; title: string; text: string; award: Award | null; facts: [name: string, value: string][] };
 
 export const kos = (n: number) => (n === 1 ? '1 K. o.' : `${n} K. o.`);

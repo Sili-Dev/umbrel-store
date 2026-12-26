@@ -1,4 +1,4 @@
-import { D, inside, ROOF_DROP, W, type Hole, type House } from './city.ts';
+import { D, DISC, inside, ROOF_DROP, W, type Hole, type House } from './city.ts';
 import { cap, gap, type Battle, type Fighter } from './sim.ts';
 
 // Streets and houses go to pieces under hard blows. The street heals again, the houses do not.
@@ -58,6 +58,7 @@ export function smash(b: Battle, x: number, y: number, z: number, force: number,
 function wear(b: Battle, x: number, z: number, n: number, breaks: boolean) {
   if (Math.abs(x) > W || Math.abs(z) > D || b.houses.some((h) => inside(h, x, z, 0.9))) return;
   if (b.holes.some((h) => !h.slab && inside(h, x, z, 1))) return;
+  if (b.place === 'fair' && gap({ x, z }, DISC) < DISC.r + 1.4) return;
   const s = slabAt(b, x, z);
   if (s.hole) return;
   s.worn = breaks ? s.worn + n : Math.min(0.9, s.worn + n);

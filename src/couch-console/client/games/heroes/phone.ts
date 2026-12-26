@@ -81,7 +81,12 @@ export default function create(ctx: PhoneCtx): PhoneGame {
         b.el.classList.toggle('loaded', v.charge === 2);
       }
       power.el.classList.toggle('wait', !v.ready);
-      if (v.phase === 'villain') for (const { k, b } of more) b.el.classList.toggle('wait', !!v.waits[k]);
+      if (v.phase === 'villain') for (const { k, x, b } of more) {
+        b.el.classList.toggle('wait', !!v.waits[k]);
+        const stop = v.stop === k ? evil!.stop?.[k] : undefined;
+        b.set(stop ?? x.label);
+        b.el.classList.toggle('now', !!stop);
+      }
       power.el.classList.toggle('glow', v.phase === 'fight' && !!v.combo);
       if (v.phase === 'fight') {
         power.set(v.carry ? 'Werfen' : hero!.force);

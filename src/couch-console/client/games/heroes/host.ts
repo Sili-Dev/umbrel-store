@@ -365,7 +365,7 @@ export default function create(ctx: HostCtx): HostGame {
     const ult = Math.floor(f.ult / 4) * 4;
     const c = f.act && !f.act.done ? charged(f) : 0;
     const charge = c >= 1 ? 2 : c > 0 ? 1 : 0;
-    if (f.sort === 'villain') return { phase: 'villain', id: battle.villain, act: battle.show!.act, charge, ult, ready: f.cool <= 0, light: !!f.light, waits: Object.fromEntries(Object.entries(battle.show!.wait).map(([k, t]) => [k, t > 0])) };
+    if (f.sort === 'villain') return { phase: 'villain', id: battle.villain, act: battle.show!.act, charge, ult, ready: f.cool <= 0, light: !!f.light, waits: Object.fromEntries(Object.entries(battle.show!.wait).map(([k, t]) => [k, t > 0 && !(k === 'spin' && battle.show!.reel)])), stop: battle.show!.reel && !battle.show!.reel.stop ? 'spin' : null };
     const lit = battle.fighters.find((e) => e.mark && e.mark.by !== f && !e.numb && e.team !== f.team && gap(e, f) < 16);
     return {
       phase: 'fight', hero: w.hero, state: f.state, held: battle.show?.held?.f === f, ult, ready: f.cool <= 0, carry: !!f.carry, charge, lost: f.lost > 0 ? f.hero!.metal! : null, light: !!f.light,

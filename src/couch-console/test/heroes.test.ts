@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { combo, COMBOS, HEROES, type HeroId } from '../client/games/heroes/cast.ts';
 import { awards, ranking } from '../client/games/heroes/awards.ts';
-import { D, W } from '../client/games/heroes/city.ts';
+import { DISC, D, W } from '../client/games/heroes/city.ts';
 import { EVENTS, HAPPENS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
 import { HOLD } from '../client/games/heroes/magna.ts';
 import { PULSE } from '../client/games/heroes/show.ts';
-import { VILLAINS, type PlaceId } from '../client/games/heroes/villains.ts';
+import { RAIL, RIDE, ROLL, WHEEL } from '../client/games/heroes/fair.ts';
+import { FIELDS, pay, REEL, tips } from '../client/games/heroes/jackpot.ts';
+import { PLACE_IDS, VILLAINS, type PlaceId } from '../client/games/heroes/villains.ts';
 import { MEND, RUIN, smash } from '../client/games/heroes/wreck.ts';
 import { Battle, cleanStick, gap, LONG, REST, type Fighter, type Input, type Who } from '../client/games/heroes/sim.ts';
 import { DT, play, seeded } from './heroes.play.ts';
@@ -369,7 +371,7 @@ describe('everyone against everyone', () => {
     expect(e).toMatchObject({ state: 'free', hp: e.max });
   });
   it.each(Object.keys(EVENTS) as EventKind[])('%s: three seconds of warning, then it ends', (kind) => {
-    const b = setup(['titan', 'web'], 'ffa', HAPPENS.broadway.includes(kind) ? 'broadway' : 'harbour');
+    const b = setup(['titan', 'web'], 'ffa', PLACE_IDS.find((p) => HAPPENS[p].includes(kind))!);
     const same = b.holes.length;
     startEvent(b, kind);
     run(b, 2.9);
@@ -730,6 +732,151 @@ describe('the harbour', () => {
       expect(b.over).toBe(true);
       // Nobody spends the evening falling into the water.
       if (mode === 'ffa') expect(said(b).filter((k) => k === 'plunge').length).toBeLessThan(45);
+    }
+  });
+});
+
+describe('the haunted fair', () => {
+  const fair = (ids: HeroId[], mode: 'ffa' | 'boss' = 'ffa') => {
+    const b = setup(ids, mode, 'fair');
+    const m = b.fighters.find((f) => f.sort === 'villain')!;
+    if (m) Object.assign(b.show!.wait, { spin: 0, trick: 0, cars: 0 });
+    return { b, f: b.fighters[0]!, g: b.fighters[1]!, m };
+  };
+  /** Don Jackpot does something, nobody else does. */
+  const evil = (b: Battle, more: Partial<Input>) => b.step(DT, new Map([[-99, { ...REST, ...more }]]));
+
+  it('the carousel carries people round, and only throws them off when it goes mad', () => {
+    const { b, f } = fair(['titan']);
+    put(f, DISC.x + 3, DISC.z);
+    run(b, 2);
+    expect(f.z).toBeGreaterThan(DISC.z + 1);
+    expect(gap(f, DISC)).toBeCloseTo(3, 0);
+    expect(f.hp).toBe(f.max);
+    startEvent(b, 'carousel');
+    run(b, 5.5);
+    expect(said(b)).toContain('flung');
+    expect(f.hp).toBeLessThan(f.max);
+    expect(gap(f, DISC)).toBeGreaterThan(DISC.r);
+  });
+  it('the coaster comes three times; beside the rails and on the roofs nobody is hit', () => {
+    const { b, f, g } = fair(['titan', 'vanguard']);
+    put(f, 0, RAIL.z), put(g, 0, RAIL.z - 3.4);
+    startEvent(b, 'coaster');
+    run(b, 3 + RIDE + 1);
+    expect(f.hp).toBeLessThan(f.max);
+    expect(g.hp).toBe(g.max);
+    expect(said(b).filter((k) => k === 'coaster')).toHaveLength(3);
+    expect(b.event).toBeNull();
+  });
+  it('the big wheel rolls through and comes back', () => {
+    const { b, f, g } = fair(['titan', 'vanguard']);
+    put(f, 0, WHEEL.z), put(g, 0, WHEEL.z + 7);
+    startEvent(b, 'wheel');
+    run(b, 3 + ROLL + 1);
+    expect(f.hp).toBeLessThan(f.max);
+    expect(g.hp).toBe(g.max);
+    expect(said(b).filter((k) => k === 'rebound')).toHaveLength(1);
+    expect(b.event).toBeNull();
+  });
+  it('ghosts follow people and muddle them', () => {
+    const { b, f } = fair(['titan']);
+    put(f, -8, 3);
+    startEvent(b, 'ghosts');
+    run(b, 9);
+    expect(said(b)).toContain('spook');
+    expect(f.hp).toBeLessThan(f.max);
+  });
+  it('his wheel decides what comes; whoever plays him can stop it, but not at once', () => {
+    const { b, m } = fair(['titan'], 'boss');
+    evil(b, { more: 'spin' });
+    expect(b.show!.reel).not.toBeNull();
+    evil(b, { more: 'spin' });
+    expect(b.show!.reel!.stop).toBeNull();
+    run(b, REEL.least);
+    const next = FIELDS[Math.floor(b.show!.reel!.a + 1.5) % 6]!;
+    evil(b, { more: 'spin' });
+    expect(b.show!.reel!.stop).not.toBeNull();
+    run(b, REEL.out + 0.05);
+    expect(b.show!.reel!.field).toBe(next);
+    run(b, REEL.look + 0.1);
+    expect(b.show!.reel).toBeNull();
+    expect(said(b)).toContain(next === 'blank' ? 'blank' : `pay-${next}`);
+    expect(m.act).toBeNull();
+  });
+  it('without anybody pressing it stops by itself', () => {
+    const { b } = fair(['titan'], 'boss');
+    evil(b, { more: 'spin' });
+    run(b, REEL.most + REEL.out + REEL.look + 0.3);
+    expect(b.show!.reel).toBeNull();
+    expect(said(b)).toContain('field');
+  });
+  it('hard blows tip the wheel to the blank: he sees stars, and everything hurts more', () => {
+    const { b, f, m } = fair(['vanguard'], 'boss');
+    const blow = () => {
+      const before = m.hp;
+      m.mark = null;
+      b.hurt(m, 10, f);
+      return before - m.hp;
+    };
+    const usual = blow();
+    evil(b, { more: 'spin' });
+    b.hurt(m, tips(1) + 1, f);
+    run(b, REEL.out + REEL.look + 0.1);
+    expect(said(b)).toContain('tilt');
+    expect(said(b)).toContain('blank');
+    expect(m.state).toBe('stun');
+    expect(blow()).toBeCloseTo(usual * 1.4);
+  });
+  it.each(FIELDS.filter((x) => x !== 'blank'))('%s hurts whoever stays where they are', (what) => {
+    const { b, f, m } = fair(['gamma'], 'boss');
+    put(m, -6, 1), put(f, 1, 1);
+    m.act = null;
+    pay(b, m, b.show!, what);
+    run(b, 3.5);
+    expect(f.hp).toBeLessThan(f.max);
+  });
+  it('his trick puts him behind somebody and leaves a bomb', () => {
+    const { b, f, m } = fair(['titan'], 'boss');
+    put(m, -9, 1), put(f, 8, 1);
+    evil(b, { more: 'trick' });
+    run(b, 0.7);
+    expect(gap(m, f)).toBeLessThan(6);
+    expect(b.zones.filter((z) => z.kind === 'bomb' && Math.abs(z.x + 9) < 1)).toHaveLength(1);
+  });
+  it('bumper cars hunt people, and can be jumped over', () => {
+    const hit = [false, true].map((jumps) => {
+      const { b, f, m } = fair(['titan'], 'boss');
+      put(m, -7, 1), put(f, 1, 1);
+      m.heading = 0;
+      evil(b, { more: 'cars' });
+      run(b, 1.6, (x) => ({ jump: jumps && x === f && !f.air && b.shots.some((s) => s.kind === 'bumper' && gap(s, f) < 3.4) }));
+      return f.max - f.hp;
+    });
+    expect(hit[0]).toBeGreaterThan(0);
+    expect(hit[1]).toBeLessThan(hit[0]!);
+  });
+  it('three acts: the showman, the one-armed bandit, double or nothing', () => {
+    const { b, f, m } = fair(['titan'], 'boss');
+    f.max = f.hp = 9999;
+    b.hurt(m, 1e6, f);
+    run(b, 3.3);
+    expect(b.show).toMatchObject({ act: 2, plates: 5 });
+    expect(m.h).toBeGreaterThan(8);
+    b.hurt(m, 1e6, f);
+    run(b, 0.5);
+    expect(b.show!.act).toBe(3);
+    expect(b.blocks.filter((k) => k.kind === 'gondola')).toHaveLength(4);
+    run(b, 3.3);
+    b.hurt(m, 1e6, f);
+    b.step(DT, new Map());
+    expect(b.winner).toBe('heroes');
+  });
+  it.each(['ffa', 'boss'] as const)('computers play %s to the end', (mode) => {
+    for (const seed of [2, 5]) {
+      const b = new Battle({ mode, place: 'fair', heroes: people('titan', 'gamma', 'web', 'hex') }, seeded(seed));
+      play(b, seed);
+      expect(b.over).toBe(true);
     }
   });
 });

@@ -2,7 +2,9 @@
 
 export type VoiceName = 'lead' | 'fiddle' | 'accordion' | 'chime' | 'organ' | 'guitar' | 'banjo' | 'pluck' | 'bass' | 'tuba'
   // The dark ones
-  | 'choir' | 'strings' | 'cello' | 'horn' | 'bell' | 'growl' | 'pulse' | 'drone' | 'stab';
+  | 'choir' | 'strings' | 'cello' | 'horn' | 'bell' | 'growl' | 'pulse' | 'drone' | 'stab'
+  // A fair long after closing time
+  | 'box' | 'steam';
 export type DrumName = 'kick' | 'snare' | 'hat' | 'boom' | 'clank' | 'tick';
 interface Part {
   /** One for each bar. */

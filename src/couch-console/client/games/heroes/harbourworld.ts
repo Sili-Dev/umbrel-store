@@ -307,7 +307,7 @@ export class HarbourWorld extends World {
 }
 
 /** All parts of one material become one: far less to draw. Nothing in it can move on its own afterwards. */
-function fuse(g: THREE.Group) {
+export function fuse(g: THREE.Group) {
   g.updateMatrixWorld(true);
   const back = g.matrixWorld.clone().invert();
   const parts = new Map<string, { m: THREE.Mesh; geos: THREE.BufferGeometry[] }>();
