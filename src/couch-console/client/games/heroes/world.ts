@@ -80,7 +80,7 @@ export function thing(kind: PropKind, i = 0, ads = ADS): THREE.Group {
 const RAIN = 420;
 
 /** Colours of the walls, for the houses and for what breaks out of them. */
-export const WALLS: Record<PlaceId, string[]> = { broadway: ['#3c4478', '#523c78', '#2d5976', '#5e3b6a'], harbour: ['#4a5a66', '#7a2f35', '#3f6f78', '#7a4a3c'] };
+export const WALLS: Record<PlaceId, string[]> = { broadway: ['#3c4478', '#523c78', '#2d5976', '#5e3b6a'], harbour: ['#4a5a66', '#7a2f35', '#3f6f78', '#7a4a3c'], fair: ['#2f5a40', '#5a3a8a', '#8a2a3a', '#8a6020'] };
 export interface Style {
   neon: string[];
   signs: string[];
@@ -92,6 +92,10 @@ export interface Style {
 export class World {
   protected get style(): Style {
     return { neon: NEON, signs: SIGNS, walls: ['#2a2f58', '#3b2857', '#1f3f55', '#432a4c'], roof: '#39406e' };
+  }
+  /** What drifts through the air: how long each streak is, how fast it falls, and its colour. */
+  protected get air() {
+    return { long: 0.75, speed: 30, hex: '#9fb4ff', strength: 0.3 };
   }
   protected thing(kind: PropKind, i: number) {
     return thing(kind, i);
@@ -163,9 +167,9 @@ export class World {
     const pos = new Float32Array(RAIN * 6);
     for (let i = 0; i < RAIN; i++) {
       const [x, y, z] = [(rng() - 0.5) * 62, rng() * 24, (rng() - 0.5) * 46];
-      pos.set([x, y, z, x + 0.05, y + 0.75, z], i * 6);
+      pos.set([x, y, z, x + 0.05, y + this.air.long, z], i * 6);
     }
-    this.rain = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.LineBasicMaterial({ color: '#9fb4ff', transparent: true, opacity: 0.3 }));
+    this.rain = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.LineBasicMaterial({ color: this.air.hex, transparent: true, opacity: this.air.strength }));
     this.rain.frustumCulled = false;
     g.add(this.rain);
   }
@@ -496,7 +500,7 @@ export class World {
     }
     this.warn.visible = !!e && e.warn > 0;
     if (e && e.warn > 0) {
-      const r = e.kind === 'roof' || e.kind === 'pier' ? 5 : e.kind === 'crane' ? 3 : 3.6;
+      const r = e.kind === 'roof' || e.kind === 'pier' ? 5 : e.kind === 'crane' ? 3 : e.kind === 'carousel' ? 4.6 : 3.6;
       const at = e.kind === 'tank' ? { x: e.x * 0.4, y: 0, z: 2 } : { x: e.x, y: e.house?.top ?? 0, z: e.z };
       this.warn.position.set(at.x, at.y + 0.08, at.z);
       this.warn.scale.setScalar(r * (1 + Math.sin(time * 12) * 0.06));
@@ -530,10 +534,11 @@ export class World {
     if (this.rain.visible) {
       const pos = this.rain.geometry.getAttribute('position') as THREE.BufferAttribute;
       const a = pos.array as Float32Array;
+      const { long, speed } = this.air;
       for (let i = 0; i < a.length; i += 6) {
-        a[i + 1]! -= dt * 30;
+        a[i + 1]! -= dt * speed;
         if (a[i + 1]! < 0) a[i + 1]! += 24;
-        a[i + 4] = a[i + 1]! + 0.75;
+        a[i + 4] = a[i + 1]! + long;
       }
       pos.needsUpdate = true;
     }

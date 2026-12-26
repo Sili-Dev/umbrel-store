@@ -1,5 +1,6 @@
 import { D, inside, W, type Block, type Hole, type House, type Light, type Prop } from './city.ts';
 import { combo, HEROES, PLAIN, type ComboId, type Hero, type Kind } from './cast.ts';
+import { stepFair } from './fair.ts';
 import { DEEP, stepWater, type Surge } from './harbour.ts';
 import { wriggle } from './kraken.ts';
 import { buildPlace } from './places.ts';
@@ -20,7 +21,7 @@ export interface Who {
   hero: number;
 }
 /** What only villains can do. */
-export type Extra = 'quake' | 'drag' | 'rain' | 'grab' | 'arms' | 'flood';
+export type Extra = 'quake' | 'drag' | 'rain' | 'grab' | 'arms' | 'flood' | 'spin' | 'trick' | 'cars';
 export interface Input {
   mx: number;
   mz: number;
@@ -36,7 +37,7 @@ export const REST: Input = { mx: 0, mz: 0, punch: false, jump: false, power: fal
 
 /** `ko` waits to come back or to be helped up, `out` no longer takes part for now. */
 export type State = 'free' | 'stun' | 'down' | 'ko' | 'out';
-export type Move = 'punch' | 'force' | 'finish' | 'ult' | 'throw' | 'sweep' | 'leap' | 'pull' | 'ring' | 'aria' | 'whip' | 'bite' | 'swirl' | Extra;
+export type Move = 'punch' | 'force' | 'finish' | 'ult' | 'throw' | 'sweep' | 'leap' | 'pull' | 'ring' | 'aria' | 'whip' | 'bite' | 'swirl' | 'jackpot' | Extra;
 export interface Act {
   move: Move;
   t: number;
@@ -150,7 +151,7 @@ export interface Fighter {
   early: { key: 'punch' | 'jump' | 'power'; t: number } | null;
 }
 
-export type ShotKind = 'shield' | 'hammer' | 'shock' | 'arrow' | 'rock' | 'web' | 'prop' | 'ghost' | 'scrap';
+export type ShotKind = 'shield' | 'hammer' | 'shock' | 'arrow' | 'rock' | 'web' | 'prop' | 'ghost' | 'scrap' | 'card' | 'bumper' | 'horse' | 'spook';
 export interface Shot {
   kind: ShotKind;
   by: Fighter;
@@ -181,7 +182,7 @@ export interface Shot {
   ghost?: boolean;
 }
 export interface Zone {
-  kind: 'storm' | 'arrows' | 'meteor' | 'net' | 'crash' | 'wet' | 'puppet' | 'rift' | 'scrapfall' | 'arm';
+  kind: 'storm' | 'arrows' | 'meteor' | 'net' | 'crash' | 'wet' | 'puppet' | 'rift' | 'scrapfall' | 'arm' | 'coin' | 'bomb';
   x: number;
   y: number;
   z: number;
@@ -314,6 +315,11 @@ export class Battle {
   nextFlash = 5;
   surges: Surge[] = [];
   lostPiers: { p: Block; t: number }[] = [];
+  /** The carousel: how fast it turns, how far it has, who is about to be thrown off, and when the next horse goes. */
+  spin = 0.35;
+  disc = 0;
+  dizzy = new Map<Fighter, number>();
+  gallop = 0;
   over = false;
   winner: Fighter | 'heroes' | 'villain' | null = null;
   event: CityEvent | null = null;
@@ -490,7 +496,7 @@ export class Battle {
   }
   vanish(p: Prop) {
     if (p.kind === 'rubble') this.props.splice(this.props.indexOf(p), 1);
-    else Object.assign(p, { state: 'gone', t: TAXI_BACK + (p.kind === 'tank' ? 10 : p.kind === 'crate' ? -4 : 0) });
+    else Object.assign(p, { state: 'gone', t: TAXI_BACK + (p.kind === 'tank' ? 10 : p.kind === 'crate' || p.kind === 'horse' ? -4 : 0) });
   }
   rubble(x: number, y: number, z: number): Prop {
     const p: Prop = { kind: 'rubble', x, y, z, turn: this.rng() * 6, home: { x, y, z, turn: 0 }, state: 'stand', t: 0 };
@@ -507,8 +513,8 @@ export class Battle {
     this.shout('creak', p.x, p.y + 2, p.z);
   }
   throwProp(p: Prop, by: Fighter, at: Fighter | null, power: Kind | null, scale = 1) {
-    const dmg = { taxi: 26, tank: 28, lamp: 15, board: 19, rubble: 14, crate: 22 }[p.kind] * scale;
-    const s = this.shoot('prop', by, at, 19, { dmg, power, r: p.kind === 'taxi' || p.kind === 'tank' || p.kind === 'crate' ? 1.3 : 0.8, steer: 2.4, down: true, t: 1.7 });
+    const dmg = { taxi: 26, tank: 28, lamp: 15, board: 19, rubble: 14, crate: 22, horse: 22 }[p.kind] * scale;
+    const s = this.shoot('prop', by, at, 19, { dmg, power, r: p.kind === 'taxi' || p.kind === 'tank' || p.kind === 'crate' || p.kind === 'horse' ? 1.3 : 0.8, steer: 2.4, down: true, t: 1.7 });
     Object.assign(s, { prop: p, y: Math.max(p.y, by.y + 1.4) });
     p.state = 'fly';
     by.stat.thrown++;
@@ -557,6 +563,7 @@ export class Battle {
     stepWrecks(this, dt);
     if (!this.over) stepEvents(this, dt);
     stepWater(this, dt);
+    stepFair(this, dt, this.fighters.find((f) => f.sort === 'villain') ?? this.city);
     if (this.show) stepVillain(this, dt);
     for (const f of [...this.fighters]) this.live(f, this.over ? REST : (inputs.get(f.who.id) ?? REST), dt);
     stepUlts(this, dt);
@@ -945,7 +952,7 @@ export class Battle {
       }
     }
     for (const p of this.props) {
-      if ((p.kind !== 'taxi' && p.kind !== 'tank' && p.kind !== 'crate') || (p.state !== 'stand' && p.state !== 'drive') || f.sort === 'villain') continue;
+      if ((p.kind !== 'taxi' && p.kind !== 'tank' && p.kind !== 'crate' && p.kind !== 'horse') || (p.state !== 'stand' && p.state !== 'drive') || f.sort === 'villain') continue;
       const r = (p.kind === 'taxi' ? 1.25 : 1) + f.r;
       const d = gap(p, f);
       if (d >= r || f.y > p.y + 1.5 || f.y + f.h < p.y) continue;
@@ -1069,8 +1076,10 @@ export class Battle {
       s.t -= dt;
       const goal = s.back ? s.by : s.at;
       const speed = Math.hypot(s.vx, s.vy, s.vz);
+      // Some run along the ground: those one can jump over.
+      const runs = s.kind === 'bumper' || s.kind === 'horse';
       if (goal && goal.state !== 'out' && (s.back || goal.state !== 'ko')) {
-        const [dx, dy, dz] = [goal.x - s.x, mid(goal) - s.y, goal.z - s.z];
+        const [dx, dy, dz] = [goal.x - s.x, runs ? 0 : mid(goal) - s.y, goal.z - s.z];
         const l = Math.hypot(dx, dy, dz) || 1;
         const k = s.back ? 1 : Math.min(1, s.steer * dt);
         s.vx += ((dx / l) * speed - s.vx) * k;
@@ -1107,10 +1116,14 @@ export class Battle {
         continue;
       }
       for (const e of this.foes(s.by)) {
-        if (s.hits.has(e) || gap(e, s) > e.r + s.r || s.y < e.y - s.r || s.y > e.y + e.h + s.r) continue;
+        if (s.hits.has(e) || gap(e, s) > e.r + s.r || s.y < e.y - (runs ? 0 : s.r) || s.y > e.y + e.h + s.r) continue;
         s.hits.add(e);
         const hit = this.hurt(e, s.dmg, s.by, { shot: true, power: s.power, from: { x: s.x - s.vx, z: s.z - s.vz }, push: s.prop ? 11 : 4, down: s.down ?? false, ...(s.stun && { stun: s.stun }) });
         if (s.kind === 'arrow') this.arrowHit(s, e, hit);
+        if (hit && s.kind === 'spook' && e.sort === 'hero') {
+          e.confuse = Math.max(e.confuse, 2.2);
+          this.shout('spook', e.x, e.y + 1.4, e.z);
+        }
         // What a fully charged one does on top.
         if (hit && s.n && s.kind === 'hammer') {
           s.n = 0;
@@ -1179,9 +1192,10 @@ export class Battle {
           }
         } else {
           this.shout(z.kind, z.x, z.y, z.z, z.r / 3);
-          this.blast(z.by, z.x, z.y, z.z, z.r, z.dmg, { power: z.power, soft: z.kind === 'arrows', down: z.down ?? false, ...(z.stun && { stun: z.stun }), ...((z.kind === 'meteor' || z.kind === 'scrapfall' || z.kind === 'rift') && { push: 6, up: 6 }) });
+          this.blast(z.by, z.x, z.y, z.z, z.r, z.dmg, { power: z.power, soft: z.kind === 'arrows', down: z.down ?? false, ...(z.stun && { stun: z.stun }), ...(z.kind === 'bomb' && { push: 13, up: 8 }), ...((z.kind === 'meteor' || z.kind === 'scrapfall' || z.kind === 'coin' || z.kind === 'rift') && { push: 6, up: 6 }) });
           if (z.kind === 'meteor' || z.kind === 'scrapfall') smash(this, z.x, z.y, z.z, 26, 1);
           if (z.kind === 'rift') smash(this, z.x, z.y, z.z, 60, 0.6);
+          if (z.kind === 'bomb') smash(this, z.x, z.y, z.z, 34, 1.6);
         }
       }
       if (z.long <= 0) this.zones.splice(this.zones.indexOf(z), 1);

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.11.0"
+version: "0.13.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -12,7 +12,7 @@ description: >-
   anything.
 
 
-  Five games are included. Stille Kritzelpost (3 to 8 players): write a
+  Six games are included. Stille Kritzelpost (3 to 8 players): write a
   sentence, draw it, guess what the drawing was, and watch the stories fall
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with computer opponents, items and drifting. Wabbel-Wrestling
@@ -24,7 +24,10 @@ description: >-
   lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
   votes on the phone, every vote is a lot, and one lot is drawn: beach
-  volleyball, basketball, boxing, ice hockey, a snowball fight, skiing or biking.
+  volleyball, basketball, boxing, ice hockey, a snowball fight, skiing or
+  biking. Kutter über Land (1 to 8 players, all
+  together): a crew of sea birds hauls an old fishing cutter on wheels across a
+  dune, with anchor winch, planks and a lot of pushing.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
@@ -59,6 +62,35 @@ releaseNotes: >-
 
 
   All new sports have their own mishaps, music and special moves for every animal.
+
+
+  New in 0.12.0: a game for everyone together, Kutter über Land.
+
+
+  An old fishing cutter on wheels has to get back to the sea, and the first
+  stage leads across a dune. Nobody has a fixed job: jump on board and drive,
+  push from behind, carry the anchor up the hill and crank the winch, lay planks
+  over soft sand and the ditch, mend leaks, or throw a colleague. If the cutter
+  tips over, everybody lifts it up again. One or two players get some help, six
+  or more get a second anchor. In the end there is an award for everyone.
+
+
+  New in 0.11.0: a third place for Helden unter Strom, the haunted fair. A coaster races right
+  through it, the big wheel tears itself loose and rolls across the ground, the
+  carousel goes mad and throws people off, and ghosts come out of the ghost
+  train.
+
+
+  Its villain is Don Jackpot. His wheel of fortune decides what he does next:
+  cards, falling coins, bombs, drum waves or the lucky seven. Hit him hard while
+  it turns and it tips over to the blank, and he sees stars. Whoever plays him
+  on the phone presses once more to stop the wheel. He also vanishes and turns
+  up behind you, and sends bumper cars after everybody.
+
+
+  The fair has its own dark waltz, one more tune for each of his three acts, and
+  sounds of its own. On slow computers the superhero game switches to a simpler
+  picture much sooner.
 
 
   New in 0.10.0: a second place for Helden unter Strom, the storm harbour. Cranes swing

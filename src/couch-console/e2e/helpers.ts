@@ -1,7 +1,11 @@
 import { devices, expect, type Browser, type Page } from '@playwright/test';
 
+// Machines without a graphics card draw the 3D games in software, and the games slow down with the picture.
+// A quarter of the pixels keeps the tests about the game; screenshots still get the full size.
+const SCREEN = process.env.SHOTS || process.env.E2E_FULL ? { width: 1280, height: 720 } : { width: 640, height: 360 };
+
 export async function openHost(browser: Browser, prepare?: (p: Page) => Promise<unknown>) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctx = await browser.newContext({ viewport: SCREEN });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { throw e; });
   await prepare?.(page);

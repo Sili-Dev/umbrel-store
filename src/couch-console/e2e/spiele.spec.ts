@@ -145,12 +145,14 @@ test('ice hockey with the puck on the stick', async ({ browser }) => {
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await expect(host.locator('.clock')).toHaveText('2:00');
   await expect(host.locator('.clock')).toHaveText(/1:\d\d/, { timeout: 60_000 });
-  await expect(anna.getByRole('button', { name: 'Stochern' })).toBeVisible();
+  // By chance she may have the puck already.
+  const shoot = anna.getByRole('button', { name: /Schuss|Direktschuss/ });
+  await expect(shoot.or(anna.getByRole('button', { name: 'Stochern' })).first()).toBeVisible();
   await shot(host, 'spiele-hockey');
   // The legs help, and sooner or later the puck is hers.
   await expect(async () => {
-    await hold(anna, 'Stochern');
-    await expect(anna.getByRole('button', { name: /Schuss|Direktschuss/ })).toBeVisible({ timeout: 500 });
+    if (!(await shoot.isVisible())) await hold(anna, 'Stochern');
+    await expect(shoot).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 120_000 });
   await shot(anna, 'phone-spiele-hockey');
 });

@@ -1,4 +1,5 @@
-import { D, inside, platform, W, type Block, type Hole, type House, type Prop } from './city.ts';
+import { D, DISC, inside, platform, W, type Block, type Hole, type House, type Prop } from './city.ts';
+import { letGhosts, RAIL, RIDE, rideCoaster, ROLL, rollWheel, WHEEL } from './fair.ts';
 import { breakPier, surge } from './harbour.ts';
 import { collapse, smash } from './wreck.ts';
 import type { PlaceId } from './villains.ts';
@@ -6,10 +7,10 @@ import { cap, type Battle, type Fighter } from './sim.ts';
 
 // The city does not stay as it is: every now and then something happens, announced beforehand.
 
-export type EventKind = 'subway' | 'tank' | 'crane' | 'roof' | 'cargo' | 'wave' | 'pier' | 'flood';
-export const EVENTS: Record<EventKind, string> = { subway: 'Die U-Bahn kommt!', tank: 'Der Wasserturm wackelt!', crane: 'Der Kran schwenkt!', roof: 'Das Dach bricht ein!', cargo: 'Ein Container schwenkt!', wave: 'Eine Riesenwelle kommt!', pier: 'Der Steg bricht!', flood: 'Das Wasser steigt!' };
+export type EventKind = 'subway' | 'tank' | 'crane' | 'roof' | 'cargo' | 'wave' | 'pier' | 'flood' | 'coaster' | 'wheel' | 'carousel' | 'ghosts';
+export const EVENTS: Record<EventKind, string> = { subway: 'Die U-Bahn kommt!', tank: 'Der Wasserturm wackelt!', crane: 'Der Kran schwenkt!', roof: 'Das Dach bricht ein!', cargo: 'Ein Container schwenkt!', wave: 'Eine Riesenwelle kommt!', pier: 'Der Steg bricht!', flood: 'Das Wasser steigt!', coaster: 'Die Achterbahn kommt!', wheel: 'Das Riesenrad reißt sich los!', carousel: 'Das Karussell dreht durch!', ghosts: 'Die Geister sind los!' };
 /** What can happen where. */
-export const HAPPENS: Record<PlaceId, EventKind[]> = { broadway: ['subway', 'tank', 'crane', 'roof'], harbour: ['cargo', 'wave', 'pier', 'flood', 'tank', 'roof'] };
+export const HAPPENS: Record<PlaceId, EventKind[]> = { broadway: ['subway', 'tank', 'crane', 'roof'], harbour: ['cargo', 'wave', 'pier', 'flood', 'tank', 'roof'], fair: ['coaster', 'wheel', 'carousel', 'ghosts', 'coaster', 'wheel', 'tank', 'roof'] };
 /** The container on its rope: how far it swings to both sides, how long, and where. */
 export const CARGO = { far: 15, long: 16, z: 2, high: 2.4 };
 export const WARN = 3;
@@ -26,6 +27,9 @@ export interface CityEvent {
   hole?: Hole;
   /** Where the front of the train is, and where it goes. */
   train?: number;
+  /** Where the coaster or the big wheel is, and how often it still comes by. */
+  ride?: number;
+  again?: number;
   dir: 1 | -1;
   hits: Set<Fighter>;
   block?: Block;
@@ -56,6 +60,10 @@ export function startEvent(b: Battle, only?: EventKind) {
   }
   if (kind === 'cargo') Object.assign(e, { x: -dir * CARGO.far, z: CARGO.z });
   if (kind === 'wave') Object.assign(e, { x: -dir * (W - 1), z: 2 });
+  if (kind === 'coaster') Object.assign(e, { x: -dir * (W - 1), z: RAIL.z });
+  if (kind === 'wheel') Object.assign(e, { x: -dir * (W - 1), z: WHEEL.z });
+  if (kind === 'carousel') Object.assign(e, { x: DISC.x, z: DISC.z });
+  if (kind === 'ghosts') Object.assign(e, { x: -14, z: -4.4 });
   if (kind === 'flood') Object.assign(e, { x: 0, z: 9 });
   if (kind === 'pier') {
     // Rather one with somebody on it.
@@ -91,6 +99,8 @@ export function stepEvents(b: Battle, dt: number) {
     }
     if (Math.abs(e.train) > W + 16) delete e.train;
   }
+  if (e.kind === 'coaster') rideCoaster(b, e, dt, culprit(b));
+  if (e.kind === 'wheel') rollWheel(b, e, dt, culprit(b));
   if (e.kind === 'cargo' && e.block) swing(b, e, e.block);
   else if (e.kind === 'crane' && e.block) {
     const a = ((20 - e.left) / 20) * Math.PI * 4;
@@ -134,6 +144,24 @@ function happen(b: Battle, e: CityEvent) {
     e.block = platform('cargo', e.x, e.z, 2.6, 1.25, 3);
     b.blocks.push(e.block);
     b.shout('crane', e.x, 4, e.z);
+  }
+  if (e.kind === 'coaster') {
+    Object.assign(e, { left: RIDE, ride: -e.dir * (W + 6), again: RAIL.times });
+    b.shout('coaster', e.x, 1, e.z, 1.8);
+  }
+  if (e.kind === 'wheel') {
+    Object.assign(e, { left: ROLL, ride: -e.dir * WHEEL.from, again: 2 });
+    b.shout('rollout', e.x, 4, e.z, 2);
+  }
+  if (e.kind === 'carousel') {
+    e.left = 7;
+    b.gallop = 1.2;
+    b.shout('whirl', DISC.x, 1, DISC.z, 2);
+  }
+  if (e.kind === 'ghosts') {
+    e.left = 6;
+    letGhosts(b, culprit(b));
+    b.shout('ghosts', e.x, 2, e.z, 1.8);
   }
   if (e.kind === 'wave') {
     e.left = 5;

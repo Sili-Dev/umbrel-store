@@ -10,18 +10,27 @@ import { KINDS } from './cast.ts';
 import { FanFigure, glow, hammer, HeroFigure, MagnaFigure, shield, skin } from './figure.ts';
 import { bodyOf, charged, type Battle, type Fighter, type Shot, type Shout, type Zone } from './sim.ts';
 import { Fx } from './fx.ts';
+import { bumperCar, FairWorld, horse, spook } from './fairworld.ts';
 import { HarbourWorld } from './harbourworld.ts';
 import { KrakenFigure, limb, SquidFigure } from './krakenfigure.ts';
-import { VILLAINS, type PlaceId } from './villains.ts';
+import { JackFigure, JackpotFigure } from './jackpotfigure.ts';
+import { VILLAINS, type PlaceId, type VillainId } from './villains.ts';
 import { thing, WALLS, World } from './world.ts';
 
 const MANY = 700;
 const PITCH = 0.74;
-type Figure = HeroFigure | FanFigure | MagnaFigure | KrakenFigure | SquidFigure;
+type Figure = HeroFigure | FanFigure | MagnaFigure | KrakenFigure | SquidFigure | JackpotFigure | JackFigure;
+const CAST: Record<VillainId, { boss: () => Figure; fan: () => Figure; pale: string }> = {
+  magna: { boss: () => new MagnaFigure(), fan: () => new FanFigure(), pale: '#ff9ae8' },
+  kraken: { boss: () => new KrakenFigure(), fan: () => new SquidFigure(), pale: '#a8ffe8' },
+  jackpot: { boss: () => new JackpotFigure(), fan: () => new JackFigure(), pale: '#fff0a0' },
+};
+const LANDS: Record<PlaceId, (b: Battle) => World> = { broadway: (b) => new World(b), harbour: (b) => new HarbourWorld(b), fair: (b) => new FairWorld(b) };
 /** Sky from top to bottom, haze, light from above, from the sky and from below, and three lamps. */
 const MOODS: Record<PlaceId, { sky: [string, string, string]; fog: string; near: number; sun: string; air: [string, string]; spots: [string, string, string] }> = {
   broadway: { sky: ['#07081c', '#2a1550', '#6a2268'], fog: '#2a1648', near: 62, sun: '#9fb2ff', air: ['#7f8dff', '#a8408a'], spots: ['#ff2f8e', '#22d8ff', '#ffb02e'] },
   harbour: { sky: ['#0b1d29', '#1a3d4c', '#416a70'], fog: '#17303a', near: 50, sun: '#a8cfe8', air: ['#5f8fae', '#1f4a4c'], spots: ['#ff9a3a', '#28d8c8', '#ffd08a'] },
+  fair: { sky: ['#0a1016', '#1f1c3a', '#3f5a3a'], fog: '#1a2622', near: 48, sun: '#b8d8a8', air: ['#7a86c8', '#4a7a3a'], spots: ['#8dff5a', '#b05aff', '#ffb02e'] },
 };
 const dusk = ([a, b, c]: [string, string, string]) => picture(8, 256, (x) => {
   const g = x.createLinearGradient(0, 0, 0, 256);
@@ -81,6 +90,8 @@ export class Scene {
   private size = { w: 0, h: 0 };
   private quality = Math.min(devicePixelRatio, 1.5);
   private slow = 0;
+  /** When the last picture was drawn. */
+  private drawn = performance.now();
   /** 0 is everything; then without rain and bloom, then without shadows. */
   private spare = 0;
   private tmp = new THREE.Vector3();
@@ -160,7 +171,7 @@ export class Scene {
     this.read = b.log.length;
     this.fresh = true;
     this.mood(b.place);
-    this.world = b.place === 'harbour' ? new HarbourWorld(b) : new World(b);
+    this.world = LANDS[b.place](b);
     this.world.rain.visible = this.spare === 0;
     this.scene.add(this.world.group);
   }
@@ -181,7 +192,7 @@ export class Scene {
   }
   /** The same, paler: for sparks and flashes. */
   private get pale() {
-    return this.battle.villain === 'kraken' ? '#a8ffe8' : '#ff9ae8';
+    return CAST[this.battle.villain].pale;
   }
   /** Forgets what happened so far without showing it. */
   skip() {
@@ -475,7 +486,7 @@ export class Scene {
       this.cam.aspect = w / hh;
       this.cam.updateProjectionMatrix();
     }
-    this.pace(dt);
+    this.pace();
     this.time += dt;
     this.frame(dt);
     this.fresh = false;
@@ -502,7 +513,7 @@ export class Scene {
     for (const f of b.fighters) {
       let o = this.figures.get(f);
       if (!o) {
-        o = f.sort === 'hero' ? new HeroFigure(f.hero!.id, f.hero!.hex) : f.sort === 'villain' ? (b.villain === 'kraken' ? new KrakenFigure() : new MagnaFigure()) : b.villain === 'kraken' ? new SquidFigure() : new FanFigure();
+        o = f.sort === 'hero' ? new HeroFigure(f.hero!.id, f.hero!.hex) : f.sort === 'villain' ? CAST[b.villain].boss() : CAST[b.villain].fan();
         this.figures.set(f, o);
         this.scene.add(o.group);
         this.tag(f);
@@ -526,8 +537,12 @@ export class Scene {
     else renderer.render(this.scene, this.cam);
   }
   /** A slow machine gets fewer pixels, then no bloom and rain, then no shadows. */
-  private pace(dt: number) {
-    this.slow = dt > 0.028 ? this.slow + dt : Math.max(0, this.slow - dt);
+  private pace() {
+    // By the clock on the wall: time in the game runs slower on a machine that cannot keep up. One long pause proves nothing.
+    const now = performance.now();
+    const real = Math.min(0.9, (now - this.drawn) / 1000);
+    this.drawn = now;
+    this.slow = real > 0.028 ? this.slow + real : Math.max(0, this.slow - real);
     if (this.slow < 2) return;
     this.slow = 0;
     if (this.quality > 1) this.quality = 1;
@@ -639,7 +654,124 @@ export class Scene {
     const spray = (n: number, wide: number, up: number) => {
       for (let k = 0; k < n; k++) fx.sprite('smoke', x + (Math.random() - 0.5) * wide, y, z + (Math.random() - 0.5) * wide, 0.5, 2.4, '#bfeef6', 0.8, { to: [(Math.random() - 0.5) * wide, up * (0.5 + Math.random()), (Math.random() - 0.5) * wide] });
     };
+    const gold = ['#ffbe1a', '#fff0a0', '#e08a00'];
+    const party = ['#ffbe1a', '#ff4a5a', '#8dff5a', '#c46bff', '#ffffff'];
+    const confetti = (n: number, force = 9) => fx.rubble(x, y, z, n, party, force, 0.2, { flat: true, up: 1.2, spread: 1 });
     switch (e.kind) {
+      case 'coaster':
+        for (let k = 0; k < 8; k++) fx.sprite('glow', x, y + 0.6, z, 1.5, 5, k % 2 ? '#ff3a2a' : '#ffe14d', 0.5, { wait: k * 0.07 });
+        fx.smoke(x, 0, z, 10, 3, '#5a5068', 2.4);
+        quake(0.9);
+        break;
+      case 'rollout':
+      case 'rebound':
+        fx.rubble(x, y, z, 26, ['#5a4a78', '#ffbe1a', '#8a8298'], 10, 0.6, { spread: 2, up: 0.8 });
+        fx.sprite('star', x, y, z, 2, 10, '#ffbe1a', 0.4, { turn });
+        fx.smoke(x, 0, z, 10, 4, '#5a5068', 2.6);
+        quake(1.1);
+        break;
+      case 'trundle':
+        fx.rubble(x, 0.1, z, 12, ['#2a2430', '#3d3548', '#5a5068'], 7, 0.45, { spread: 1 });
+        fx.smoke(x, 0, z, 4, 1.6, '#5a5068', 1.6);
+        quake(0.42);
+        break;
+      case 'whirl':
+        for (let k = 0; k < 4; k++) fx.floor('spiral', x, 0.2 + k * 0.05, z, 11 - k * 2, party[k]!, 3, -8 - k * 2, 1);
+        for (let k = 0; k < 20; k++) fx.sprite('glow', x + Math.cos(k) * 4.3, 0.6, z + Math.sin(k) * 4.3, 0.6, 1.8, party[k % 5]!, 0.7, { wait: k * 0.05, to: [Math.cos(k + 1) * 3, 2.4, Math.sin(k + 1) * 3] });
+        quake(0.6);
+        break;
+      case 'flung':
+        fx.sprite('slash', x, y, z, 1.2, 4, '#ffbe1a', 0.35, { turn, spin: 5 });
+        this.burst(x, y, z, 14, '#ffbe1a', 8, 0.09);
+        break;
+      case 'gallop':
+        fx.smoke(x, 0, z, 5, 1.4, '#5a7a50', 1.4);
+        fx.sprite('star', x, y + 0.6, z, 0.6, 3.4, '#8dff5a', 0.3, { turn });
+        break;
+      case 'ghosts':
+        fx.pillar(x, 0, z, 3, 12, '#8dff5a', 1.2);
+        for (let k = 0; k < 14; k++) fx.sprite('smoke', x + (k % 5) - 2, y, z, 1, 4, '#8dff9a', 1.6, { to: [(k % 5) * 1.6 - 3, 1 + (k % 3), 3 + (k % 4)], wait: k * 0.06 });
+        fx.light(x, y, z + 2, '#8dff5a', 600, 1.4);
+        break;
+      case 'spook':
+        fx.sprite('spiral', x, y, z, 0.6, 3.4, '#8dff9a', 0.6, { spin: 7 });
+        for (let k = 0; k < 4; k++) fx.sprite('smoke', x, y, z, 0.6, 2.2, '#b8ffc8', 0.7, { to: [Math.cos(k * 1.6) * 2, 1, Math.sin(k * 1.6) * 2] });
+        break;
+      case 'spin':
+        fx.sprite('spiral', x, y, z, 6, 1.4, this.rogue, 0.6, { spin: 8 });
+        fx.light(x, y - 3, z + 2, this.rogue, 120, 0.8);
+        break;
+      case 'field':
+        fx.sprite('star', x, y + 0.6, z, 1.5, 7, e.id === 'blank' ? '#c8c8ff' : this.rogue, 0.45, { turn });
+        fx.light(x, y, z, this.rogue, 300, 0.4);
+        break;
+      case 'tilt':
+        fx.sprite('star', x, y, z, 1, 7, '#ffffff', 0.35, { turn });
+        fx.rubble(x, y, z, 16, gold, 8, 0.3);
+        quake(0.6);
+        break;
+      case 'blank':
+        for (let k = 0; k < 3; k++) fx.dome(x, y - 2, z, 3 + k * 2, '#c8c8ff', 0.5 + k * 0.15);
+        fx.smoke(x, y - 2, z, 10, 2.6, '#6a6a80', 2.4);
+        fx.pillar(x, y - 5, z, 2, 20, '#ffffff', 1);
+        quake(0.8);
+        break;
+      case 'cards':
+      case 'pay-cards':
+        for (const s of [-0.7, 0, 0.7]) fx.sprite('slash', x, y, z, 1.4, 4.6, '#fff0e0', 0.3, { turn: turn + s, spin: 3 });
+        break;
+      case 'shuffle':
+        fx.sprite('spiral', x, y, z, 3.4, 0.8, '#ffffff', 0.5, { spin: 9 });
+        break;
+      case 'pay-coins':
+      case 'pay-seven':
+        fx.pillar(x, y - 4, z, 1.6, 26, this.rogue, 0.9);
+        fx.rubble(x, y, z, 26, gold, 13, 0.3, { flat: true, up: 1.6 });
+        break;
+      case 'coin':
+        fx.rubble(x, y, z, 8, gold, 8, 0.3, { flat: true, floor: y });
+        fx.sprite('star', x, y + 0.5, z, 0.8, 3.8, '#fff0a0', 0.22, { turn });
+        fx.dome(x, y, z, 1.9, this.rogue, 0.25, 0.5);
+        quake(0.4);
+        break;
+      case 'pay-bombs':
+        fx.smoke(x, y - 1, z, 8, 2.4, '#4c4258', 1.6);
+        break;
+      case 'bomb':
+        fx.sprite('glow', x, y + 1, z, 1.5, 9, '#ff6a2e', 0.4);
+        fx.sprite('star', x, y + 1, z, 1.5, 8, '#fff0a0', 0.25, { turn });
+        fx.dome(x, y, z, 3.4, '#ff8a3d', 0.35, 0.8, 0.6);
+        fx.smoke(x, y + 0.5, z, 10, 2.8, '#4c4258', 2.4);
+        confetti(26, 12);
+        fx.light(x, y + 1, z, '#ff9a40', 500, 0.4);
+        quake(0.75);
+        break;
+      case 'pay-drums':
+        for (let k = 0; k < 3; k++) fx.dome(x, 0, z, 3 + k * 1.6, this.rogue, 0.3 + k * 0.12, 0.6, 0.4);
+        quake(0.9);
+        break;
+      case 'poof':
+        fx.smoke(x, y - 1, z, 16, 3, '#8a5ab0', 2.2);
+        fx.sprite('star', x, y, z, 1.5, 7, '#ffffff', 0.3, { turn });
+        confetti(30);
+        fx.light(x, y, z, '#c46bff', 500, 0.5);
+        quake(0.5);
+        break;
+      case 'cars':
+        for (let k = 0; k < 6; k++) this.bolt(new THREE.Vector3(x + Math.cos(k) * 2.4, y + 5, z + Math.sin(k) * 2.4), new THREE.Vector3(x + Math.cos(k) * 3, 0.4, z + Math.sin(k) * 3), '#9ad8ff', 0.05, 0.6, 0.35);
+        break;
+      case 'jackpot':
+        for (let k = 0; k < 8; k++) fx.sprite('star', x + Math.cos(k * 2.4) * 2, y - k * 0.5, z + Math.sin(k * 2.4) * 2, 0.5, 4.4, party[k % 5]!, 0.4, { wait: k * 0.16, spin: 2 });
+        fx.pillar(x, 0, z, 2.6, 24, this.rogue, 1.6);
+        fx.light(x, y, z, this.rogue, 900, 1.5);
+        break;
+      case 'payout':
+        fx.dome(x, 0, z, 9, this.rogue, 0.6, 0.8);
+        fx.rubble(x, y, z, 60, gold, 17, 0.36, { flat: true, up: 1.8 });
+        confetti(40, 15);
+        fx.sprite('star', x, y, z, 3, 15, '#fff0a0', 0.5, { turn });
+        quake(1.3);
+        break;
       case 'surge':
         spray(10, 5, 5);
         quake(0.8);
@@ -1079,10 +1211,10 @@ export class Scene {
         this.scene.add(o);
       }
       o.position.set(s.x, s.y, s.z);
-      const spin = s.kind === 'shield' || s.kind === 'hammer' || s.kind === 'rock' || s.kind === 'scrap';
+      const spin = s.kind === 'shield' || s.kind === 'hammer' || s.kind === 'rock' || s.kind === 'scrap' || s.kind === 'card';
       if (spin) o.rotation.set(s.kind === 'shield' ? 1.35 : 0.4, this.time * 22, 0);
       else o.lookAt(s.x + s.vx, s.y + s.vy, s.z + s.vz);
-      this.burst(s.x, s.y, s.z, 1, s.kind === 'ghost' ? '#c04dff' : (s.by.hero?.hex ?? this.rogue), 0.6, 0.09, 0);
+      this.burst(s.x, s.y, s.z, 1, s.kind === 'ghost' ? '#c04dff' : s.kind === 'spook' ? '#9affb0' : s.kind === 'horse' ? '#8dff5a' : (s.by.hero?.hex ?? this.rogue), 0.6, 0.09, 0);
     }
   }
 
@@ -1097,18 +1229,34 @@ export class Scene {
       if (z.roam) continue;
       let o = this.zones.get(z);
       if (!o) {
-        const hex = z.kind === 'wet' ? '#4f9dff' : z.kind === 'arm' ? '#ff5a8a' : z.kind === 'rift' || z.kind === 'scrapfall' ? '#ff6a30' : (z.by.hero?.hex ?? this.rogue);
+        const hex = z.kind === 'wet' ? '#4f9dff' : z.kind === 'arm' ? '#ff5a8a' : z.kind === 'bomb' ? '#ff3a3a' : z.kind === 'coin' ? '#ffa01a' : z.kind === 'rift' || z.kind === 'scrapfall' ? '#ff6a30' : (z.by.hero?.hex ?? this.rogue);
         const g = new THREE.Group();
         g.add(new THREE.Mesh(new THREE.CircleGeometry(z.r, 48).rotateX(-Math.PI / 2), glow(hex, z.kind === 'wet' ? 0.5 : 0.7, { transparent: true, opacity: z.kind === 'wet' ? 0.28 : 0.2, depthWrite: false })));
         if (z.kind !== 'wet') g.add(new THREE.Mesh(new THREE.TorusGeometry(z.r, 0.05, 6, 48).rotateX(Math.PI / 2), glow(hex, 1.6)));
         if (z.kind === 'meteor') g.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.95), skin('#6a5a80', { emissive: '#ff5b2e', emissiveIntensity: 1.6 })));
         if (z.kind === 'scrapfall') g.add(thing('taxi'));
+        if (z.kind === 'coin') g.add(coin());
+        if (z.kind === 'bomb') g.add(bomb());
         this.zones.set(z, (o = g));
         this.scene.add(o);
       }
       o.position.set(z.x, z.y + 0.09, z.z);
       if (z.kind === 'arm' && Math.random() < 0.5) this.burst(z.x + (Math.random() - 0.5) * z.r, z.y + 0.1, z.z + (Math.random() - 0.5) * z.r, 1, '#a8ffe8', 5, 0.11, 6);
       if (z.kind === 'rift' && Math.random() < 0.4) this.burst(z.x, 0.1, z.z, 1, '#ff8a3d', 4, 0.12, 4);
+      if (z.kind === 'coin') {
+        const c = o.children[2]!;
+        c.position.y = Math.max(0, z.wait) * 30 + 1;
+        c.rotation.set(this.time * 6, this.time * 4, 0);
+      }
+      if (z.kind === 'bomb') {
+        // It swells, and beats faster and faster.
+        const left = Math.max(0, z.wait);
+        const beat = Math.abs(Math.sin(18 / (left + 0.45)));
+        o.children[2]!.scale.setScalar(1 + beat * 0.22);
+        o.children[2]!.position.y = 0.75 + Math.max(0, left - 1.4) * 9;
+        ((o.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.12 + beat * 0.3;
+        this.burst(z.x + 0.35, z.y + 1.75 + Math.max(0, left - 1.4) * 9, z.z, 1, '#ffd27a', 3, 0.09, 4);
+      }
       if (z.kind === 'meteor' || z.kind === 'scrapfall') {
         const rock = o.children[2]!;
         rock.position.set(-z.wait * 9, z.wait * 26, -z.wait * 5);
@@ -1193,6 +1341,41 @@ export class Scene {
   }
 }
 
+function coin() {
+  const g = new THREE.Group();
+  const gold = skin('#ffbe1a', { metalness: 0.65, roughness: 0.25, emissive: '#c98500', emissiveIntensity: 0.7 });
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.24, 32), gold));
+  for (const s of [-1, 1]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.07, 6, 32).rotateX(Math.PI / 2), glow('#fff0a0', 1.4));
+    rim.position.y = s * 0.12;
+    const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), glow('#fff0a0', 1.1));
+    mark.position.y = s * 0.1;
+    mark.scale.y = 0.3;
+    g.add(rim, mark);
+  }
+  return g;
+}
+function bomb() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.72, 24, 16), skin('#1a1424', { roughness: 0.25, metalness: 0.4, emissive: '#5a1020', emissiveIntensity: 0.6 })));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.07, 8, 32), glow('#ffbe1a', 1.2));
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.3, 14), skin('#d99a1c', { metalness: 0.7 }));
+  neck.position.y = 0.75;
+  g.add(band, neck);
+  return g;
+}
+function playingCard(hex: string) {
+  const g = new THREE.Group();
+  // It lies flat and spins; larger than life, or nobody would see it.
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.05, 1.12), glow('#fff6e4', 1.1)));
+  for (const s of [-1, 1]) {
+    const mark = new THREE.Mesh(new THREE.OctahedronGeometry(0.26), glow(hex, 1.3));
+    mark.scale.set(0.8, 0.12, 1.2);
+    mark.position.y = s * 0.03;
+    g.add(mark);
+  }
+  return g;
+}
 function webDisc(r: number, hex: string) {
   const map = picture(512, 512, (c) => {
     c.strokeStyle = '#fff';
@@ -1244,7 +1427,15 @@ function missile(s: Shot, rogue: string): THREE.Object3D {
     put(new THREE.SphereGeometry(0.14, 10, 8), glow('#ffffff', 1.6));
   } else if (s.kind === 'rock') {
     put(new THREE.DodecahedronGeometry(0.36), skin('#7a7f99', { emissive: hex, emissiveIntensity: 0.5 }));
-  } else if (s.kind === 'scrap') put(new THREE.BoxGeometry(0.9, 0.5, 0.6), skin('#9aa3b8', { metalness: 0.7, emissive: rogue, emissiveIntensity: 0.4 }));
+  } else if (s.kind === 'card') g.add(playingCard(Math.random() < 0.5 ? '#c0182c' : '#17131f'));
+  else if (s.kind === 'bumper' || s.kind === 'horse') {
+    const o = s.kind === 'horse' ? horse(Math.floor(Math.random() * 4)) : bumperCar(['#d8263f', '#1fa88a', '#7a3fd0'][Math.floor(Math.random() * 3)]!);
+    // Those are built with their front to +x.
+    o.rotation.y = -Math.PI / 2;
+    o.position.y = -0.75;
+    g.add(o);
+  } else if (s.kind === 'spook') g.add(spook());
+  else if (s.kind === 'scrap') put(new THREE.BoxGeometry(0.9, 0.5, 0.6), skin('#9aa3b8', { metalness: 0.7, emissive: rogue, emissiveIntensity: 0.4 }));
   else put(new THREE.SphereGeometry(0.24, 12, 10), glow(s.kind === 'ghost' ? '#c9a0ff' : hex, 2.2));
   return g;
 }
