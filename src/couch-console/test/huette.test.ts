@@ -4,6 +4,7 @@ import { cleanOrder, FOOD, isSteak, LEVELS, MENUS, menuOf, partsOf, price, SOURC
 import { PLACES, survey } from '../client/games/huette/places.ts';
 import { order as think } from '../client/games/huette/guests.ts';
 import { assign, cleanStick, DT, partOf, REST, ROLES, Shift, SHIFT, state, type Input, type Player, type Role, type Station } from '../client/games/huette/sim.ts';
+import { form, hint, news, rail, shopping } from '../client/games/huette/news.ts';
 import { seeded, who } from './huette.play.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...REST, ...o });
@@ -344,4 +345,31 @@ test('a shift without anybody doing anything ends, with no star', () => {
 test('sticks are cleaned', () => {
   expect(cleanStick({ x: 3, z: 4 })).toEqual({ x: 0.6, z: 0.8 });
   for (const d of [null, {}, { x: 'a', z: 1 }, { x: NaN, z: 0 }]) expect(cleanStick(d)).toBeNull();
+});
+
+describe('phones', () => {
+  test('only the waiter reads what the guest wants; the kitchen gets what was typed in', () => {
+    const t = shift();
+    const { table } = sit(t, [{ dish: 0, wish: 'scharf', level: null }]);
+    t.groups[0]!.guests[0]!.text = 'GEHEIM';
+    const p = t.players[2]!;
+    stand(t, p, table);
+    tap(t, 2, 'secondTap');
+    expect(form(t, p)).toMatchObject({ k: 'order', table: 1, place: 'doener' });
+    expect((form(t, p) as { text: string }).text).toContain('GEHEIM');
+    for (const o of t.players) if (o !== p) expect(JSON.stringify([form(t, o), news(t, o), hint(t, o)])).not.toContain('GEHEIM');
+    t.type(p, { dish: 2, wish: null, level: null });
+    expect(rail(t)).toMatchObject([{ table: 1, parts: ['pommes'], wish: null }]);
+    expect(shopping(t)).toEqual([{ food: 'kartoffel', n: 1 }]);
+    t.players[0]!.item = t.make('kartoffel');
+    expect(shopping(t)).toEqual([]);
+  });
+  test('the cash form tells the bill and the money, never the change', () => {
+    const t = shift();
+    const { g } = sit(t, [{ dish: 0, wish: null, level: null }]);
+    Object.assign(g, { state: 'pay', table: null, bill: 750, given: 1000 });
+    t.players[3]!.mode = { k: 'cash', group: g };
+    expect(form(t, t.players[3]!)).toMatchObject({ k: 'cash', due: 750, given: 1000 });
+    expect(JSON.stringify(form(t, t.players[3]!))).not.toContain('250');
+  });
 });

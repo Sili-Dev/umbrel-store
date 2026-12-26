@@ -222,7 +222,8 @@ export function helpers(rng: () => number = Math.random) {
       const k = wants(h) ?? t.tickets.find((x) => wrong(h.on, partsOf(t.menu, x.group.guests[x.guest]!.order)) <= 1);
       return k ? go(k.group.table, 'main') : chute();
     }
-    const others = t.players.filter((x) => x !== p && t.has(x, 'service'));
+    // Only computers are sure to come.
+    const others = t.players.filter((x) => x !== p && x.bot && t.has(x, 'service'));
     const near = (s: Station) => others.some((x) => !x.item && Math.hypot(x.x - s.x, x.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) - 0.4);
     if (!h) {
       const food = at(t, p, (s) => s.kind === 'hatch' && !!s.item && !near(s));

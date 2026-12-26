@@ -6,10 +6,10 @@ export const seeded = (seed: number) => () => (seed = (seed * 16807) % 214748364
 export const who = (i: number) => ({ id: -1 - i, name: `C${i + 1}`, color: i, char: i });
 export const wants = (n: number): Role[] => Array.from({ length: n }, (_, i) => ROLES[i % 4]!);
 
-/** Only computers, a whole evening. */
-export function evening(place: number, n: number, seed = 5, each?: (t: Shift) => void) {
+/** Only computers, a whole evening. `idle` is somebody who only stands there. */
+export function evening(place: number, n: number, seed = 5, each?: (t: Shift) => void, idle = -1) {
   const rng = seeded(seed);
-  const t = new Shift(PLACES[place]!, assign(wants(n)).map((roles, i) => ({ who: who(i), roles, bot: true })), rng);
+  const t = new Shift(PLACES[place]!, assign(wants(n)).map((roles, i) => ({ who: who(i), roles, bot: i !== idle })), rng);
   const minds = helpers(rng);
   while (!t.over) {
     const deeds = minds(t);

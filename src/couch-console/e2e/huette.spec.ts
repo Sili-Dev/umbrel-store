@@ -1,0 +1,95 @@
+import { expect, test, type Page } from '@playwright/test';
+import { join, openHost, shot } from './helpers.ts';
+
+test.afterEach(async ({ browser }) => {
+  for (const c of browser.contexts()) await c.close();
+});
+
+async function walk(p: Page, dx: number, dy: number, until: () => Promise<unknown>) {
+  const b = (await p.locator('.stick').boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + dx, y + dy, { steps: 3 });
+  try {
+    await until();
+  } finally {
+    await p.mouse.up();
+  }
+}
+const press = async (p: Page, what: string) => {
+  await p.locator(what).dispatchEvent('pointerdown', { pointerId: 7 });
+  await p.locator(what).dispatchEvent('pointerup', { pointerId: 7 });
+};
+
+test('two phones choose jobs, take an order and open the kitchen', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  const ben = await join(browser, 'Ben');
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await shot(host, 'huette-menu');
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.panel.lobby')).toContainText('Anna startet.');
+  await anna.getByRole('button', { name: /^Service/ }).click();
+  await ben.getByRole('button', { name: /^Vorbereitung/ }).click();
+  await ben.getByRole('button', { name: 'Bertha Rumms' }).click();
+  await expect(ben.locator('.closet h1')).toHaveText('Bertha Rumms');
+  await expect(anna.locator('.jobs')).toContainText('Ben');
+  // Two computers do the two jobs that are left.
+  await expect(host.locator('.panel.lobby')).toContainText('2 Computer helfen mit.');
+  await expect(host.locator('.name')).toHaveCount(4);
+  for (const place of ['Steakhouse', 'Pizzeria', 'Dönerladen']) {
+    await anna.getByRole('button', { name: new RegExp(place) }).click();
+    await expect(host.locator('.where')).toContainText(place);
+    await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
+    await shot(host, `huette-${place.slice(0, 5)}`);
+  }
+  await shot(anna, 'phone-huette-lobby'); await shot(ben, 'phone-huette-lobby-portrait');
+
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(host.locator('.desk')).toContainText('4:00');
+  await expect(ben.locator('.job')).toHaveText('Vorbereitung');
+  // Ben fetches something from the crates on the left.
+  await walk(ben, 0, -50, () => ben.waitForTimeout(3000));
+  await walk(ben, -50, 0, () => expect(ben.locator('.do')).not.toHaveText('–', { timeout: 30_000 }));
+  await press(ben, '.do');
+  await expect(ben.locator('.job')).toContainText('Vorbereitung ·');
+  await shot(ben, 'phone-huette-prep');
+
+  // The computer at the till seats somebody; then a table wants to order, and Anna looks for it.
+  await expect(anna.locator('.news')).toContainText('will bestellen', { timeout: 90_000 });
+  await shot(host, 'huette-play'); await shot(anna, 'phone-huette-service');
+  const hop = anna.locator('.hop');
+  const found = () => expect(hop).toHaveText('Bestellung', { timeout: 1_800 });
+  await expect(async () => {
+    for (const [dx, dy] of [[-50, 0], [0, -50], [50, 0], [0, 50], [50, 0], [0, -50], [-50, 0], [0, 50]] as const) {
+      const ok = await walk(anna, dx, dy, found).then(() => true, () => false);
+      if (!ok) continue;
+      await press(anna, '.hop');
+      await expect(anna.locator('.form.order')).toBeVisible({ timeout: 3_000 });
+      return;
+    }
+    throw new Error('no table found');
+  }).toPass({ timeout: 90_000 });
+  await expect(anna.getByRole('button', { name: 'An die Küche' })).toBeDisabled();
+  await anna.getByRole('button', { name: 'Pommes', exact: true }).click();
+  await anna.getByRole('button', { name: 'mit scharf' }).click();
+  await shot(anna, 'phone-huette-order');
+  await anna.getByRole('button', { name: 'An die Küche' }).click();
+  await expect(host.locator('.bons li').first()).toContainText('mit scharf');
+  await shot(host, 'huette-order');
+
+  // Without Ben a computer goes on with the work, and nothing breaks.
+  await ben.context().close();
+  await host.waitForTimeout(3000);
+  await expect(host.locator('.name')).toHaveCount(4);
+  // Whoever comes later relieves a computer.
+  const cara = await join(browser, 'Cara');
+  await expect(cara.locator('.job')).toHaveText(/Herd|Kasse/);
+  await expect(host.locator('.name')).toHaveCount(4);
+  await expect(host.locator('.name', { hasText: 'Cara' })).toHaveCount(1);
+  await anna.getByRole('button', { name: 'Menü' }).click();
+  await anna.getByRole('button', { name: 'Spiel für alle beenden' }).click();
+  await expect(host.locator('.home')).toBeVisible();
+});

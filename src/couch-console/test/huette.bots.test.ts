@@ -16,3 +16,13 @@ describe.each(PLACES.map((p, i) => [p.name, i] as const))('computers in %s', (_,
     expect(reviews(t)).toHaveLength(3);
   });
 });
+
+test.each(PLACES.flatMap((p, i) => [17, 33, 71].map((seed) => [p.name, seed, i] as const)))('in %s four earn a star, evening %i', (_, seed, i) => {
+  expect(evening(i, 4, seed).stars()).toBeGreaterThan(0);
+});
+
+test.each(PLACES.map((p, i) => [p.name, i] as const))('in %s nobody waits for a waiter who only stands there', (_, i) => {
+  const t = evening(i, 8, 5, undefined, 2);
+  expect(t.players[2]!.stats.orders).toBe(0);
+  expect(t.past.filter((g) => g.log.paid).length).toBeGreaterThan(t.past.length / 3);
+});
