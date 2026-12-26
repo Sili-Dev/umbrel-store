@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.9.0"
+version: "0.10.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -18,9 +18,10 @@ description: >-
   a split screen with computer opponents, items and drifting. Wabbel-Wrestling
   (1 to 8 players): a 3D brawl of wobbly animals on nine maps, with combos,
   items, a special move for each animal, music and sound. Helden unter Strom
-  (1 to 8 players): eight superheroes in a rainy neon city, either everyone
-  against everyone or all together against the villain Magna Carta, with powers
-  that combine and ultimates charged at the lights of the city. Wabbel-Spiele
+  (1 to 8 players): eight superheroes in the neon night, on Broadway or in a
+  stormy harbour, either everyone against everyone or all together against the
+  villain of the place, with powers that combine and ultimates charged at the
+  lights of the city. Wabbel-Spiele
   (1 to 8 players): sports with the wobbly animals. Before each round everyone
   votes on the phone, every vote is a lot, and one lot is drawn: beach
   volleyball, boxing or ice hockey.
@@ -30,7 +31,24 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  Two new sports in Wabbel-Spiele: boxing and ice hockey.
+  A second place for Helden unter Strom: the storm harbour. Cranes swing
+  containers across the quay, waves wash over it, and the piers break away. The
+  leader chooses the place on the phone, or leaves it to chance.
+
+
+  Its villain is Käpt'n Kraken, a deep-sea diver with giant arms. He grabs
+  heroes and squeezes them until the others hit him hard enough or the hero
+  wriggles free, sends arms up through the ground, throws freight, floods the
+  harbour and turns it into a maelstrom. Electricity hurts him most when he is
+  wet. The computer or one of you can play him.
+
+
+  The music is darker now. Every place has its own soundtrack and background
+  noises, every villain has their own music for each of the three acts, and
+  many noises of the heroes are deeper and heavier.
+
+
+  New in 0.9.0: two sports in Wabbel-Spiele, boxing and ice hockey.
 
 
   Boxing is one against one, in up to four rings at the same time and with

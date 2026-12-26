@@ -4,14 +4,16 @@ import { h, pawnHex, PAWNS } from '../../lib/dom.ts';
 import { sound } from '../../lib/sound.ts';
 import { Band } from '../wrestle/music.ts';
 import type { HostCtx, HostGame } from '../types.ts';
+import { Ambience } from './ambience.ts';
 import { awards, clock as minutes, ranking as order, type Award } from './awards.ts';
 import { brainFor, type Brain } from './bots.ts';
 import { combo, COMBOS, HEROES } from './cast.ts';
 import { portrait } from './faces.ts';
-import { ACTS, PLATES } from './magna.ts';
+import { PLATES } from './show.ts';
+import { PLACE_IDS, PLACES, VILLAINS, type Choice, type PlaceId } from './villains.ts';
 import { Ears } from './noises.ts';
 import { Scene } from './scene.ts';
-import { Battle, charged, cleanStick, gap, LONG, REST, type Fighter, type Input, type Who } from './sim.ts';
+import { Battle, charged, cleanStick, gap, LONG, REST, type Extra, type Fighter, type Input, type Who } from './sim.ts';
 import { TUNES, type TuneName } from './tunes.ts';
 import { kos, type HeroesView, type Mode } from './view.ts';
 
@@ -19,7 +21,7 @@ const DT = 1 / 60;
 const MAX = 8;
 /** With fewer people, computers join until there are this many heroes. */
 const CROWD = 4;
-const EXTRAS = ['quake', 'drag', 'rain'] as const;
+const EXTRAS = Object.values(VILLAINS).flatMap((v) => Object.keys(v.extras)) as Extra[];
 const BUTTONS = ['punch', 'jump', 'power', 'ult', ...EXTRAS] as const;
 type Button = (typeof BUTTONS)[number];
 
@@ -28,8 +30,10 @@ const chosen = new Map<number, number>();
 let mode: Mode = 'ffa';
 let villain: 'cpu' | 'human' = 'cpu';
 let lastVillain = 0;
+let place: Choice = 'broadway';
+let lastPlace: PlaceId | null = null;
 
-const HOLD: Record<string, number> = { ko: 0.09, combo: 0.1, team: 0.16, plate: 0.08, finish: 0.05, pulse: 0.05, quake: 0.08 };
+const HOLD: Record<string, number> = { ko: 0.09, combo: 0.1, team: 0.16, plate: 0.08, finish: 0.05, pulse: 0.05, quake: 0.08, grab: 0.07, geyser: 0.1 };
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 
 export default function create(ctx: HostCtx): HostGame {
@@ -57,6 +61,7 @@ export default function create(ctx: HostCtx): HostGame {
   ctx.root.classList.add('heroes');
   ctx.root.append(scene.el, panel, count, hint, mute);
   const band = new Band<TuneName>(TUNES);
+  const air = new Ambience();
   function showSound() {
     hint.hidden = sound.state !== 'locked';
     mute.hidden = sound.state === 'locked' || sound.state === 'none';
@@ -93,10 +98,10 @@ export default function create(ctx: HostCtx): HostGame {
   function showLobby() {
     const people = here();
     for (const p of people) heroOf(p.id);
-    const key = JSON.stringify([mode, villain, [...wants], people.map((p) => [p.id, p.name, p.color, heroOf(p.id)])]);
+    const key = JSON.stringify([mode, place, villain, [...wants], people.map((p) => [p.id, p.name, p.color, heroOf(p.id)])]);
     if (key === lineup) return;
     lineup = key;
-    battle = new Battle({ mode: 'ffa', heroes: people.map((p) => ({ id: p.id, name: p.name, color: p.color, human: true, hero: heroOf(p.id) })) });
+    battle = new Battle({ mode: 'ffa', place: place === 'random' ? 'broadway' : place, heroes: people.map((p) => ({ id: p.id, name: p.name, color: p.color, human: true, hero: heroOf(p.id) })) });
     battle.fighters.forEach((f, i) => {
       const rows = people.length > 4 ? 2 : 1;
       const per = Math.ceil(people.length / rows);
@@ -110,10 +115,12 @@ export default function create(ctx: HostCtx): HostGame {
     const heroes = people.length - (mode === 'boss' && villain === 'human' ? 1 : 0);
     const bots = Math.max(0, CROWD - heroes);
     const names = people.filter((p) => wants.has(p.id)).map((p) => p.name);
+    const evil = place === 'random' ? null : VILLAINS[PLACES[place].villain];
     panel.className = 'neon lobby';
     panel.replaceChildren(
       h('h1', null, 'Helden unter Strom'),
-      h('p.where', null, h('b', null, mode === 'ffa' ? 'Alle gegen alle' : 'Alle gegen Magna Carta'),
+      h('p.where', null, h('b', null, mode === 'ffa' ? 'Alle gegen alle' : `Alle gegen ${evil?.name ?? 'den Bösewicht'}`),
+        h('span', null, place === 'random' ? 'Ort: Überraschung' : `Ort: ${PLACES[place].name}`), h('br'),
         mode === 'ffa' ? 'Drei Minuten. Wer die meisten K. o. schafft, gewinnt.' : villain === 'cpu' ? 'Den Bösewicht spielt der Computer.' : names.length ? `Bösewicht wird: ${names.join(' oder ')}.` : 'Einer von euch wird der Bösewicht. Wer will, meldet sich am Handy.'),
       h('p.how', null, 'Such dir auf dem Handy eine Figur aus.', h('br'), `${boss} startet.`, bots ? h('small', null, bots === 1 ? '1 Computer macht mit.' : `${bots} Computer machen mit.`) : null),
     );
@@ -135,9 +142,11 @@ export default function create(ctx: HostCtx): HostGame {
     const colors = PAWNS.map((_, i) => i).filter((c) => !people.some((p) => p.color === c));
     const free = HEROES.map((_, i) => i).filter((c) => !who.some((w) => w.hero === c));
     for (let i = 0; who.length < CROWD; i++) who.push({ id: -1 - i, name: 'Computer', color: colors[i] ?? i, human: false, hero: free.splice(Math.floor(Math.random() * free.length), 1)[0]! });
-    const magna: Who | null = evil && { id: evil.id, name: evil.name, color: evil.color, human: true, hero: -1 };
-    battle = new Battle({ mode, heroes: who, villain: magna });
-    if (magna) who.push(magna);
+    const at = place === 'random' ? pick(PLACE_IDS.filter((p) => p !== lastPlace)) : place;
+    lastPlace = at;
+    const rogue: Who | null = evil && { id: evil.id, name: evil.name, color: evil.color, human: true, hero: -1 };
+    battle = new Battle({ mode, place: at, heroes: who, villain: rogue });
+    if (rogue) who.push(rogue);
     minds = new Map();
     for (const p of pads.values()) [p.taps, p.held] = [[], new Set()];
     scene.lobby = false;
@@ -165,7 +174,7 @@ export default function create(ctx: HostCtx): HostGame {
       cards.set(f, { el, hp, ult, note });
     }
     const clock = h('div.clock');
-    const boss = battle.show ? h('div.bossbar', null, h('span'), h('p', null, h('i')), h('em')) : null;
+    const boss = battle.show ? h('div.bossbar', { style: { '--pink': VILLAINS[battle.villain].hex } }, h('span'), h('p', null, h('i')), h('em')) : null;
     panel.className = 'neon hud';
     panel.replaceChildren(boss ?? clock, row);
     hud = { clock, boss, cards };
@@ -186,11 +195,12 @@ export default function create(ctx: HostCtx): HostGame {
     }
     if (hud.boss) {
       const s = battle.show!;
-      const m = battle.fighters.find((f) => f.sort === 'magna');
+      const v = VILLAINS[battle.villain];
+      const m = battle.fighters.find((f) => f.sort === 'villain');
       const [name, bar, plates] = [...hud.boss.children] as HTMLElement[];
-      put(name!, `${m && m.who.human ? `Magna Carta (${m.who.name})` : 'Magna Carta'} · Akt ${s.act}: ${ACTS[s.act - 1]}`);
+      put(name!, `${rogueName(m)} · Akt ${s.act}: ${v.acts[s.act - 1]}`);
       wide(bar!.firstElementChild as HTMLElement, m ? m.hp / m.max : 0);
-      put(plates!, s.plates ? `Panzer ${'◆'.repeat(s.plates)}${'◇'.repeat(Math.max(0, PLATES - s.plates))} Nur Kombis reißen ihn ab!` : s.open > 0 ? 'Der Kern liegt frei! Drauf!' : '');
+      put(plates!, s.plates ? `${v.shell} ${'◆'.repeat(s.plates)}${'◇'.repeat(Math.max(0, PLATES - s.plates))} Nur Kombis reißen ihn ab!` : s.open > 0 ? v.open : '');
       hud.boss.classList.toggle('open', s.open > 0);
     } else {
       const left = Math.max(0, Math.ceil(LONG - battle.clock));
@@ -199,12 +209,13 @@ export default function create(ctx: HostCtx): HostGame {
     }
   }
 
+  const rogueName = (m?: Fighter) => VILLAINS[battle.villain].name + (m?.who.human ? ` (${m.who.name})` : '');
   const ranking = () => order(battle);
   const label = (f: Fighter) => (f.who.human ? f.who.name : f.hero!.name);
   function headline() {
     const w = battle.winner;
-    if (w === 'heroes') return 'Die Stadt ist gerettet!';
-    if (w === 'magna') return 'Magna Carta triumphiert!';
+    if (w === 'heroes') return PLACES[battle.place].saved;
+    if (w === 'villain') return `${VILLAINS[battle.villain].name} triumphiert!`;
     return w ? `${label(w)} gewinnt!` : 'Unentschieden!';
   }
   let prizes = new Map<Fighter, Award>();
@@ -216,7 +227,7 @@ export default function create(ctx: HostCtx): HostGame {
     phase = 'after';
     after = 0;
     band.song(null);
-    if (sound.desk) band.jingle(sound.desk, battle.winner === 'magna' ? 'draw' : 'champion');
+    if (sound.desk) band.jingle(sound.desk, battle.winner === 'villain' ? 'doom' : 'dawn');
     panel.className = 'neon end';
     panel.replaceChildren(h('h1', null, headline()));
     ctx.refresh();
@@ -228,7 +239,7 @@ export default function create(ctx: HostCtx): HostGame {
     const boss = battle.mode === 'boss';
     const most = Math.max(1, ...list.map((f) => f.dealt));
     const all = Math.max(1, list.reduce((n, f) => n + f.dealt, 0));
-    const m = battle.fighters.find((f) => f.sort === 'magna');
+    const m = battle.fighters.find((f) => f.sort === 'villain');
     const heads = boss ? ['', 'Held', 'Schaden', 'Kombis', 'Geholfen', 'Am Boden'] : ['', 'Held', 'K. o.', 'Schaden', 'Selbst k. o.'];
     const lines = list.map((f, i) => {
       const prize = prizes.get(f)!;
@@ -242,9 +253,10 @@ export default function create(ctx: HostCtx): HostGame {
     const fact = (name: string, value: string) => h('div', null, h('dt', null, name), h('dd', null, value));
     const pieces = battle.houses.reduce((n, x) => n + x.stage, 0);
     const facts = h('dl.facts', null,
+      fact('Ort', PLACES[battle.place].name),
       fact('Dauer', minutes(battle.clock)),
       boss ? fact('Kombinationen', String(list.reduce((n, f) => n + f.stat.combos, 0) / 2)) : fact('K. o. insgesamt', String(list.reduce((n, f) => n + f.falls, 0))),
-      m ? fact(m.who.human ? `Magna Carta (${m.who.name})` : 'Magna Carta', battle.winner === 'heroes' ? `besiegt, ${m.kos} K. o.` : `noch ${Math.ceil((m.hp / m.max) * 100)} % Leben, ${m.kos} K. o.`) : null,
+      m ? fact(rogueName(m), battle.winner === 'heroes' ? `besiegt, ${m.kos} K. o.` : `noch ${Math.ceil((m.hp / m.max) * 100)} % Leben, ${m.kos} K. o.`) : null,
       fact('Eingestürzte Stockwerke', String(pieces)));
     panel.className = `neon results n${list.length}`;
     panel.replaceChildren(h('h1', null, headline()), h('div.board', null, h('table', null, h('thead', null, h('tr', null, heads.map((x) => h('th', { scope: 'col' }, x)))), h('tbody', null, lines)), facts, h('p', null, 'Weiter geht es auf dem Handy.')));
@@ -255,11 +267,11 @@ export default function create(ctx: HostCtx): HostGame {
   }
   /** The best of them in the picture next to the table. */
   function honour(list: Fighter[]) {
-    const lost = battle.winner === 'magna';
+    const lost = battle.winner === 'villain';
     const stars = lost ? [] : battle.mode === 'boss' ? list.slice(0, 5) : list.slice(0, 3);
-    const b = new Battle({ mode: lost ? 'boss' : 'ffa', heroes: lost ? [list[0]!.who] : stars.map((f) => f.who) });
+    const b = new Battle({ mode: lost ? 'boss' : 'ffa', place: battle.place, heroes: lost ? [list[0]!.who] : stars.map((f) => f.who) });
     if (lost) {
-      b.fighters = b.fighters.filter((f) => f.sort === 'magna');
+      b.fighters = b.fighters.filter((f) => f.sort === 'villain');
       Object.assign(b.fighters[0]!, { x: 0, y: 0, z: 4, heading: Math.PI / 2, act: { move: 'aria', t: 1, long: 9, hit: 0, done: true, n: 1 } });
       return scene.honour(b, b.fighters, [0], [0]);
     }
@@ -290,7 +302,7 @@ export default function create(ctx: HostCtx): HostGame {
     const tap = p.taps.shift();
     return { mx: p.x, mz: p.z, punch: tap === 'punch', jump: tap === 'jump', power: tap === 'power', ult: tap === 'ult', more: EXTRAS.find((x) => x === tap) ?? null, held: { punch: p.held.has('punch'), power: p.held.has('power'), jump: p.held.has('jump') } };
   }
-  const song = (): TuneName => (battle.show ? (['magna1', 'magna2', 'magna3'] as const)[battle.show.act - 1]! : 'kampf');
+  const song = (): TuneName => (battle.show ? `${battle.villain}${battle.show.act as 1 | 2 | 3}` : battle.place);
 
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
@@ -316,6 +328,7 @@ export default function create(ctx: HostCtx): HostGame {
     if (phase === 'results') reveal(dt);
     if (ears && (phase === 'fight' || phase === 'after')) ears.listen(sound.desk);
     if (sound.desk) band.tick(sound.desk, phase === 'fight' && !battle.show && battle.clock > LONG - 30 ? 1.15 : 1);
+    air.tick(sound.desk, phase === 'fight' || phase === 'after' ? battle.place : null);
     scene.render(dt);
     if (phase !== 'fight') {
       if (count.textContent) count.textContent = '';
@@ -339,23 +352,23 @@ export default function create(ctx: HostCtx): HostGame {
   }
 
   function viewFor(id: number): HeroesView {
-    if (phase === 'lobby') return { phase, hero: heroOf(id), taken: taken(id), mode, villain, want: wants.has(id) };
+    if (phase === 'lobby') return { phase, hero: heroOf(id), taken: taken(id), mode, place, villain, want: wants.has(id) };
     const w = who.find((x) => x.id === id);
     if (!w) return { phase: 'watch' };
     const f = battle.fighters.find((x) => x.who.id === id);
     if (phase === 'after' || phase === 'results') {
       const place = f ? ranking().indexOf(f) + 1 : 0;
-      const won = battle.winner === 'heroes' ? w.hero >= 0 : battle.winner === 'magna' ? w.hero < 0 : battle.winner === f;
+      const won = battle.winner === 'heroes' ? w.hero >= 0 : battle.winner === 'villain' ? w.hero < 0 : battle.winner === f;
       return { phase: 'results', title: won ? 'Gewonnen!' : battle.mode === 'ffa' ? `Platz ${place}` : 'Verloren!', text: w.hero < 0 || !f ? headline() : battle.mode === 'ffa' ? kos(f.kos) : `Platz ${place} im Team`, award: (f && prizes.get(f)) ?? null, facts: f ? [['Schaden ausgeteilt', String(Math.round(f.dealt))], ['Schaden eingesteckt', String(Math.round(f.stat.taken))], ['K. o. geschlagen', String(f.kos)], ['Selbst k. o.', String(f.falls)], ['Härtester Treffer', String(Math.round(f.stat.best))], ...(f.sort === 'hero' ? [['Voll aufgeladen', String(f.stat.full)], ['Ultimates', String(f.stat.ults)], ['Lichter geleert', String(f.stat.lights)], ...(battle.mode === 'boss' ? [['Kombinationen', String(f.stat.combos)], ['Geholfen', String(f.stat.saves)]] : [])] : [])] as [string, string][] : [] };
     }
     if (!f) return { phase: 'watch' };
     const ult = Math.floor(f.ult / 4) * 4;
     const c = f.act && !f.act.done ? charged(f) : 0;
     const charge = c >= 1 ? 2 : c > 0 ? 1 : 0;
-    if (f.sort === 'magna') return { phase: 'magna', act: battle.show!.act, charge, ult, ready: f.cool <= 0, light: !!f.light, waits: { quake: battle.show!.wait.quake > 0, drag: battle.show!.wait.drag > 0, rain: battle.show!.wait.rain > 0 } };
+    if (f.sort === 'villain') return { phase: 'villain', id: battle.villain, act: battle.show!.act, charge, ult, ready: f.cool <= 0, light: !!f.light, waits: Object.fromEntries(Object.entries(battle.show!.wait).map(([k, t]) => [k, t > 0])) };
     const lit = battle.fighters.find((e) => e.mark && e.mark.by !== f && !e.numb && e.team !== f.team && gap(e, f) < 16);
     return {
-      phase: 'fight', hero: w.hero, state: f.state, ult, ready: f.cool <= 0, carry: !!f.carry, charge, lost: f.lost > 0 ? f.hero!.metal! : null, light: !!f.light,
+      phase: 'fight', hero: w.hero, state: f.state, held: battle.show?.held?.f === f, ult, ready: f.cool <= 0, carry: !!f.carry, charge, lost: f.lost > 0 ? f.hero!.metal! : null, light: !!f.light,
       combo: lit && f.cool <= 0 ? COMBOS[combo(lit.mark!.kind, f.hero!.kind)].name : null,
       help: battle.mode === 'boss' && battle.fighters.some((e) => e !== f && e.sort === 'hero' && e.state === 'ko'),
       wait: f.state === 'ko' ? Math.ceil(f.t) : 0,
@@ -377,6 +390,7 @@ export default function create(ctx: HostCtx): HostGame {
         if (m.t === 'hero' && Number.isInteger(m.i) && HEROES[m.i as number] && !taken(id).includes(m.i as number)) chosen.set(id, m.i as number);
         if (m.t === 'want') wants[wants.has(id) ? 'delete' : 'add'](id);
         if (boss && m.t === 'mode' && (m.m === 'ffa' || m.m === 'boss')) mode = m.m;
+        if (boss && m.t === 'place' && (m.m === 'random' || PLACE_IDS.includes(m.m as PlaceId))) place = m.m as Choice;
         if (boss && m.t === 'villain' && (m.m === 'cpu' || m.m === 'human')) villain = m.m;
         if (boss && m.t === 'start') return begin();
         return showLobby();
@@ -412,6 +426,7 @@ export default function create(ctx: HostCtx): HostGame {
     destroy() {
       cancelAnimationFrame(frame);
       band.stop();
+      air.stop();
       unwatch();
       removeEventListener('keydown', onKey);
       scene.destroy();

@@ -12,12 +12,12 @@ const v = (a: V3) => new THREE.Vector3(...a);
 export const skin = (color: string, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.12, ...more });
 /** Brighter than white, so the picture blooms there. */
 export const glow = (hex: string, strength = 1.7, more: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(strength), fog: false, ...more });
-const ball = (g: THREE.Object3D, r: number, m: THREE.Material, x = 0, y = 0, z = 0, s: V3 = [1, 1, 1]) => {
+export const ball = (g: THREE.Object3D, r: number, m: THREE.Material, x = 0, y = 0, z = 0, s: V3 = [1, 1, 1]) => {
   const b = add(g, new THREE.SphereGeometry(r, 20, 14), m, x, y, z);
   b.scale.set(...s);
   return b;
 };
-const rod = (g: THREE.Object3D, a: V3, b: V3, r: number, m: THREE.Material) => {
+export const rod = (g: THREE.Object3D, a: V3, b: V3, r: number, m: THREE.Material) => {
   const d = v(b).sub(v(a));
   const o = add(g, new THREE.CapsuleGeometry(r, d.length(), 5, 10), m);
   o.position.copy(v(a)).addScaledVector(d, 0.5);

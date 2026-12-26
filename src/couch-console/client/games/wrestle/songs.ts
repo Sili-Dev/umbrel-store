@@ -1,6 +1,9 @@
 // The music as text. A bar has 16 steps (12 in the waltz of the carousel).
 
-export type VoiceName = 'lead' | 'fiddle' | 'accordion' | 'chime' | 'organ' | 'guitar' | 'banjo' | 'pluck' | 'bass' | 'tuba';
+export type VoiceName = 'lead' | 'fiddle' | 'accordion' | 'chime' | 'organ' | 'guitar' | 'banjo' | 'pluck' | 'bass' | 'tuba'
+  // The dark ones
+  | 'choir' | 'strings' | 'cello' | 'horn' | 'bell' | 'growl' | 'pulse' | 'drone' | 'stab';
+export type DrumName = 'kick' | 'snare' | 'hat' | 'boom' | 'clank' | 'tick';
 interface Part {
   /** One for each bar. */
   chords: string;
@@ -23,6 +26,17 @@ export interface Song {
   kick: string;
   snare: string;
   hat: string;
+  /** Big drums, struck metal and a clock, for songs that need them. */
+  boom?: string;
+  clank?: string;
+  tick?: string;
+  /** Holds the chord through every bar, and its root far below. */
+  pad?: VoiceName;
+  drone?: VoiceName;
+  /** How large the room is that it is played in, 0 to 1. */
+  room?: number;
+  /** 1 when it is not said; for songs with many voices. */
+  loud?: number;
   a: Part;
   b: Part;
 }
@@ -106,6 +120,9 @@ export const JINGLES = {
   round: 'g4.2 c5.2 e5.2 g5.4 e5.2 g5.8',
   draw: 'e4.4 d#4.4 d4.4 c#4.12',
   champion: 'c5.2 c5.1 c5.1 c5.4 g#4.4 bb4.4 c5.3 bb4.1 c5.12',
+  // Without a smile: the night is over, or it stays.
+  dawn: 'a4.4 c5.2 d5.2 e5.6 d5.2 e5.16',
+  doom: 'd5.4 c5.4 bb4.4 a4.4 g#4.16',
 };
 export type JingleName = keyof typeof JINGLES;
 
@@ -133,7 +150,7 @@ export function chord(name: string): { root: number; third: number } {
 }
 
 export interface Hit {
-  voice: VoiceName | 'kick' | 'snare' | 'hat';
+  voice: VoiceName | DrumName;
   pitch: number;
   /** In steps. */
   long: number;
@@ -151,6 +168,8 @@ export function score(s: Song): Hit[][] {
         const degree = (d: string) => ({ 1: 0, 3: c.third, 5: 7, 8: 12 })[d as '1' | '3' | '5' | '8'];
         for (let i = 0; i < bar; i++) {
           const now: Hit[] = [];
+          if (!i && s.pad) for (const d of [-12, 0, c.third, 7]) now.push({ voice: s.pad, pitch: 52 + ((c.root + 8) % 12) + d, long: bar, vol: 0.24 });
+          if (!i && s.drone) now.push({ voice: s.drone, pitch: 28 + ((c.root + 8) % 12), long: bar, vol: 0.6 });
           const low = degree(s.lowBar[i]!);
           // Low roots between e1 and d#2, chords around the middle of the piano.
           if (low !== undefined) now.push({ voice: s.low, pitch: 28 + ((c.root + 8) % 12) + low, long: 3, vol: 0.8 });
@@ -158,7 +177,7 @@ export function score(s: Song): Hit[][] {
           const one = degree(s.compBar[i]!);
           if (one !== undefined) now.push({ voice: s.comp, pitch: base + one, long: 2, vol: 0.32 });
           if (s.compBar[i] === 'x') for (const d of [0, c.third, 7]) now.push({ voice: s.comp, pitch: base + d, long: 1.6, vol: 0.2 });
-          for (const drum of ['kick', 'snare', 'hat'] as const) if (s[drum][i] === 'x') now.push({ voice: drum, pitch: 0, long: 1, vol: 1 });
+          for (const drum of ['kick', 'snare', 'hat', 'boom', 'clank', 'tick'] as const) if (s[drum]?.[i] === 'x') now.push({ voice: drum, pitch: 0, long: 1, vol: 1 });
           steps.push(now);
         }
       }
