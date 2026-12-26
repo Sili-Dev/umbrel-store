@@ -10,7 +10,7 @@ import { portrait } from './faces.ts';
 import { ACTS, PLATES } from './magna.ts';
 import { Ears } from './noises.ts';
 import { Scene } from './scene.ts';
-import { Battle, cleanStick, gap, LONG, REST, type Fighter, type Input, type Who } from './sim.ts';
+import { Battle, charged, cleanStick, gap, LONG, REST, type Fighter, type Input, type Who } from './sim.ts';
 import { TUNES, type TuneName } from './tunes.ts';
 import { kos, type HeroesView, type Mode } from './view.ts';
 
@@ -36,7 +36,7 @@ export default function create(ctx: HostCtx): HostGame {
   let who: Who[] = [];
   let minds = new Map<Fighter, Brain>();
   const wants = new Set<number>();
-  const pads = new Map<number, { x: number; z: number; taps: Button[] }>();
+  const pads = new Map<number, { x: number; z: number; taps: Button[]; held: Set<Button> }>();
   let after = 0;
   let lineup = '';
   const sent = new Map<number, string>();
@@ -134,7 +134,7 @@ export default function create(ctx: HostCtx): HostGame {
     battle = new Battle({ mode, heroes: who, villain: magna });
     if (magna) who.push(magna);
     minds = new Map();
-    for (const p of pads.values()) p.taps = [];
+    for (const p of pads.values()) [p.taps, p.held] = [[], new Set()];
     scene.lobby = false;
     scene.load(battle);
     ears = new Ears(battle);
@@ -233,7 +233,7 @@ export default function create(ctx: HostCtx): HostGame {
     const p = pads.get(f.who.id);
     if (!p) return REST;
     const tap = p.taps.shift();
-    return { mx: p.x, mz: p.z, punch: tap === 'punch', jump: tap === 'jump', power: tap === 'power', ult: tap === 'ult' };
+    return { mx: p.x, mz: p.z, punch: tap === 'punch', jump: tap === 'jump', power: tap === 'power', ult: tap === 'ult', held: { punch: p.held.has('punch'), power: p.held.has('power') } };
   }
   const song = (): TuneName => (battle.show ? (['magna1', 'magna2', 'magna3'] as const)[battle.show.act - 1]! : 'kampf');
 
@@ -287,10 +287,12 @@ export default function create(ctx: HostCtx): HostGame {
     }
     if (!f) return { phase: 'watch' };
     const ult = Math.floor(f.ult / 4) * 4;
-    if (f.sort === 'magna') return { phase: 'magna', act: battle.show!.act, ult, ready: f.cool <= 0, light: !!f.light };
+    const c = f.act && !f.act.done ? charged(f) : 0;
+    const charge = c >= 1 ? 2 : c > 0 ? 1 : 0;
+    if (f.sort === 'magna') return { phase: 'magna', act: battle.show!.act, charge, ult, ready: f.cool <= 0, light: !!f.light };
     const lit = battle.fighters.find((e) => e.mark && e.mark.by !== f && !e.numb && e.team !== f.team && gap(e, f) < 16);
     return {
-      phase: 'fight', hero: w.hero, state: f.state, ult, ready: f.cool <= 0, carry: !!f.carry, lost: f.lost > 0 ? f.hero!.metal! : null, light: !!f.light,
+      phase: 'fight', hero: w.hero, state: f.state, ult, ready: f.cool <= 0, carry: !!f.carry, charge, lost: f.lost > 0 ? f.hero!.metal! : null, light: !!f.light,
       combo: lit && f.cool <= 0 ? COMBOS[combo(lit.mark!.kind, f.hero!.kind)].name : null,
       help: battle.mode === 'boss' && battle.fighters.some((e) => e !== f && e.sort === 'hero' && e.state === 'ko'),
       wait: f.state === 'ko' ? Math.ceil(f.t) : 0,
@@ -324,12 +326,16 @@ export default function create(ctx: HostCtx): HostGame {
       }
       if (!who.some((w) => w.id === id)) return;
       let p = pads.get(id);
-      if (!p) pads.set(id, (p = { x: 0, z: 0, taps: [] }));
+      if (!p) pads.set(id, (p = { x: 0, z: 0, taps: [], held: new Set() }));
       if (m.t === 'stick') {
         const s = cleanStick(d);
         if (s) [p.x, p.z] = s;
       }
-      if (m.t === 'tap' && BUTTONS.includes(m.b as Button) && p.taps.length < 4) p.taps.push(m.b as Button);
+      if (m.t === 'tap' && BUTTONS.includes(m.b as Button)) {
+        if (p.taps.length < 4) p.taps.push(m.b as Button);
+        p.held.add(m.b as Button);
+      }
+      if (m.t === 'up') p.held.delete(m.b as Button);
     },
     playersChanged() {
       if (phase === 'lobby') return showLobby();

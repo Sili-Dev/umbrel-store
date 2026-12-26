@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.6.0"
+version: "0.7.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -27,12 +27,13 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  A new game: Helden unter Strom. Eight superheroes, each with their own
-  powers, fight in a city full of neon that changes all the time: the subway
-  breaks through the street, water towers fall, roofs come down. Play everyone
-  against everyone, or all together against Magna Carta, a diva with a very big
-  magnet. She is played by the computer or by one of you, and her armour only
-  comes off when two heroes combine their powers.
+  Helden unter Strom feels livelier. Hold the attack or power button to charge
+  it: the longer you hold, the harder it hits, and a fully charged power gets an
+  extra. A good hit makes you lose the charge. Every hero now has their own
+  weight: Gammageddon is slow to start, turn and strike but hard to push away,
+  while Black Venom and Webstrike are quick and light. Each hero stands, runs
+  and fights in their own way. Computer opponents charge their attacks too, and
+  no longer wait at a dark light when the last knockout decides.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []

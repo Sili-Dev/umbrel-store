@@ -1,5 +1,5 @@
 import { buildCity, D, inside, W, type Block, type Hole, type House, type Light, type Prop } from './city.ts';
-import { combo, HEROES, type ComboId, type Hero, type Kind } from './cast.ts';
+import { combo, HEROES, PLAIN, type ComboId, type Hero, type Kind } from './cast.ts';
 import { stepEvents, type CityEvent } from './events.ts';
 import { control as controlMagna, magnaHurt, newShow, stepMagna, type Show } from './magna.ts';
 import { airMove, finish, force, igniteCombo, ultimate, stepUlts } from './powers.ts';
@@ -21,6 +21,8 @@ export interface Input {
   jump: boolean;
   power: boolean;
   ult: boolean;
+  /** Buttons that are still down. */
+  held?: { punch?: boolean; power?: boolean };
 }
 export const REST: Input = { mx: 0, mz: 0, punch: false, jump: false, power: false, ult: false };
 
@@ -36,6 +38,10 @@ export interface Act {
   done: boolean;
   /** Which blow in a row, or which way of doing it. */
   n: number;
+  /** While this button stays down it is being charged. */
+  key?: 'punch' | 'power' | null;
+  /** Seconds charged so far. */
+  held?: number;
 }
 
 export interface Fighter {
@@ -103,6 +109,8 @@ export interface Fighter {
   falls: number;
   dealt: number;
   last: { by: Fighter; t: number } | null;
+  /** How far the blow that is being dealt was charged, 0 to 1. */
+  charge: number;
   /** A button pressed a moment too early counts as soon as it can. */
   early: { key: 'punch' | 'jump' | 'power'; t: number } | null;
 }
@@ -208,7 +216,7 @@ const TAXI_BACK = 15;
 export const numb = (heroes: number) => 1.6 + 0.4 * heroes;
 /** Found by letting computers play: how much of the damage counts, for whom. */
 const AMONG_HEROES = 0.72;
-const fromMagna = (heroes: number) => 0.315 + 0.031 * heroes;
+const fromMagna = (heroes: number) => 0.255 + 0.036 * heroes;
 
 export const cap = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 export const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -219,9 +227,16 @@ export function newFighter(who: Who, team: number, sort: Fighter['sort'], hp: nu
   return {
     who, team, sort, hero: sort === 'hero' ? HEROES[who.hero]! : null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: Math.PI / 2, r, h, hp, max: hp, ult: 0, cool: 0,
     state: 'free', t: 0, act: null, combo: 0, comboT: 0, on: null, air: false, aloft: 0, airUsed: 0, fly: 0, dash: 0, hidden: 0, dive: false, climb: false, safe: 0, steady: 0,
-    rage: 0, calm: 0, giant: 0, confuse: 0, wet: 0, mark: null, numb: 0, carry: null, lost: 0, sense: 0, warn: 0, arrow: 0, drain: 0, light: null, help: 0, beam: 0, kos: 0, falls: 0, dealt: 0, last: null, early: null,
+    rage: 0, calm: 0, giant: 0, confuse: 0, wet: 0, mark: null, numb: 0, carry: null, lost: 0, sense: 0, warn: 0, arrow: 0, drain: 0, light: null, help: 0, beam: 0, kos: 0, falls: 0, dealt: 0, last: null, charge: 0, early: null,
   };
 }
+export const bodyOf = (f: Fighter) => f.hero?.body ?? PLAIN;
+/** Whoever only taps never waits for this. */
+const TAP = 0.12;
+/** Nobody lurks with a charged fist for ever. */
+const HELD = 2.6;
+/** 0 to 1: heavy ones take longer. */
+export const charged = (f: Fighter, a: Act | null = f.act) => cap(((a?.held ?? 0) - TAP) / (0.65 + bodyOf(f).swing * 0.35), 0, 1);
 
 export interface Setup {
   mode: 'ffa' | 'boss';
@@ -353,8 +368,9 @@ export class Battle {
     const heavy = e.sort === 'magna' || e.giant > 0;
     if (o.push && !heavy) {
       const a = turnTo(from, e);
-      e.vx = Math.cos(a) * o.push;
-      e.vz = Math.sin(a) * o.push;
+      const far = o.push / Math.sqrt(bodyOf(e).mass);
+      e.vx = Math.cos(a) * far;
+      e.vz = Math.sin(a) * far;
       e.dash = Math.max(e.dash, 0.12);
     }
     if (o.up && !heavy) [e.vy, e.air] = [o.up, true];
@@ -364,7 +380,7 @@ export class Battle {
     }
     if (o.stun) this.stun(e, o.stun);
     else if (o.down && !heavy && e.state !== 'down') this.fell(e);
-    else if (!heavy && e.act && e.act.move !== 'ult' && !e.act.done && dmg > 7 && e.sort !== 'fan') e.act = null;
+    else if (!heavy && e.act && e.act.move !== 'ult' && !e.act.done && dmg > 7 * bodyOf(e).mass && e.sort !== 'fan') e.act = null;
 
     if (o.power && by.sort === 'hero' && this.mode === 'boss' && e.team !== by.team && this.fighters.includes(e) && !e.numb) {
       const m = e.mark;
@@ -445,10 +461,14 @@ export class Battle {
 
   shoot(kind: ShotKind, by: Fighter, at: Fighter | null, speed: number, more: Partial<Shot> = {}): Shot {
     const y = by.y + Math.min(by.h * 0.65, 3.4);
+    const c = by.charge;
+    speed *= 1 + c * 0.3;
     const s: Shot = { kind, by, x: by.x + Math.cos(by.heading) * (by.r + 0.3), y, z: by.z + Math.sin(by.heading) * (by.r + 0.3), vx: 0, vy: 0, vz: 0, t: 1.4, r: 0.45, dmg: 8, at, steer: 3, bounces: 0, back: false, hits: new Set(), power: null, n: 0, ...more };
     const [dx, dy, dz] = at ? [at.x - s.x, mid(at) - s.y, at.z - s.z] : [Math.cos(by.heading), 0, Math.sin(by.heading)];
     const l = Math.hypot(dx, dy, dz) || 1;
     [s.vx, s.vy, s.vz] = [(dx / l) * speed, (dy / l) * speed, (dz / l) * speed];
+    s.dmg *= 1 + c;
+    s.r *= 1 + c * 0.5;
     this.shots.push(s);
     if (at?.hero?.id === 'web') at.warn = 0.8;
     return s;
@@ -565,7 +585,7 @@ export class Battle {
     const i = f.confuse > 0 ? { ...input, mx: -input.mx, mz: -input.mz } : input;
     if (f.sort === 'magna') controlMagna(this, f, i, dt);
     else if (!this.over) this.control(f, i, dt);
-    if (f.act) this.act(f, dt);
+    if (f.act) this.act(f, i, dt);
     this.move(f, i, dt);
     if (f.sort !== 'fan') this.suck(f, dt);
   }
@@ -608,8 +628,8 @@ export class Battle {
     this.shout('sap', l.x, l.y + 2.5, l.z, '', 1, { to: [f.x, mid(f), f.z] });
   }
 
-  begin(f: Fighter, move: Move, long: number, hit: number, n = 0) {
-    f.act = { move, t: 0, long, hit, done: false, n };
+  begin(f: Fighter, move: Move, long: number, hit: number, n = 0, key: Act['key'] = null) {
+    f.act = { move, t: 0, long, hit, done: false, n, key, held: 0 };
   }
 
   private control(f: Fighter, i: Input, dt: number) {
@@ -619,7 +639,9 @@ export class Battle {
       ultimate(this, f);
       return;
     }
-    const recovering = f.act && f.act.done && f.act.move === 'punch';
+    const { swing, fall } = bodyOf(f);
+    // The next blow of a row comes sooner than anything else, but heavy fists have to come back first.
+    const recovering = f.act && f.act.done && f.act.move === 'punch' && (!i.punch && f.early?.key !== 'punch' ? true : f.act.t > f.act.hit + 0.11 * swing);
     if (f.early && (f.early.t -= dt) <= 0) f.early = null;
     const key = i.jump ? 'jump' : i.punch ? 'punch' : i.power ? 'power' : null;
     if (f.act && !recovering) {
@@ -630,14 +652,18 @@ export class Battle {
     f.early = null;
     if (i.jump) {
       if (!f.air) {
-        Object.assign(f, { vy: JUMP, air: true, aloft: 0, on: null });
+        Object.assign(f, { vy: JUMP * Math.sqrt(fall), air: true, aloft: 0, on: null });
+        // Even heavy ones push off in the direction they want to go.
+        const l = Math.hypot(i.mx, i.mz);
+        const push = (f.hero?.speed ?? 0) * 0.6;
+        if (l > 0.2 && (f.vx * i.mx + f.vz * i.mz) / l < push) Object.assign(f, { vx: (i.mx / l) * push, vz: (i.mz / l) * push });
         this.shout('hop', f.x, f.y, f.z);
       } else if (f.hero && !f.dive) airMove(this, f, i);
       f.act = null;
       return;
     }
     if (i.punch) {
-      if (f.carry) return this.begin(f, 'throw', 0.35, 0.12);
+      if (f.carry) return this.begin(f, 'throw', 0.35, 0.12, 0, 'punch');
       if (f.air && f.aloft > 0.12 && !f.fly && f.sort === 'hero' && f.y - (this.floor(f.x, f.z, f.y)?.top ?? 0) > 0.8) {
         Object.assign(f, { dive: true, vy: -17, act: null });
         const e = this.aim(f, 5);
@@ -652,27 +678,44 @@ export class Battle {
       const n = (f.combo % 3) + 1;
       f.combo = n;
       f.comboT = 0.75;
-      return this.begin(f, 'punch', n === 3 ? 0.42 : 0.3, 0.09, n);
+      return this.begin(f, 'punch', (n === 3 ? 0.42 : 0.3) * swing, 0.09 * swing ** 1.5, n, 'punch');
     }
     if (i.power && f.hero) {
-      if (f.carry) return this.begin(f, 'throw', 0.35, 0.12);
+      if (f.carry) return this.begin(f, 'throw', 0.35, 0.12, 0, 'power');
       if (f.combo === 2 && f.comboT > 0) {
         f.combo = 0;
         const e = this.aim(f, 6);
         if (e) f.heading = turnTo(f, e);
-        return this.begin(f, 'finish', 0.55, 0.16);
+        return this.begin(f, 'finish', 0.55 * swing, 0.16 * swing, 0, 'power');
       }
       if (f.cool > 0) return;
       const e = this.aim(f, 18);
       if (e) f.heading = turnTo(f, e);
-      return this.begin(f, 'force', 0.4, 0.14);
+      return this.begin(f, 'force', 0.4 * swing, 0.14 * swing, 0, f.hero.id === 'gamma' || f.lost > 0 ? null : 'power');
     }
   }
 
-  private act(f: Fighter, dt: number) {
+  private act(f: Fighter, i: Input, dt: number) {
     const a = f.act!;
     a.t += dt;
     if (!a.done && a.t >= a.hit) {
+      if (a.key && i.held?.[a.key] && a.held! < HELD) {
+        // Drawn back and waiting for the button to be let go.
+        const before = charged(f);
+        a.t = a.hit;
+        a.held! += dt;
+        const now = charged(f);
+        if (!before && now) this.shout('charge', f.x, f.y + 1, f.z, '', 1, { hex: f.hero?.hex });
+        if (before < 1 && now >= 1) this.shout('full', f.x, f.y + 1, f.z, '', 1, { hex: f.hero?.hex });
+        if (a.move === 'punch') f.comboT = Math.max(f.comboT, 0.75 * bodyOf(f).swing);
+        return;
+      }
+      f.charge = charged(f);
+      if (f.charge > 0) {
+        const e = this.aim(f, a.move === 'punch' ? 4 : a.move === 'finish' ? 6 : 20, a.move === 'punch');
+        if (e) f.heading = turnTo(f, e);
+        this.shout('release', f.x + Math.cos(f.heading), f.y + 1.2, f.z + Math.sin(f.heading), f.charge >= 1 && a.move === 'punch' ? 'Volle Wucht!' : '', 0.7 + f.charge, { hex: f.hero?.hex });
+      }
       a.done = true;
       if (a.move === 'punch') this.blow(f, a.n);
       else if (a.move === 'force') {
@@ -691,19 +734,24 @@ export class Battle {
         const e = this.aim(f, 1.4, true);
         if (e && Math.abs(e.y - f.y) < 1.8) this.hurt(e, 5, f, { push: 4 });
       }
+      // Magna Carta's blow lands later in this step; she needs it until then.
+      if (f.sort !== 'magna') f.charge = 0;
     }
     if (a.t >= a.long && f.act === a) f.act = null;
   }
   private blow(f: Fighter, n: number) {
-    const reach = 1.35 * (f.giant > 0 ? 1.7 : 1) + f.r;
+    const c = f.charge;
+    const heavy = n === 3 || c > 0.4;
+    if (c > 0.4) f.combo = 3;
+    const reach = 1.35 * (f.giant > 0 ? 1.7 : 1) + f.r + c * 0.5;
     let some = false;
     // A little step forward, so blows do not end in the air.
-    const step = 3.2;
-    Object.assign(f, { vx: Math.cos(f.heading) * step, vz: Math.sin(f.heading) * step, dash: 0.08 });
+    const step = 3.2 + c * 11;
+    Object.assign(f, { vx: Math.cos(f.heading) * step, vz: Math.sin(f.heading) * step, dash: 0.08 + c * 0.06 });
     for (const e of [...this.foes(f)]) {
       const d = gap(f, e) - e.r;
       if (d > reach || e.y > f.y + f.h || e.y + e.h < f.y || (d > 0.3 && Math.cos(turnTo(f, e) - f.heading) < 0.3)) continue;
-      some = this.hurt(e, (n === 3 ? 9 : 5) * (f.hero?.power ?? 1), f, n === 3 ? { push: 9, up: 5, down: true } : { push: 2.5 }) || some;
+      some = this.hurt(e, ((n === 3 ? 9 : 5) + c * 15) * (f.hero?.power ?? 1), f, heavy ? { push: 9 + c * 9, up: 5 + c * 3, down: true } : { push: 2.5 }) || some;
     }
     if (!some) this.shout('miss', f.x + Math.cos(f.heading), f.y + 1.3, f.z + Math.sin(f.heading));
   }
@@ -713,19 +761,28 @@ export class Battle {
     const l = Math.hypot(i.mx, i.mz);
     const m = l > 1 ? 1 / l : 1;
     let speed = f.hero?.speed ?? (f.sort === 'fan' ? 4.6 : 5);
-    if (f.act) speed *= f.act.move === 'ult' ? 0.12 : f.sort === 'magna' ? 0.35 : f.act.done ? 0.6 : 0.4;
+    const body = bodyOf(f);
+    let grip = body.grip;
+    if (f.sort === 'magna') [speed, grip] = [[5.2, 4, 6.2][this.show!.act - 1]!, [7, 2.6, 9][this.show!.act - 1]!];
+    // Charging one can still creep up on somebody.
+    if (f.act?.held && !f.act.done) speed *= f.sort === 'magna' ? 0.5 : 0.4;
+    else if (f.act) speed *= f.act.move === 'ult' ? 0.12 : f.sort === 'magna' ? 0.35 : f.act.done ? 0.6 : 0.4;
     if (f.carry) speed *= 0.8;
     if (f.fly > 0) speed = 11;
     if (f.lost > 0 && f.hero?.id === 'titan') speed *= 0.75;
     if (this.show?.ring && f.team === 0 && f.hero?.metal && gap(f, this.show.ring) < this.show.ring.r) speed *= 0.8;
     if (free && !f.dash) {
       // In the air there is less grip.
-      const k = 1 - Math.exp(-dt * (f.air && f.fly <= 0 ? 4 : 14));
+      const k = 1 - Math.exp(-dt * (f.fly > 0 ? 10 : f.air ? cap(grip * 0.5, 3, 4) : grip));
       f.vx += (i.mx * m * speed - f.vx) * k;
       f.vz += (i.mz * m * speed - f.vz) * k;
-      if (l > 0.2 && (!f.act || f.act.done) && f.act?.move !== 'ult') f.heading = Math.atan2(i.mz, i.mx);
+      if (l > 0.2 && (!f.act || f.act.done || f.act.held) && f.act?.move !== 'ult') {
+        const d = Math.atan2(i.mz, i.mx) - f.heading;
+        const most = (f.sort === 'magna' ? [9, 3, 12][this.show!.act - 1]! : body.turn) * dt;
+        f.heading += cap(Math.atan2(Math.sin(d), Math.cos(d)), -most, most);
+      }
     } else if (!f.dash) {
-      const k = Math.exp(-dt * (f.air ? 1.2 : 7));
+      const k = Math.exp(-dt * (f.air ? 1.2 : Math.min(7, grip)));
       f.vx *= k;
       f.vz *= k;
     }
@@ -776,7 +833,7 @@ export class Battle {
       f.air = true;
       if (f.hero?.id === 'hex') f.vy = 0.6;
       else if (f.sort === 'hero') f.vy = f.fly > 1.4 ? 5.5 : 0;
-    } else if (!f.climb) f.vy -= GRAVITY * dt * (f.dive ? 1.6 : 1);
+    } else if (!f.climb) f.vy -= GRAVITY * dt * (f.dive ? 1.6 : body.fall);
     f.y += f.vy * dt;
     const g = this.floor(f.x, f.z, Math.max(oldY, f.y) + (f.air ? 0 : 0.1));
     if (g && f.y <= g.top && f.vy <= 0) {
@@ -825,7 +882,7 @@ export class Battle {
     } else if (f.hero?.id === 'gamma' && f.airUsed && f.state === 'free') {
       this.shout('boom', f.x, f.y, f.z, 'Rumms!', 1.2);
       this.blast(f, f.x, f.y, f.z, 2.8, 10, { push: 8, down: true });
-    } else if (hard) this.shout('land', f.x, f.y, f.z);
+    } else if (hard) this.shout('land', f.x, f.y, f.z, '', bodyOf(f).mass);
   }
 
   private stepProps(dt: number) {
@@ -917,6 +974,16 @@ export class Battle {
         s.hits.add(e);
         const hit = this.hurt(e, s.dmg, s.by, { shot: true, power: s.power, from: { x: s.x - s.vx, z: s.z - s.vz }, push: s.prop ? 11 : 4, down: s.down ?? false, ...(s.stun && { stun: s.stun }) });
         if (s.kind === 'arrow') this.arrowHit(s, e, hit);
+        // What a fully charged one does on top.
+        if (hit && s.n && s.kind === 'hammer') {
+          s.n = 0;
+          this.shout('bolt', e.x, e.y, e.z);
+          this.blast(s.by, e.x, e.y, e.z, 2.6, 12, { push: 8, down: true });
+        }
+        if (hit && s.n && s.kind === 'web') {
+          this.shout('net', e.x, e.y, e.z, '', 0.5);
+          this.blast(s.by, e.x, e.y, e.z, 3.5, 7, { stun: 1.9 });
+        }
         if (s.bounces > 0) {
           s.bounces--;
           // On to the next one.

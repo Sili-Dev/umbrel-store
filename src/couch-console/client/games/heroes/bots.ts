@@ -71,11 +71,29 @@ export function heroBrain(rng: Rng): Brain {
   let tap = 0;
   let last = -1;
   let dodge = 0;
+  let hold = 0;
+  /** Now and then it draws back properly. */
+  const draw = (key: 'punch' | 'power', often: number) => {
+    if (rng() > often) return {};
+    hold = 0.4 + rng() * 1.1;
+    return { held: { [key]: true } };
+  };
   return (b, f, dt) => {
+    if (hold > 0) {
+      hold = f.act?.key && !f.act.done ? hold - dt : 0;
+      if (hold > 0) {
+        // It follows, and lets go when it is worth it.
+        const near = target ? gap(f, target) - target.r : 9;
+        if (target && f.act!.key === 'punch' && near < 1.5 && f.act!.held! > 0.6) hold = 0;
+        return { ...REST, ...(target && near > 1.2 && toward(f, target)), held: { [f.act!.key!]: hold > 0 } };
+      }
+    }
     think -= dt;
     tap -= dt;
     dodge -= dt;
     const foes = b.foes(f);
+    // A light that gives nothing (any more) is not worth waiting for.
+    if (place && 'off' in place && (b.dark > 0 || f.ult >= 100)) think = 0;
     if (think <= 0) {
       think = 0.35 + rng() * 0.5;
       mood = rng();
@@ -147,7 +165,7 @@ export function heroBrain(rng: Rng): Brain {
     if (f.carry) {
       if (d < 13 && tap <= 0 && mood < 0.8) {
         tap = 0.4;
-        return { ...i, power: true };
+        return { ...i, power: true, ...draw('power', 0.35) };
       }
       return { ...i, ...walk(b, f, e, dt) };
     }
@@ -157,7 +175,7 @@ export function heroBrain(rng: Rng): Brain {
       const eager = e.mark && e.mark.by !== f ? 0.95 : 0.55;
       if (d < far && mood < eager && !(d < 1.5 && f.hero!.id === 'gamma')) {
         tap = 0.5 + rng() * 0.6;
-        return { ...i, power: true };
+        return { ...i, power: true, ...(d > 4 && draw('power', 0.35)) };
       }
     }
     if (d < 1.7 && level) {
@@ -166,10 +184,12 @@ export function heroBrain(rng: Rng): Brain {
         const go = toward(f, e);
         if (f.combo === 2 && last === 2 && mood < 0.6) return { ...i, ...go, power: true };
         last = f.combo + 1;
-        return { ...i, ...go, punch: true };
+        return { ...i, ...go, punch: true, ...draw('punch', f.combo === 2 || e.state === 'stun' ? 0.3 : 0.06) };
       }
       return i;
     }
+    // Draws back on the way there.
+    if (d < 5 && d > 2.5 && level && !f.air && tap <= 0 && rng() < dt * 0.9) return { ...i, ...toward(f, e), punch: true, ...draw('punch', 1) };
     // From above
     if (f.air && !f.fly && e.y < f.y - 1.2 && d < 3.5 && mood < 0.6 && f.aloft > 0.3) return { ...i, punch: true };
     const w = walk(b, f, e, dt);
@@ -184,7 +204,9 @@ export function magnaBrain(rng: Rng): Brain {
   let think = 0;
   let target: Fighter | null = null;
   let rest = 1.5;
+  let hold = 0;
   return (b, f, dt) => {
+    hold -= dt;
     think -= dt;
     rest -= dt;
     if (think <= 0 || !target || target.state === 'ko' || target.state === 'out') {
@@ -192,6 +214,7 @@ export function magnaBrain(rng: Rng): Brain {
       target = b.foes(f).map((e) => ({ e, c: gap(f, e) + rng() * 10 + Math.abs(e.y - f.y) })).sort((p, q) => p.c - q.c)[0]?.e ?? null;
     }
     const i: Input = { ...REST };
+    if (f.act?.key === 'punch' && hold > 0) return { ...i, held: { punch: true } };
     if (!target || f.act) return i;
     const near = b.foes(f).filter((e) => gap(e, f) < (b.show!.act === 2 ? 6 : 4.4) && e.y < f.y + f.h);
     if (rest <= 0) {
@@ -201,7 +224,8 @@ export function magnaBrain(rng: Rng): Brain {
       }
       if (near.length && rng() < 0.75) {
         rest = 0.9 + rng() * 0.9;
-        return { ...i, punch: true };
+        if (rng() < 0.3) hold = 1.1 + rng() * 0.6;
+        return { ...i, punch: true, held: { punch: hold > 0 } };
       }
       if (f.cool <= 0) {
         rest = 0.7 + rng() * 0.8;

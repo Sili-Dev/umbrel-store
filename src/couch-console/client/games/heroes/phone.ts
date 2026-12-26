@@ -27,15 +27,19 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   const slow = setInterval(() => fighting && push(true), 500);
   const release = () => {
     Object.assign(stick, { x: 0, z: 0 });
+    // A phone that rings must not keep anything pressed.
+    for (const b of buttons) b.up();
     if (fighting) push();
   };
   window.addEventListener('blur', release);
-  const button = (b: string, label: string) => pad(b, label, () => ctx.send({ t: 'tap', b }));
+  const button = (b: string, label: string) => pad(b, label, () => ctx.send({ t: 'tap', b }), () => ctx.send({ t: 'up', b }));
+  let buttons: { up(): void }[] = [];
 
   function hintFor(v: Fight): [text: string, loud: boolean] {
-    if (v.phase === 'magna') return v.light ? ['Du saugst das Licht leer', false] : v.ult >= 100 ? ['Deine Arie ist bereit!', true] : ['Du bist Magna Carta!', false];
+    if (v.phase === 'magna') return v.charge ? [v.charge === 2 ? 'Voll aufgeladen: loslassen!' : 'Aufladen …', v.charge === 2] : v.light ? ['Du saugst das Licht leer', false] : v.ult >= 100 ? ['Deine Arie ist bereit!', true] : ['Du bist Magna Carta!', false];
     if (v.state === 'ko') return v.wait > 3 || v.help ? [`Am Boden! Jemand muss dir helfen (${v.wait})`, true] : [`K. o.! Zurück in ${v.wait}`, true];
     if (v.state === 'out') return ['Du bist raus bis zum nächsten Akt.', true];
+    if (v.charge) return v.charge === 2 ? ['Voll aufgeladen: loslassen!', true] : ['Aufladen …', false];
     if (v.state === 'stun') return ['Gefesselt!', true];
     if (v.lost) return [`Magna Carta hat: ${v.lost}!`, true];
     if (v.combo) return [`Kraft jetzt: ${v.combo}!`, true];
@@ -52,13 +56,23 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const power = button('power', hero?.force ?? 'Magnet');
     const ult = button('ult', hero?.ult ?? 'Arie');
     ult.el.prepend(h('i.fill'));
+    buttons = [punch, jump, power, ult];
+    const loads = hero ? hero.body.swing : 1;
+    for (const b of [punch, power]) b.el.prepend(h('i.load', { style: { '--load': `${0.65 + loads * 0.35}s` } }));
     const left = joystick('Laufen', () => push());
     stick = left.at;
     const hint = h('p.hint', { 'aria-live': 'polite' });
     if (hero) power.el.style.setProperty('--cool', `${hero.cool}s`);
     ctx.root.replaceChildren(h('div.gloves.volt', { style: { '--hero': hero?.hex ?? '#ff4fd8' } }, left.el, h('div.keys', null, ult.el, jump.el, power.el, punch.el), hint));
     let state = 'free';
+    let charge = 0;
     return (v: Fight) => {
+      if (v.charge !== charge && v.charge === 2) navigator.vibrate?.([30, 40, 30]);
+      charge = v.charge;
+      for (const b of [punch, power]) {
+        b.el.classList.toggle('loading', v.charge > 0);
+        b.el.classList.toggle('loaded', v.charge === 2);
+      }
       power.el.classList.toggle('wait', !v.ready);
       power.el.classList.toggle('glow', v.phase === 'fight' && !!v.combo);
       if (v.phase === 'fight') {
@@ -79,9 +93,13 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const c = HEROES[v.hero]!;
     const at = ctx.root.querySelector('.closet')?.scrollTop ?? 0;
     const choice = (label: string, on: boolean, msg: object, sub = '') => h('button.choice', { 'aria-pressed': String(on), onclick: () => ctx.send(msg) }, h('b', null, label), sub ? h('small', null, sub) : null);
+    const trait = (name: string, n: number) => {
+      const five = Math.max(1, Math.min(5, Math.round(n * 5)));
+      return h('span', { role: 'img', 'aria-label': `${name}: ${five} von 5` }, name, h('i', null, '●'.repeat(five), h('u', null, '●'.repeat(5 - five))));
+    };
     const move = (name: string, what: string) => h('li', null, h('b', null, name), h('small', null, what));
     const page = h('div.closet.volt', { style: { '--hero': c.hex } },
-      h('section.me', null, portrait(v.hero, '.large'), h('div', null, h('h1', null, c.name), h('p', null, c.about), h('p.kind', { style: { '--kind': KINDS[c.kind].hex } }, KINDS[c.kind].name))),
+      h('section.me', null, portrait(v.hero, '.large'), h('div', null, h('h1', null, c.name), h('p', null, c.about), h('div.traits', null, trait('Tempo', (c.speed - 4) / 4), trait('Schlagkraft', (c.power * 1.6 + c.body.mass - 1.6) / 2.4), trait('Wendig', c.body.turn / 30)), h('p.kind', { style: { '--kind': KINDS[c.kind].hex } }, KINDS[c.kind].name))),
       h('div.crew', { role: 'group', 'aria-label': 'Figur' }, HEROES.map((x, i) => h('button', { 'aria-pressed': String(i === v.hero), 'aria-label': x.name, disabled: v.taken.includes(i), onclick: () => ctx.send({ t: 'hero', i }) }, portrait(i)))),
       leader ? h('h2', null, 'Spielmodus') : null,
       leader ? h('div.two', { role: 'group', 'aria-label': 'Spielmodus' }, choice('Alle gegen alle', v.mode === 'ffa', { t: 'mode', m: 'ffa' }), choice('Gegen Magna Carta', v.mode === 'boss', { t: 'mode', m: 'boss' })) : null,
@@ -89,7 +107,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       leader && v.mode === 'boss' ? h('div.two', { role: 'group', 'aria-label': 'Bösewicht' }, choice('Computer', v.villain === 'cpu', { t: 'villain', m: 'cpu' }), choice('Jemand von uns', v.villain === 'human', { t: 'villain', m: 'human' })) : null,
       v.mode === 'boss' && v.villain === 'human' ? choice(v.want ? 'Du hast dich gemeldet' : 'Ich will der Bösewicht sein', v.want, { t: 'want' }) : null,
       h('h2', null, `Das kann ${c.name}`),
-      h('ul.moves', null, move(c.air, 'Sprung, dann noch einmal Sprung'), move(c.force, `Kraft, alle ${String(c.cool).replace('.', ',')} Sekunden`), move(c.finish, 'Schlag, Schlag, Kraft'), move(c.ult, 'Ultimate: an Lichtern und mit Treffern aufladen'), c.city ? move('Stadt als Waffe', c.city) : null),
+      h('ul.moves', null, move(c.air, 'Sprung, dann noch einmal Sprung'), move(c.force, `Kraft, alle ${String(c.cool).replace('.', ',')} Sekunden`), move('Voll aufgeladen', c.full), move(c.finish, 'Schlag, Schlag, Kraft'), move(c.ult, 'Ultimate: an Lichtern und mit Treffern aufladen'), c.city ? move('Stadt als Waffe', c.city) : null),
       h('h2', null, 'Für alle'),
       h('ul.combos', null, MOVES.map(([keys, name, what]) => h('li', null, h('span', null, keys.map((k) => h('kbd', { 'data-k': k }, k))), h('b', null, name), h('small', null, what)))),
       v.mode === 'boss' ? h('h2', null, 'Kräfte kombinieren') : null,

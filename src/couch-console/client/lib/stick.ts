@@ -43,16 +43,26 @@ export function joystick(label: string, onRelease: () => void) {
   return { el, at };
 }
 
-/** A big button that reacts as soon as it is touched. */
-export function pad(cls: string, label: string, press: () => void) {
+/** A big button that reacts as soon as it is touched. With `release` it can also be held, even if the finger slips off it. */
+export function pad(cls: string, label: string, press: () => void, release?: () => void) {
   const text = h('b', null, label);
   const el = h(`button.${cls}`, null, text);
-  el.onpointerdown = () => {
+  let down = false;
+  el.onpointerdown = (e) => {
     press();
+    down = true;
     el.classList.add('down');
     navigator.vibrate?.(12);
+    // The finger may be gone already.
+    if (release) try { el.setPointerCapture(e.pointerId); } catch { /* then it ends as soon as it leaves the button */ }
   };
-  el.onpointerup = el.onpointercancel = el.onpointerleave = () => el.classList.remove('down');
+  const up = () => {
+    if (!down) return;
+    down = false;
+    el.classList.remove('down');
+    release?.();
+  };
+  el.onpointerup = el.onpointercancel = el.onpointerleave = el.onlostpointercapture = up;
   el.oncontextmenu = (e) => e.preventDefault();
-  return { el, set: (t: string) => text.textContent !== t && (text.textContent = t) };
+  return { el, up, set: (t: string) => text.textContent !== t && (text.textContent = t) };
 }

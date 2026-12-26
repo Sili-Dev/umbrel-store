@@ -8,7 +8,7 @@ import { h, pawnHex } from '../../lib/dom.ts';
 import { picture } from '../wrestle/kit.ts';
 import { KINDS } from './cast.ts';
 import { FanFigure, glow, hammer, HeroFigure, MagnaFigure, shield, skin } from './figure.ts';
-import type { Battle, Fighter, Shot, Shout, Zone } from './sim.ts';
+import { bodyOf, charged, type Battle, type Fighter, type Shot, type Shout, type Zone } from './sim.ts';
 import { World } from './world.ts';
 
 const MANY = 700;
@@ -47,7 +47,7 @@ export class Scene {
   private battle!: Battle;
   private world: World | null = null;
   private figures = new Map<Fighter, Figure>();
-  private tags = new Map<Fighter, { el: HTMLElement; bar: HTMLElement; mark: HTMLElement }>();
+  private tags = new Map<Fighter, { el: HTMLElement; bar: HTMLElement; mark: HTMLElement; load: HTMLElement }>();
   private shots = new Map<Shot, THREE.Object3D>();
   private zones = new Map<Zone, THREE.Object3D>();
   private waves: THREE.Mesh[] = [];
@@ -205,6 +205,18 @@ export class Scene {
         this.burst(x, y, z, 5 + e.size * 6, '#ffe08a', 5 + e.size * 2.5, 0.075);
         quake(e.kind === 'bang' ? e.size * 0.17 : 0);
         near();
+        break;
+      case 'charge':
+        this.burst(x, y, z, 10, hex, 3, 0.07, -2);
+        break;
+      case 'full':
+        this.ring(x, y - 0.9, z, 1.8, hex);
+        this.burst(x, y, z, 18, '#ffffff', 6, 0.08, 0);
+        break;
+      case 'release':
+        this.ring(x, y - 0.6, z, 1 + e.size * 1.2, hex);
+        this.burst(x, y, z, Math.round(e.size * 14), hex, 6 + e.size * 4, 0.09);
+        quake(e.size * 0.3);
         break;
       case 'block':
         this.burst(x, y, z, 12, '#ffd75e', 7, 0.07);
@@ -435,6 +447,7 @@ export class Scene {
       }
       o.update(f, b, dt, this.time);
       this.trail(f);
+      if (o instanceof HeroFigure) this.weight(f, o, dt);
       this.place(f, o);
     }
     this.flying();
@@ -464,18 +477,25 @@ export class Scene {
 
   private tag(f: Fighter) {
     const bar = h('i');
+    const load = h('span.load', { hidden: true }, h('i'));
     const mark = h('em');
     const name = f.sort === 'hero' ? (f.who.human ? f.who.name : f.hero!.name) : '';
-    const el = h('div.name', { class: `name ${f.sort}`, style: { '--pawn': f.who.human ? pawnHex(f.who.color) : '#c9d2f5' } }, mark, name ? h('b', null, name) : null, this.lobby && f.hero ? h('small', null, f.hero.name) : f.sort === 'hero' ? h('span.bar', null, bar) : null);
+    const el = h('div.name', { class: `name ${f.sort}`, style: { '--pawn': f.who.human ? pawnHex(f.who.color) : '#c9d2f5' } }, mark, name ? h('b', null, name) : null, this.lobby && f.hero ? h('small', null, f.hero.name) : f.sort === 'hero' ? h('span.bar', null, bar) : null, load);
     this.over.append(el);
-    this.tags.set(f, { el, bar, mark });
+    this.tags.set(f, { el, bar, mark, load });
   }
   private place(f: Fighter, o: Figure) {
-    const { el, bar, mark } = this.tags.get(f)!;
+    const { el, bar, mark, load } = this.tags.get(f)!;
     el.hidden = f.state === 'out' || (f.hidden > 0 && f.sort === 'hero');
     if (el.hidden) return;
     const p = this.tmp.set(f.x, f.y + (f.state === 'ko' || f.state === 'down' ? 1 : f.sort === 'magna' ? (this.battle.show!.act === 2 ? 11 : 7) : 2.5 * o.group.scale.y), f.z).project(this.cam);
     el.style.transform = `translate(-50%, -100%) translate(${((p.x + 1) / 2) * this.size.w}px, ${Math.max(this.size.h * 0.13, ((1 - p.y) / 2) * this.size.h)}px)`;
+    const c = f.act && !f.act.done ? charged(f) : 0;
+    load.hidden = !c;
+    if (c) {
+      (load.firstElementChild as HTMLElement).style.width = `${Math.round(c * 100)}%`;
+      load.classList.toggle('full', c >= 1);
+    }
     const m = f.mark;
     mark.hidden = !m;
     if (m) {
@@ -490,6 +510,21 @@ export class Scene {
     el.classList.toggle('help', help);
   }
 
+  /** Heavy feet raise dust, and what is being charged pulls sparks in. */
+  private weight(f: Fighter, o: HeroFigure, dt: number) {
+    const { mass } = bodyOf(f);
+    if (o.steps && (mass > 1.35 || f.giant > 0)) {
+      this.burst(f.x, f.y + 0.05, f.z, f.giant > 0 ? 7 : 3, '#8f9ad0', 2.2, 0.1, 6, 1);
+      if (mass > 1.6) this.shake = Math.max(this.shake, f.giant > 0 ? 0.34 : 0.17);
+    }
+    o.steps = 0;
+    if (o.charge > 0 && f.act && !f.act.done && Math.random() < dt * (20 + o.charge * 50)) {
+      const [a, up] = [Math.random() * 6.3, Math.random() * 2.4];
+      const p = new THREE.Vector3(f.x + Math.cos(a) * 1.7, f.y + up, f.z + Math.sin(a) * 1.7);
+      const v = new THREE.Vector3(f.x, f.y + 1.3, f.z).sub(p).multiplyScalar(3.4);
+      this.bits.push({ p, v, t: 0, long: 0.28, size: 0.07 + o.charge * 0.07, weight: 0, c: new THREE.Color(f.hero!.hex).multiplyScalar(2) });
+    }
+  }
   private trail(f: Fighter) {
     if (Math.random() > 0.6) return;
     if (f.fly > 0 || (f.airUsed && f.air && f.vy > 0)) this.burst(f.x, f.y + 0.2, f.z, 2, f.hero?.hex ?? '#ffffff', 1.5, 0.1, 1);

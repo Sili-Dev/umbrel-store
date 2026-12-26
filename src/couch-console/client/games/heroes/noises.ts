@@ -150,6 +150,17 @@ export const NOISES = {
   free: (k) => {
     for (const [i, f] of [523, 784, 1047].entries()) k.tone({ wave: 'triangle', from: f, at: i * 0.08, long: 0.35, vol: 0.32 });
   },
+  charge: (k) => {
+    k.tone({ wave: 'sawtooth', from: 90, to: 520, long: 0.9, vol: 0.4, attack: 0.1, mouth: 700, shake: [18, 14] });
+    k.tone({ from: 220, to: 880, long: 0.9, vol: 0.1, attack: 0.2 });
+  },
+  full: (k) => {
+    for (const f of [1047, 1568]) k.tone({ wave: 'triangle', from: f, long: 0.3, vol: 0.28, attack: 0.002 });
+  },
+  release: (k) => {
+    k.noise({ type: 'bandpass', from: 500, to: 2600, q: 1.2, long: 0.25, vol: 1, attack: 0.03 });
+    k.tone({ from: 260, to: 50, long: 0.3, vol: 0.7 });
+  },
   count: (k) => k.tone({ wave: 'square', from: 440, long: 0.16, vol: 0.18 }),
   go: (k) => {
     for (const f of [440, 660, 880]) k.tone({ wave: 'square', from: f, long: 0.5, vol: 0.12 });

@@ -120,6 +120,72 @@ describe('fighting', () => {
     expect(Number.isFinite(b.fighters[0]!.x + b.fighters[0]!.y)).toBe(true);
     expect(b.shots).toEqual([]);
   });
+  it('a held blow waits, then hits much harder', () => {
+    const hurt = (hold: number) => {
+      const b = setup(['titan', 'gamma']);
+      const e = b.fighters[1]!;
+      b.step(DT, new Map([[1, { ...REST, punch: true, held: { punch: hold > 0 } }]]));
+      if (hold) run(b, hold, (f) => (f.who.id === 1 ? { held: { punch: true } } : {}));
+      if (hold) expect(e.hp).toBe(e.max);
+      run(b, 0.3);
+      return e.max - e.hp;
+    };
+    const tap = hurt(0);
+    const half = hurt(0.6);
+    expect(tap).toBeGreaterThan(0);
+    expect(half).toBeGreaterThan(tap * 1.5);
+    expect(hurt(1.4)).toBeGreaterThan(half * 1.3);
+  });
+  it('a charge is lost to a good hit, and nobody holds it for ever', () => {
+    const b = setup(['web', 'vanguard']);
+    const [f, e] = b.fighters as [Fighter, Fighter];
+    const hold = (who: Fighter) => (who === f ? { held: { punch: true } } : {});
+    b.step(DT, new Map([[1, { ...REST, punch: true, held: { punch: true } }]]));
+    run(b, 0.5, hold);
+    expect(f.act?.held).toBeGreaterThan(0.3);
+    b.hurt(f, 12, e);
+    expect(f.act).toBeNull();
+    b.step(DT, new Map([[1, { ...REST, punch: true, held: { punch: true } }]]));
+    run(b, 4, hold);
+    expect(f.act).toBeNull();
+  });
+  it.each(HEROES.filter((h) => h.id !== 'gamma').map((h) => h.id))('%s: a fully charged power is stronger than a tap', (id) => {
+    const hurt = (held: boolean) => {
+      const b = setup([id, 'gamma']);
+      const e = put(b.fighters[1]!, 5, 2.6);
+      e.hp = e.max = 1000;
+      b.step(DT, new Map([[1, { ...REST, power: true, held: { power: held } }]]));
+      if (held) run(b, 1.5, (f) => (f.who.id === 1 ? { held: { power: true } } : {}));
+      run(b, 2.5);
+      return e.max - e.hp;
+    };
+    expect(hurt(true)).toBeGreaterThan(hurt(false) * 1.4);
+  });
+  it('heavy ones start, turn and stop slowly and are not pushed far', () => {
+    const drive = (id: HeroId) => {
+      const b = setup([id, 'titan']);
+      const [f, e] = b.fighters as [Fighter, Fighter];
+      put(f, -15, 2.6);
+      put(e, 15, -6);
+      run(b, 0.2, (x) => (x === f ? { mx: 1 } : {}));
+      const start = f.vx / f.hero!.speed;
+      run(b, 1.5, (x) => (x === f ? { mx: 1 } : {}));
+      const x = f.x;
+      run(b, 1);
+      const slide = f.x - x;
+      put(f, 0, 2.6);
+      run(b, 0.1, (q) => (q === f ? { mz: 1 } : {}));
+      const turned = f.heading;
+      put(f, 0, 2.6);
+      b.hurt(f, 5, e, { push: 12, from: { x: -5, z: 2.6 } });
+      return { start, slide, turned, pushed: Math.abs(f.vx) };
+    };
+    const [heavy, quick] = [drive('gamma'), drive('venom')];
+    expect(quick.start).toBeGreaterThan(heavy.start * 1.5);
+    expect(heavy.slide).toBeGreaterThan(quick.slide);
+    expect(quick.turned).toBeGreaterThan(heavy.turned * 2);
+    expect(quick.pushed).toBeGreaterThan(heavy.pushed * 1.4);
+  });
   it('Vanguard blocks from the front, not from behind', () => {
     for (const heading of [Math.PI, 0]) {
       const b = setup(['titan', 'vanguard']);
@@ -228,6 +294,14 @@ describe('everyone against everyone', () => {
     expect(b.event).toBeNull();
     expect(b.holes).toEqual([]);
     expect(b.blocks.some((x) => x.kind === 'crane')).toBe(false);
+  });
+  it('in the dark no computer waits at a light', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      const b = new Battle({ mode: 'ffa', heroes: people('titan', 'vanguard') }, seeded(seed));
+      b.clock = LONG - 3;
+      play(b, seed, LONG + 90);
+      expect(b.over).toBe(true);
+    }
   });
   it.each([2, 4, 8])('%i computers fight to the end', (n) => {
     const b = new Battle({ mode: 'ffa', heroes: people(...HEROES.slice(0, n).map((h) => h.id)) }, seeded(n + 3));

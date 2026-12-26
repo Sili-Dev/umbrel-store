@@ -1,6 +1,6 @@
 import { inside, type Prop } from './city.ts';
 import { COMBOS, KINDS, type ComboId } from './cast.ts';
-import { cap, gap, mid, turnTo, type Battle, type Fighter, type Input } from './sim.ts';
+import { bodyOf, cap, gap, mid, turnTo, type Battle, type Fighter, type Input } from './sim.ts';
 import { magnaCombo } from './magna.ts';
 
 // What each hero can do. Everything works without a target, too.
@@ -18,7 +18,7 @@ export function airMove(b: Battle, f: Fighter, i: Input) {
   if (f.airUsed >= (id === 'web' ? 2 : 1)) return;
   f.airUsed++;
   if (Math.hypot(i.mx, i.mz) > 0.2) f.heading = Math.atan2(i.mz, i.mx);
-  const go = (flat: number, up: number, long: number) => Object.assign(f, { vx: Math.cos(f.heading) * flat, vz: Math.sin(f.heading) * flat, vy: up, dash: long });
+  const go = (flat: number, up: number, long: number) => Object.assign(f, { vx: Math.cos(f.heading) * flat, vz: Math.sin(f.heading) * flat, vy: up * Math.sqrt(bodyOf(f).fall), dash: long });
   if (id === 'titan') f.fly = 2;
   if (id === 'hex') f.fly = 2.4;
   if (id === 'vanguard') {
@@ -59,22 +59,28 @@ export function force(b: Battle, f: Fighter) {
     f.cool = 1;
     return;
   }
+  const full = f.charge >= 1;
   if (id === 'titan') {
     const end = at && gap(f, at) < 16 ? { x: at.x, y: mid(at), z: at.z } : { ...ahead(f, 14), y: f.y + 1.4 };
     const o = ahead(f, 0.6);
     b.shout('beam', o.x, f.y + 1.45, o.z, '', 1, { to: [end.x, end.y, end.z], hex: f.hero!.hex });
     if (at && gap(f, at) < 16) {
       const weak = at.state !== 'free' || at.confuse > 0;
-      if (b.hurt(at, 18, f, { shot: true, power: kind, push: 7 }) && weak) b.shout('weak', at.x, at.y + at.h, at.z, 'Schwachstelle!');
+      if (b.hurt(at, 18 * (1 + f.charge), f, { shot: true, power: kind, push: 7 }) && weak) b.shout('weak', at.x, at.y + at.h, at.z, 'Schwachstelle!');
       soak(b, f, at);
     }
+    // Fully charged it goes through whoever stands in the way.
+    if (full) for (const e of b.foes(f)) if (e !== at && gap(f, e) < 16 && Math.abs(Math.sin(turnTo(f, e) - f.heading)) * gap(f, e) < 1 + e.r && Math.cos(turnTo(f, e) - f.heading) > 0) b.hurt(e, 24, f, { shot: true, push: 9 });
   }
-  if (id === 'vanguard') b.shoot('shield', f, at, 21, { dmg: 12, bounces: 3, power: kind, r: 0.6, steer: 6 });
-  if (id === 'thunder') b.shoot('hammer', f, at, 20, { dmg: 11, power: kind, r: 0.8, t: 0.7, down: true });
-  if (id === 'venom') b.shoot('shock', f, b.aim(f, 9), 22, { dmg: 13, stun: 1.3, power: kind, t: 0.5, steer: 8 });
+  if (id === 'vanguard') b.shoot('shield', f, at, 21, { dmg: 12, bounces: full ? 5 : 3, power: kind, r: 0.6, steer: 6 });
+  if (id === 'thunder') b.shoot('hammer', f, at, 20, { dmg: 11, power: kind, r: 0.8, t: 0.7, down: true, n: full ? 1 : 0 });
+  if (id === 'venom') b.shoot('shock', f, b.aim(f, 9), 22, { dmg: 13, stun: full ? 2.6 : 1.3, power: kind, t: 0.5, steer: 8 });
   if (id === 'deadeye') {
-    b.shoot('arrow', f, at, 27, { dmg: [9, 11, 11][f.arrow]!, n: f.arrow, power: kind, steer: 9, ...(f.arrow === 1 && { stun: 1.1 }) });
-    f.arrow = (f.arrow + 1) % 3;
+    for (let k = 0; k < (full ? 3 : 1); k++) {
+      const s = b.shoot('arrow', f, at, 27 + k * 2, { dmg: [9, 11, 11][f.arrow]! * (full ? 0.55 : 1), n: f.arrow, power: kind, steer: 9, ...(f.arrow === 1 && { stun: 1.1 }) });
+      s.y += k * 0.25;
+      f.arrow = (f.arrow + 1) % 3;
+    }
   }
   if (id === 'gamma') {
     const p = near(b, f, 3.4, () => true) ?? b.rubble(f.x, f.y, f.z);
@@ -89,8 +95,8 @@ export function force(b: Battle, f: Fighter) {
       b.throwProp(p, f, at, kind, 0.9);
       b.shout('lift', p.x, p.y, p.z, '', 1, { hex: f.hero!.hex });
     } else
-      for (let k = -1; k <= 1; k++) {
-        const s = b.shoot('rock', f, at, 15 + k, { dmg: 9.5, power: kind, steer: 5 });
+      for (let k = full ? -2 : -1; k <= (full ? 2 : 1); k++) {
+        const s = b.shoot('rock', f, at, 15 + k, { dmg: full ? 7 : 9.5, power: kind, steer: 5 });
         s.x += Math.sin(f.heading) * k * 1.4;
         s.z -= Math.cos(f.heading) * k * 1.4;
         s.y += 0.5 + Math.abs(k) * 0.4;
@@ -101,7 +107,7 @@ export function force(b: Battle, f: Fighter) {
     if (p) {
       b.shout('rope', f.x, f.y + 1.5, f.z, '', 1, { to: [p.x, p.y + 2, p.z] });
       b.throwProp(p, f, at, kind);
-    } else b.shoot('web', f, at, 24, { dmg: 10, stun: 1.9, power: kind, steer: 6 });
+    } else b.shoot('web', f, at, 24, { dmg: 10, stun: 1.9, n: full ? 1 : 0, power: kind, steer: 6 });
   }
 }
 /** Water carries lightning on. */
@@ -117,11 +123,11 @@ function soak(b: Battle, f: Fighter, e: Fighter) {
 /** Blow, blow, power. */
 export function finish(b: Battle, f: Fighter) {
   const { id, kind, hex } = f.hero!;
-  const strong = f.lost > 0 ? 0.6 : 1;
+  const strong = (f.lost > 0 ? 0.6 : 1) * (1 + f.charge * 0.7);
   const hit = (d: number, r: number, dmg: number, o: { push?: number; up?: number; down?: boolean; stun?: number }) => {
     const p = ahead(f, d);
     b.shout('finish', p.x, f.y + 1, p.z, `${f.hero!.finish}!`, 1.3, { hex });
-    return b.blast(f, p.x, f.y, p.z, r, dmg * strong, { power: kind, ...o });
+    return b.blast(f, p.x, f.y, p.z, r * (1 + f.charge * 0.3), dmg * strong, { power: kind, ...o });
   };
   const lunge = (s: number, long: number) => Object.assign(f, { vx: Math.cos(f.heading) * s, vz: Math.sin(f.heading) * s, dash: long });
   if (id === 'titan') lunge(15, 0.18), hit(1.6, 1.6, 19, { push: 15, up: 6, down: true });

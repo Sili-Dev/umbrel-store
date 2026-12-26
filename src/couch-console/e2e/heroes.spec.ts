@@ -39,6 +39,19 @@ test('two phones choose heroes and fight each other', async ({ browser }) => {
   await expect(anna.locator('.power')).toHaveClass(/wait/, { timeout: 30_000 });
   await shot(host, 'heroes-fight'); await shot(anna, 'phone-heroes'); await shot(ben, 'phone-heroes-portrait');
 
+  // Holding a button charges it, letting go strikes.
+  await expect(async () => {
+    const hit = ben.locator('.punch');
+    await hit.dispatchEvent('pointerdown');
+    try {
+      await expect(ben.getByText('Voll aufgeladen: loslassen!')).toBeVisible({ timeout: 6_000 });
+      await shot(host, 'heroes-charge'); await shot(ben, 'phone-heroes-charge');
+    } finally {
+      await hit.dispatchEvent('pointerup');
+    }
+    await expect(hit).not.toHaveClass(/loading/, { timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
+
   // The stick moves Ben's hero.
   const at = () => host.locator('.arena .name', { hasText: 'Ben' }).evaluate((e) => (e as HTMLElement).style.transform);
   const before = await at();

@@ -156,9 +156,11 @@ export function stepMagna(b: Battle, dt: number) {
   if (!a || !a.done || a.n) return;
   a.n = 1;
   if (a.move === 'sweep') {
-    const r = s.act === 2 ? 6 : 4.2;
+    const c = m.charge;
+    m.charge = 0;
+    const r = (s.act === 2 ? 6 : 4.2) * (1 + c * 0.3);
     b.shout('sweep', m.x, m.y + 1.2, m.z, '', r / 4);
-    for (const e of [...b.foes(m)]) if (gap(e, m) < r + e.r && e.y < m.y + m.h && e.y + e.h > m.y && Math.cos(turnTo(m, e) - m.heading) > 0.1) b.hurt(e, 14, m, { push: 13, up: 5, down: true });
+    for (const e of [...b.foes(m)]) if (gap(e, m) < r + e.r && e.y < m.y + m.h && e.y + e.h > m.y && Math.cos(turnTo(m, e) - m.heading) > 0.1) b.hurt(e, 14 * (1 + c * 0.8), m, { push: 13 + c * 6, up: 5, down: true });
   }
   if (a.move === 'pull') {
     // The nearest metal flies at somebody.
@@ -220,7 +222,7 @@ export function control(b: Battle, m: Fighter, i: Input, dt: number) {
   }
   if (i.punch) {
     face(7);
-    return b.begin(m, 'sweep', s.act === 2 ? 1.25 : 1.05, s.act === 2 ? 0.6 : 0.5);
+    return b.begin(m, 'sweep', s.act === 2 ? 1.25 : 1.05, s.act === 2 ? 0.6 : 0.5, 0, 'punch');
   }
   if (i.jump && !m.air && s.leapWait <= 0) {
     s.leapWait = 4;
