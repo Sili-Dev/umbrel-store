@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ball, box, dice, hoop, limb, melt, painted, put, rod, tube, turned, V } from '../kutter/parts.ts';
 import { P, plate, raw } from './food.ts';
 import type { MenuId } from './menu.ts';
-import type { Shift, Station } from './sim.ts';
+import { DISHES, seatsOf, type Shift, type Station } from './sim.ts';
 
 /** Height of everything one can put something on. */
 export const TOP = 0.72;
@@ -193,7 +193,7 @@ export function room(t: Shift) {
       }
       case 'plates':
         counter(x, z);
-        l.stack = Array.from({ length: 9 }, (_, i) => {
+        l.stack = Array.from({ length: DISHES }, (_, i) => {
           const g = new THREE.Group();
           plate(g);
           melt(g).position.set(x, TOP + i * 0.055, z);
@@ -283,20 +283,28 @@ export function room(t: Shift) {
         rod(0.06, 0.06, TABLE, iron, x, TABLE / 2, z, still, 10);
         rod(0.26, 0.3, 0.05, iron, x, 0.03, z, still, 18);
         const cloth = P(st.cloth);
-        rod(0.52, 0.52, 0.05, cloth, x, TABLE - 0.02, z, still, 30);
-        put(new THREE.CylinderGeometry(0.52, 0.56, 0.16, 16, 1, true), cloth, x, TABLE - 0.1, z, still);
-        if (t.place.id === 'pizza') for (let i = 0; i < 8; i++) box(0.09, 0.008, 0.09, P('#d8432f'), x + Math.cos(i * 0.785) * 0.36, TABLE + 0.008, z + Math.sin(i * 0.785) * 0.36, still, 0.002);
-        rod(0.035, 0.04, 0.1, P('#ffffff', 0.3), x + 0.03, TABLE + 0.05, z - 0.36, still, 10);
-        rod(0.035, 0.04, 0.1, P('#4a3a34', 0.3), x - 0.06, TABLE + 0.05, z - 0.36, still, 10);
-        for (const k of [-1, 1]) {
-          box(0.42, 0.07, 0.42, P(st.chair), x + k * 0.92, CHAIR, z, still, 0.03);
-          for (const a of [-1, 1]) for (const b of [-1, 1]) rod(0.025, 0.025, CHAIR, wood, x + k * 0.92 + a * 0.16, CHAIR / 2, z + b * 0.16, still, 6);
-          box(0.06, 0.42, 0.4, P(st.chair), x + k * 1.13, CHAIR + 0.24, z, still, 0.03);
+        // The one for four is as wide as the others, but longer.
+        const long = s.seats === 4;
+        if (long) {
+          box(1.04, 0.05, 1.4, cloth, x, TABLE - 0.02, z, still, 0.12);
+          box(1.06, 0.14, 1.42, cloth, x, TABLE - 0.1, z, still, 0.12);
+        } else {
+          rod(0.52, 0.52, 0.05, cloth, x, TABLE - 0.02, z, still, 30);
+          put(new THREE.CylinderGeometry(0.52, 0.56, 0.16, 16, 1, true), cloth, x, TABLE - 0.1, z, still);
         }
-        l.stack = [-1, 1].map((k) => {
+        if (t.place.id === 'pizza') for (let i = 0; i < 8; i++) box(0.09, 0.008, 0.09, P('#d8432f'), x + Math.cos(i * 0.785) * 0.36, TABLE + 0.008, z + Math.sin(i * 0.785) * (long ? 0.56 : 0.36), still, 0.002);
+        rod(0.035, 0.04, 0.1, P('#ffffff', 0.3), x + 0.03, TABLE + 0.05, z - (long ? 0 : 0.36), still, 10);
+        rod(0.035, 0.04, 0.1, P('#4a3a34', 0.3), x - 0.06, TABLE + 0.05, z - (long ? 0 : 0.36), still, 10);
+        for (const c of seatsOf(s)) {
+          const [k, cz] = [Math.sign(c.x), z + c.z];
+          box(0.42, 0.07, 0.42, P(st.chair), x + k * 0.92, CHAIR, cz, still, 0.03);
+          for (const a of [-1, 1]) for (const b of [-1, 1]) rod(0.025, 0.025, CHAIR, wood, x + k * 0.92 + a * 0.16, CHAIR / 2, cz + b * 0.16, still, 6);
+          box(0.06, 0.42, 0.4, P(st.chair), x + k * 1.13, CHAIR + 0.24, cz, still, 0.03);
+        }
+        l.stack = seatsOf(s).map((c) => {
           const g = new THREE.Group();
           plate(g, 0, true);
-          melt(g).position.set(x + k * 0.22, TABLE + 0.01, z + 0.05);
+          melt(g).position.set(x + Math.sign(c.x) * 0.22, TABLE + 0.01, z + c.z + 0.05);
           g.scale.setScalar(0.62);
           group.add(g);
           return g;

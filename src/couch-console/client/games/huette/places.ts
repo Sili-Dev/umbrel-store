@@ -2,7 +2,7 @@ import type { Food, Heat, MenuId } from './menu.ts';
 
 // The places as text. One sign is one square metre, x to the right and z down.
 // # wall · . kitchen · , dining room · digits crates, in the order of the menu · C counter · B board · S sink · P plates · T bin
-// f fryer · o oven · n pot · g grill · D spit · X hot sauce · = hatch · R chute for dirty plates · d door · t table · K till · E entrance · b gate of the bull
+// f fryer · o oven · n pot · g grill · D spit · X hot sauce · = hatch · R chute for dirty plates · d door · t table for two · q table for four · K till · E entrance · b gate of the bull
 
 export interface Place {
   id: MenuId;
@@ -24,17 +24,17 @@ export const PLACES: Place[] = [
       '####################',
       '#CDCffCXCR,,,,,,,,,#',
       '1........=,,,,,,,,,E',
-      '2........=,,t,,,t,,#',
+      '2........=,,q,,,t,,#',
       '3...CC...=,,,,,,,,,#',
       '4..BCCB..P,,t,,,t,,#',
       'T........d,,,,,,,,,#',
-      '#........#,,t,,,t,,#',
+      '#........#,,q,,,t,,#',
       '#CBSSBCD.#,,,,,,,K,#',
       '####################',
     ],
   },
   {
-    id: 'pizza', name: 'Pizzeria „Bella Bruchbuda“', about: 'Hier fliegt der Teig. Wer nicht fängt, kratzt ihn später von der Decke. Oder er kommt von allein.', mishap: 'dough', slow: 1.25,
+    id: 'pizza', name: 'Pizzeria „Bella Bruchbuda“', about: 'Hier fliegt der Teig. Wer nicht fängt, kratzt ihn später von der Decke. Oder er kommt von allein.', mishap: 'dough', slow: 1.45,
     rush: { says: 'Ein Reisebus aus Wanne-Eickel ist da!', quick: 0.75 },
     rows: [
       '####################',
@@ -45,9 +45,9 @@ export const PLACES: Place[] = [
       '#..................#',
       '#CC==d===PCCC===R###',
       '#,,,,,,,,,,,,,,,,,,E',
-      '#,,t,,,t,,,t,,,t,,,#',
+      '#,,q,,,t,,,t,,,t,,,#',
       '#,,,,,,,,,,,,,,,,,,#',
-      '#,,t,,,t,,,t,,,,,K,#',
+      '#,,t,,,t,,,q,,,,,K,#',
       '####################',
     ],
   },
@@ -58,12 +58,12 @@ export const PLACES: Place[] = [
       '####################',
       '#,,,,,,,,,RCgggffCX#',
       'E,,,,,,,,,=........1',
-      '#,,t,,,t,,=........2',
+      '#,,t,,,q,,=........2',
       '#,,,,,,,,,=..CBBC..3',
       'b,,,,,,,,,P..CBBC..4',
       '#,,t,,,t,,=........5',
       '#,,,,,,,,,d........T',
-      '#,,t,,,t,,#CCSSCBC.#',
+      '#,,t,,,q,,#CCSSCBC.#',
       '#,K,,,,,,,##########',
       '####################',
     ],
@@ -71,8 +71,8 @@ export const PLACES: Place[] = [
 ];
 
 export type StationKind = 'crate' | 'counter' | 'board' | 'sink' | 'plates' | 'bin' | 'heat' | 'spit' | 'sauce' | 'hatch' | 'chute' | 'table' | 'till' | 'door';
-export interface Spot { kind: StationKind; x: number; z: number; food?: Food; heat?: Heat }
-const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', t: 'table', K: 'till', E: 'door' };
+export interface Spot { kind: StationKind; x: number; z: number; food?: Food; heat?: Heat; /** How many can sit at a table. */ seats?: 2 | 4 }
+const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', K: 'till', E: 'door' };
 const HEATS: Record<string, Heat> = { f: 'fry', o: 'oven', n: 'pot', g: 'grill' };
 
 export interface Ground {
@@ -96,6 +96,7 @@ export function survey(p: Place, food: Food[]): Ground {
     if (c === 'b') gate = { x, z };
     else if (/\d/.test(c)) spots.push({ kind: 'crate', x, z, food: food[Number(c) - 1]! });
     else if (HEATS[c]) spots.push({ kind: 'heat', x, z, heat: HEATS[c]! });
+    else if (c === 't' || c === 'q') spots.push({ kind: 'table', x, z, seats: c === 'q' ? 4 : 2 });
     else if (KINDS[c]) spots.push({ kind: KINDS[c]!, x, z });
   }
   return { w, d, spots, floor, sign, gate };

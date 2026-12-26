@@ -43,7 +43,7 @@ function floor(t: Shift, p: Player) {
   if (t.has(p, 'till')) {
     const [pay, queue] = [t.paying().length, t.queue().length];
     if (pay) out.push({ table: null, what: pay > 1 ? `${pay} wollen zahlen` : 'Jemand will zahlen', hot: true });
-    if (queue) out.push({ table: null, what: queue > 1 ? `${queue} Gruppen warten an der Tür` : 'Gäste an der Tür', hot: false });
+    if (queue) out.push({ table: null, what: `An der Tür: ${t.queue().map((g) => g.guests.length).join(' + ')} ${queue > 1 || t.queue()[0]!.guests.length > 1 ? 'Personen' : 'Person'}`, hot: false });
     for (const s of t.tables) {
       const g = t.mine(s);
       if (g && g.mood < 0.45 && g.calm <= 0 && (g.state === 'wait' || g.state === 'order')) out.push({ table: s.no, what: 'kocht vor Wut', hot: true });
@@ -77,7 +77,13 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   if (t.bull && Math.abs(t.bull.z - p.z) < 1.3 && !kitchen) return say('Rosi kommt! Weg da!', true);
   if (kitchen && t.stations.some((s) => s.fire)) return say('Es brennt! Löschen!', true);
   if (kitchen && t.stations.some((s) => s.mad > 0)) return say('Der Spieß dreht durch! Festhalten!', true);
-  if (p.lead) return say('Bring sie an einen freien, sauberen Tisch.');
+  if (p.lead) {
+    const n = p.lead.guests.length;
+    const s = t.tableFor(p.lead);
+    if (!s) return say(n > 2 ? `Für ${n} ist kein großer Tisch frei. Schnell abräumen!` : 'Kein Tisch ist frei. Schnell abräumen!');
+    if (n > 2) return say(`${n} Personen: Die brauchen einen großen Tisch.`);
+    return say(s.seats === 4 ? 'Nur noch große Tische frei. Hoffentlich kommt keine Großfamilie.' : `${n === 1 ? 'Eine Person' : 'Zwei Personen'}: Ein kleiner Tisch reicht.`);
+  }
   const i = p.item;
   if (!i) return say('');
   if (i.k === 'dreck') return say('Ab in die Klappe an der Wand.');

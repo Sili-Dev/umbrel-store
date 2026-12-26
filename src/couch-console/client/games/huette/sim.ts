@@ -12,7 +12,7 @@ export const OVERTIME = 45;
 export const RUSH = 75;
 const SPEED = 3.7;
 const R = 0.3;
-const DISHES = 9;
+export const DISHES = 12;
 const TOSS = { open: 0.6, late: 1.2, need: 2 };
 const STACK = 4;
 
@@ -137,7 +137,7 @@ export interface Ticket { id: number; group: Group; guest: number; table: number
 export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come';
 export interface Event { kind: Happening; x: number; z: number; text?: string; char?: number; money?: number; to?: { x: number; z: number } }
 
-export interface Act { label: string; at: Station | null; tap?: () => void; hold?: (dt: number) => void; busy?: string }
+export interface Act { label: string; at: Station | null; tap?: () => void; hold?: (dt: number) => void; busy?: string; /** Only if nothing else is within reach. */ weak?: boolean }
 export interface Offer { main: string; second: string; hold: boolean }
 
 export const isPlate = (i: Item | null): i is Item & { k: 'teller' } => i?.k === 'teller';
@@ -176,6 +176,9 @@ export function nameOf(i: Item): string {
   if (i.k === 'fleisch' && s === 'done') return `Steak, ${LEVELS.find((l) => l.id === levelOf(i.heat))!.name}`;
   return FOOD[i.k].name;
 }
+
+/** Where the chairs stand, seen from the middle of the table: left, right, left, right. */
+export const seatsOf = (t: { seats?: 2 | 4 }) => Array.from({ length: t.seats ?? 2 }, (_, i) => ({ x: i % 2 ? 0.92 : -0.92, z: t.seats === 4 ? (i < 2 ? -0.36 : 0.36) : 0 }));
 
 export class Shift {
   readonly place: Place;
@@ -344,25 +347,34 @@ export class Shift {
   }
   tableOf = (g: Group) => g.table!;
   mine = (s: Station) => this.groups.find((g) => g.table === s) ?? null;
+  /** The smallest table that is free and clean and large enough. */
+  tableFor = (g: Group) => this.tables.filter((s) => !s.dirty && !this.mine(s) && s.seats! >= g.guests.length).sort((a, b) => a.seats! - b.seats!)[0] ?? null;
   queue = () => this.groups.filter((g) => g.state === 'queue');
   paying = () => this.groups.filter((g) => g.state === 'pay');
   desk = () => this.stations.find((s) => s.kind === 'till')!;
   door = () => this.stations.find((s) => s.kind === 'door')!;
   /** Where the n-th group waits. */
-  private waitAt(what: 'door' | 'till', n: number) {
+  private waitAt(what: 'door' | 'till', before: Group[]) {
     const s = what === 'door' ? this.door() : this.desk();
     const west = s.x > this.ground.w / 2 !== (this.floorAt(s.x + (s.x > this.ground.w / 2 ? -1 : 1), s.z) !== 2);
     const dir = west ? -1 : 1;
-    let x = s.x + dir * (1 + n * 1.25);
+    let x = s.x + dir * (1 + before.reduce((l, g) => l + 0.65 + Math.ceil(g.guests.length / 2) * 0.6, 0));
     while (this.floorAt(x, s.z) !== 2 && Math.abs(x - s.x) > 1) x -= dir;
     return { x, z: s.z, dir };
   }
 
-  /** The second of a pair stands next to the first, or behind if there is a table in the way. */
+  /** Two and two, or one behind the other if there is a table in the way. */
   private beside(at: { x: number; z: number; dir: number }, i: number) {
     if (!i) return at;
-    for (const z of [at.z + 0.62, at.z - 0.62]) if (this.floorAt(at.x, z) === 2) return { x: at.x + at.dir * 0.1, z };
-    return { x: at.x + at.dir * 0.55, z: at.z };
+    // Never into a wall: whoever cannot get there would hold up everybody.
+    const back = (l: number, z: number) => {
+      while (l > 0.05 && this.floorAt(at.x + at.dir * l, z) !== 2) l -= 0.1;
+      return { x: at.x + at.dir * l, z };
+    };
+    const row = Math.floor(i / 2) * 0.6;
+    if (i % 2 === 0) return back(row, at.z);
+    for (const z of [at.z + 0.62, at.z - 0.62]) if (this.floorAt(at.x, z) === 2) return back(row + 0.1, z);
+    return back(row + 0.4, at.z);
   }
 
   // ---- What can be done where somebody stands
@@ -382,10 +394,14 @@ export class Shift {
     if (p.down > 0 || p.mode) return { main: null, second: null };
     const near = this.near(p);
     let [main, second]: (Act | null)[] = [null, null];
+    let weak: Act | null = null;
     for (const s of near) {
-      main ??= this.mainAt(p, s);
+      const a: Act | null = main ? null : this.mainAt(p, s);
+      if (a?.weak) weak ??= a;
+      else main ??= a;
       second ??= this.secondAt(p, s);
     }
+    main ??= weak;
     return { main, second };
   }
   offer(p: Player): Offer {
@@ -483,16 +499,28 @@ export class Shift {
       }
     }
     if (this.has(p, 'till')) {
-      if (s.kind === 'table' && p.lead && !s.dirty && !this.mine(s)) return act('Hinsetzen', () => {
+      if (s.kind === 'table' && p.lead && !s.dirty && !this.mine(s)) return p.lead.guests.length > s.seats! ? { ...act('Zu klein!', () => {
+        const g = p.lead!;
+        g.mood = Math.max(0.05, g.mood - 0.05);
+        this.say('refuse', g.guests[0]!, { text: ['Sollen wir uns stapeln?', 'Und Jürgen? Auf den Schoß?', 'Wir sind doch keine Sardinen!'][Math.floor(this.rng() * 3)]! });
+      }), weak: true } : act('Hinsetzen', () => {
         const g = p.lead!;
         Object.assign(g, { table: s, state: 'read', t: 0, mood: Math.min(1, g.mood + 0.15) });
         p.lead = null;
         p.stats.seated++;
         this.say('seat', s);
       });
-      if (s.kind === 'door' && !p.lead) {
-        const g = this.queue().find((x) => x.t > 0);
-        if (g) return act('Mitnehmen', () => {
+      // Nowhere to put them: back in the line they go.
+      if (s.kind === 'door' && p.lead) return act('Doch warten', () => {
+        p.lead!.state = 'queue';
+        p.lead = null;
+        this.say('put', s);
+      });
+      if (s.kind === 'door') {
+        // Whoever fits somewhere may pass the others.
+        const here = this.queue().filter((x) => x.t > 0);
+        const g = here.find((x) => this.tableFor(x)) ?? here[0];
+        if (g) return act(g.guests.length > 1 ? `${g.guests.length} mitnehmen` : 'Mitnehmen', () => {
           g.state = 'follow';
           p.lead = g;
           this.say('come', s);
@@ -740,7 +768,11 @@ export class Shift {
     const kind = think.kind(this.place.id, this.rush, this.lastKind, this.rng);
     this.lastKind = kind;
     const solo = this.few() && this.time < 60;
-    const size = GUESTS[kind].alone || solo || this.rng() < 0.45 ? 1 : 2;
+    // Never more large groups than large tables: if there is no room for them, somebody has put a small one there.
+    const large = this.tables.filter((s) => s.seats === 4).length > this.groups.filter((g) => g.guests.length > 2 && g.state !== 'pay' && g.state !== 'leave').length;
+    const most = !large || this.players.length < 2 ? 2 : this.few() ? 3 : 4;
+    const r = this.rng();
+    const size = GUESTS[kind].alone || solo ? 1 : Math.min(most, r < 0.2 ? 1 : r < 0.5 ? 2 : r < 0.75 ? 3 : 4);
     const { x, z } = this.door();
     const out = x > this.ground.w / 2 ? 1 : -1;
     const guests = Array.from({ length: size }, (_, i): Guest => {
@@ -748,6 +780,7 @@ export class Shift {
       return { x: x + out * (0.6 + i * 0.8), z, heading: out > 0 ? Math.PI : 0, ...o, got: null, plate: [], look: Math.floor(this.rng() * 1000), moving: true };
     });
     this.groups.push({ id: this.ids++, kind, state: 'queue', t: 0, mood: 1, guests, table: null, calm: 0, bill: 0, given: 0, log: { nearly: 0, refused: 0, calmed: 0, short: false, angry: false, paid: false, tip: 0, level: false } });
+    return size;
   }
   private walk(g: Guest, x: number, z: number, dt: number, speed = 2.3) {
     // Through the door there is no floor to follow.
@@ -761,18 +794,19 @@ export class Shift {
     g.heading = Math.atan2(d.z, d.x);
     return false;
   }
-  private seat = (t: Station, i: number) => ({ x: t.x + (i ? 0.92 : -0.92), z: t.z });
+  private seat = (t: Station, i: number) => { const s = seatsOf(t)[i]!; return { x: t.x + s.x, z: t.z + s.z }; };
 
   private host(g: Group, dt: number) {
     const k = GUESTS[g.kind];
     const patience = { queue: 62, order: 55, wait: 115, pay: 60 }[g.state as 'queue'] ?? 0;
     // Fewer hands, more patience.
-    if (patience) g.mood -= dt / (patience * k.patience * (this.few() ? 1.6 : 1));
+    // Many plates take longer, and they know it.
+    if (patience) g.mood -= dt / (patience * (g.state === 'wait' ? 1 + Math.max(0, g.guests.length - 2) * 0.25 : 1) * k.patience * (this.few() ? 1.6 : 1));
     g.calm = Math.max(0, g.calm - dt);
     if (g.mood <= 0 && patience) return this.storm(g);
     if (g.state === 'queue') {
-      const n = this.queue().indexOf(g);
-      const at = this.waitAt('door', n);
+      const line = this.queue();
+      const at = this.waitAt('door', line.slice(0, line.indexOf(g)));
       const there = g.guests.map((x, i) => this.walk(x, this.beside(at, i).x, this.beside(at, i).z, dt)).every(Boolean);
       if (there) {
         g.t += dt;
@@ -790,7 +824,7 @@ export class Shift {
       const there = g.guests.map((x, i) => {
         const s = this.seat(g.table!, i);
         const sat = this.walk(x, s.x, s.z, dt);
-        if (sat) x.heading = i ? Math.PI : 0;
+        if (sat) x.heading = i % 2 ? Math.PI : 0;
         return sat;
       }).every(Boolean);
       if (there) g.t += dt;
@@ -803,7 +837,8 @@ export class Shift {
         Object.assign(g, { state: 'pay', t: 0, table: null, given: think.given(g.bill, g.kind, this.rng) });
       }
     } else if (g.state === 'pay') {
-      const at = this.waitAt('till', this.paying().indexOf(g));
+      const line = this.paying();
+      const at = this.waitAt('till', line.slice(0, line.indexOf(g)));
       const there = g.guests.map((x, i) => this.walk(x, this.beside(at, i).x, this.beside(at, i).z, dt)).every(Boolean);
       if (there) {
         g.t += dt;
@@ -1007,8 +1042,9 @@ export class Shift {
       this.next -= dt;
       if (this.next < 0) {
         // Nobody joins a queue that reaches the street.
-        if (this.queue().length < 4) this.arrive();
-        this.next = this.pace() * (0.8 + this.rng() * 0.4);
+        const size = this.queue().length < 4 ? this.arrive() : 1;
+        // After many at once it takes longer until somebody else comes.
+        this.next = this.pace() * (0.45 + size * 0.42) * (0.8 + this.rng() * 0.4);
       }
     } else if (!this.closing) {
       this.closing = true;

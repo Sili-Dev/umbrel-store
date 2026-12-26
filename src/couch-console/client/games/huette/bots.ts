@@ -1,5 +1,5 @@
 import { FOOD, HEAT, partsOf, SOURCE, wrong, type Food, type Part } from './menu.ts';
-import { DT, isPlate, partOf, ready, REST, state, type Input, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
+import { DT, isPlate, partOf, ready, REST, state, type Group, type Input, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 /** What a computer does in one step: buttons and stick like a phone, and what a phone sends from its forms. */
 export interface Deed { input: Input; form?: { t: 'order'; d: unknown } | { t: 'change'; cents: number } }
@@ -123,7 +123,9 @@ export function helpers(rng: () => number = Math.random) {
   function add(t: Shift, p: Player, base: Item, want: Part[]): Plan | null {
     // What belongs on a pizza goes there before it is baked, not on the plate.
     const pie = want.includes('teig');
-    const lack = missing(want, holds(base)).filter((x) => (base.k === 'teig' ? TOPS.includes(x) : !pie || !TOPS.includes(x)));
+    // First the pasta, then what goes on it: a sauce alone only takes the tomato away from a pizza.
+    const bare = want.includes('nudeln') && !holds(base).includes('nudeln');
+    const lack = missing(want, holds(base)).filter((x) => !bare || x === 'nudeln').filter((x) => (base.k === 'teig' ? TOPS.includes(x) : !pie || !TOPS.includes(x)));
     const s = at(t, p, (x) => !!x.item && !x.fire && x.toss === null && x.kind !== 'hatch' && !isPlate(x.item) && !!partOf(x.item) && lack.includes(partOf(x.item)!) && x.item.on.every((y) => want.includes(y))
       // A pizza that is baked must be the right one.
       && (x.item.k !== 'teig' || want.filter((y) => y !== 'teig' && TOPS.includes(y)).every((y) => x.item!.on.includes(y))));
@@ -263,11 +265,12 @@ export function helpers(rng: () => number = Math.random) {
   }
 
   function till(t: Shift, p: Player): Plan | null {
-    if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && !s.dirty && !t.mine(s)), 'main');
+    if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && s.seats === t.tableFor(p.lead!)?.seats && !s.dirty && !t.mine(s)), 'main') ?? go(t.door(), 'main');
     if (p.item) return null;
     if (t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash')) return go(t.desk(), 'main');
-    const room = t.tables.filter((s) => !s.dirty && !t.mine(s)).length > t.players.filter((x) => x.lead).length;
-    if (room && t.queue().some((g) => g.t > 0)) return go(t.door(), 'main');
+    const led = t.players.flatMap((x) => (x.lead ? [x.lead.guests.length] : []));
+    const room = (g: Group) => t.tables.filter((s) => !s.dirty && !t.mine(s) && s.seats! >= g.guests.length).length > led.length;
+    if (t.queue().some((g) => g.t > 0 && room(g))) return go(t.door(), 'main');
     const sad = (g: ReturnType<Shift['mine']>) => !!g && g.calm <= 0 && g.mood < 0.55 && (g.state === 'wait' || g.state === 'order');
     return go(at(t, p, (s) => s.kind === 'table' && sad(t.mine(s))), 'second', true);
   }

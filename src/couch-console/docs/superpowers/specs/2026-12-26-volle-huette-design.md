@@ -41,3 +41,7 @@ After the first evenings: the leader chooses in the lobby between two jobs, kitc
 ## Recipes and signs (0.19.0)
 
 From the sofa many ingredients look alike, and nobody knew how to cook the dishes. So the cooks' phones have a cookbook ("Rezepte"); tapping an order opens the recipe for exactly that order, with its extra wish. The hint line names what is missing. On the big screen every crate has a picture and a name, and everything on a counter or in somebody's hands has a small sign: what it is, then a knife (still has to be cut) or a flame (has to be heated). A plate that fits an order is green. The signs only show what was typed in, never what the guest really wanted.
+
+## Groups of up to four (0.19.0)
+
+Tables have two or four chairs. Three or more only fit at a large one; one or two may sit anywhere, but then block a large one. There are never more large groups in the house than large tables, so whoever waits in vain waits because of the seating. At the door those are taken along first for whom a table is free; led guests can be sent back into the line. After a large group it takes longer until the next one comes, and a table of four waits longer for its food. Alone at most two come together, in twos at most three. Twelve plates instead of nine.

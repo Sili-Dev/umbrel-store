@@ -16,7 +16,7 @@ import { plateFor } from './news.ts';
 import { bullModel, person, type Person } from './people.ts';
 import { next, shows } from './recipes.ts';
 import { CHAIR, lies, room, STYLES, TABLE, TOP } from './rooms.ts';
-import { DT, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
+import { DT, seatsOf, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 const { sin, cos, PI, min, max, abs } = Math;
 /** How large the crew is, compared to the wrestlers. */
@@ -354,7 +354,7 @@ export class Scene {
         this.gauges.delete(st);
       }
     });
-    for (const { el, s: st } of this.numbers) this.pin(el, st.x, TABLE, st.z + 0.55, '-50%, -30%');
+    for (const { el, s: st } of this.numbers) this.pin(el, st.x, TABLE, st.z + (st.seats === 4 ? 0.8 : 0.55), '-50%, -30%');
     for (const { el, s: st } of this.crates) this.pin(el, st.x, TOP, st.z + 0.25, '-50%, -50%');
   }
   /** What it is, and what comes next: under the knife or on the heat. Green is a plate that somebody has ordered. */
@@ -545,7 +545,8 @@ export class Scene {
             this.plates.set(x.plate, o);
             this.scene.add(o);
           }
-          o.position.set(g.table.x + (i ? 0.24 : -0.24), TABLE + 0.01, g.table.z + 0.05);
+          const c = seatsOf(g.table)[i]!;
+          o.position.set(g.table.x + Math.sign(c.x) * 0.24, TABLE + 0.01, g.table.z + c.z + 0.05);
         }
       });
       this.bubble(g, bubbles);
@@ -571,9 +572,9 @@ export class Scene {
     if (!what || this.lobby) return;
     const a = g.guests[0]!;
     const [x, z] = g.table && g.state !== 'pay' ? [g.table.x, g.table.z] : [a.x, a.z];
-    this.sign(g, what, g.mood, x, g.table && g.state !== 'pay' ? 1.35 : 1.5, z, live);
+    this.sign(g, what, g.mood, x, g.table && g.state !== 'pay' ? 1.35 : 1.5, z, live, g.state === 'queue' ? g.guests.length : 0);
   }
-  private sign(k: object, what: Sign, mood: number | null, x: number, y: number, z: number, live: Set<object>) {
+  private sign(k: object, what: Sign, mood: number | null, x: number, y: number, z: number, live: Set<object>, heads = 0) {
     live.add(k);
     let b = this.bubbles.get(k);
     if (!b) {
@@ -582,11 +583,11 @@ export class Scene {
       this.bubbles.set(k, b);
     }
     const face = mood === null ? null : moodOf(mood);
-    const key = `${what}${face}`;
+    const key = `${what}${face}${heads}`;
     if (b.key !== key) {
       b.key = key;
       b.el.className = `wish ${what} ${face === 0 ? 'hot' : ''}`;
-      b.el.replaceChildren(h('span', null, signIcon(what), face === null ? null : moodFace(face)));
+      b.el.replaceChildren(h('span', null, heads ? h('b', null, String(heads)) : null, signIcon(what), face === null ? null : moodFace(face)));
     }
     this.pin(b.el, x, y, z);
   }
