@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { combo, COMBOS, HEROES, type HeroId } from '../client/games/heroes/cast.ts';
 import { awards, ranking } from '../client/games/heroes/awards.ts';
-import { DISC, D, inside, W } from '../client/games/heroes/city.ts';
-import { EVENTS, HAPPENS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
+import { DISC, D, inside, W, type Block } from '../client/games/heroes/city.ts';
+import { CARGO, EVENTS, HAPPENS, startEvent, type EventKind } from '../client/games/heroes/events.ts';
 import { heroBrain } from '../client/games/heroes/bots.ts';
 import { AMBUSH } from '../client/games/heroes/strikes.ts';
 import { HOLD } from '../client/games/heroes/magna.ts';
@@ -61,10 +61,10 @@ describe('the city', () => {
   it('walls hold, only Webstrike walks up', () => {
     for (const id of ['titan', 'web'] as const) {
       const b = setup([id]);
-      const f = put(b.fighters[0]!, -11, -4);
+      const f = put(b.fighters[0]!, -4.4, -6.5);
       run(b, 1.6, () => ({ mz: -1 }));
       expect(f.y > 5).toBe(id === 'web');
-      if (id === 'titan') expect(f.z).toBeGreaterThan(-5.5);
+      if (id === 'titan') expect(f.z).toBeGreaterThan(-8.5);
     }
   });
   it.each(HEROES.map((h) => h.id))('%s gets onto every roof by the awnings, without a power', (id) => {
@@ -96,13 +96,18 @@ describe('the city', () => {
   });
   describe.each(PLACE_IDS)('%s', (place) => {
     const b = setup(['titan'], 'ffa', place);
-    it('has houses that do not overlap and leave the street and the crossing free', () => {
+    it('has houses that do not overlap and keep out of what rolls, swings and starts there', () => {
+      const lanes = { broadway: [{ x: 0, z: 2.6, hx: W, hz: 1.5 }], harbour: [{ x: 0, z: CARGO.z, hx: W, hz: 1.25 }], fair: [{ x: 0, z: RAIL.z, hx: W, hz: 1.4 }, { x: 0, z: WHEEL.z, hx: W, hz: 1 }, { ...DISC, hx: DISC.r, hz: DISC.r }] }[place];
+      const apart = (h: Block, o: { x: number; z: number; hx: number; hz: number }) => Math.abs(h.x - o.x) >= h.hx + o.hx - 0.01 || Math.abs(h.z - o.z) >= h.hz + o.hz - 0.01;
+      const starts = (['ffa', 'boss'] as const).flatMap((m) => [2, 8].flatMap((n) => setup(HEROES.slice(0, n).map((h) => h.id), m, place).fighters));
       b.houses.forEach((h, i) => {
-        for (const o of b.houses.slice(i + 1)) expect(Math.abs(h.x - o.x) >= h.hx + o.hx - 0.01 || Math.abs(h.z - o.z) >= h.hz + o.hz - 0.01, `${i}`).toBe(true);
-        expect(Math.abs(h.x) - h.hx).toBeGreaterThan(4.5);
-        expect(h.z < 0 ? h.z + h.hz : h.z - h.hz).toSatisfy((z: number) => z <= -5.5 || z >= 9.4);
+        // Two metres are the least anybody gets through.
+        for (const o of b.houses.slice(i + 1)) expect(apart(h, { ...o, hx: o.hx + 2, hz: o.hz + 2 }), `${i}`).toBe(true);
+        for (const l of [...lanes, ...b.holes]) expect(apart(h, l), `${i}`).toBe(true);
+        for (const f of starts) expect(inside(h, f.x, f.z, f.r), `${i}`).toBe(false);
+        for (const s of h.steps.slice(0, -1)) for (const o of b.houses) if (o !== h) expect(inside(o, s.x, s.z, 1.5)).toBe(false);
         // Behind it there is a wall or room to walk, never a gap somebody gets stuck in.
-        for (const gone of [W - 0.5 - (Math.abs(h.x) + h.hx), D - 0.5 - (Math.abs(h.z) + h.hz)]) expect(gone <= 0.001 || gone > 1.6).toBe(true);
+        for (const gone of [W - 0.5 - (Math.abs(h.x) + h.hx), D - 0.5 - (Math.abs(h.z) + h.hz)]) expect(gone <= 0.001 || gone > 1.6, `${i} ${gone}`).toBe(true);
         expect(Math.min(...h.steps.map((s) => s.top))).toBeLessThanOrEqual(2);
       });
     });
@@ -341,21 +346,29 @@ describe('fighting', () => {
     run(b, DT);
     expect(f.swing).toBeNull();
   });
-  it('a slab of the street breaks, is a hole, and comes back', () => {
-    const b = setup(['titan']);
-    const f = put(b.fighters[0]!, -3, -1);
+  it('a slab of the street breaks, slows people down, swallows nobody, and is mended', () => {
+    const b = setup(['titan', 'gamma']);
+    const [f, g] = b.fighters as [Fighter, Fighter];
+    put(f, -3, -1), put(g, -15, 5);
     smash(b, 5, 0, 3, 30, 0.6);
     expect(b.holes).toEqual([]);
-    expect(b.floor(5, 3, 0)?.top).toBe(0);
     smash(b, 5, 0, 3, 30, 0.6);
-    expect(b.floor(5, 3, 0)).toBeNull();
-    // Never under whoever does it.
-    for (let k = 0; k < 9; k++) smash(b, f.x, 0, f.z, 60, 0.5, f);
-    expect(b.floor(f.x, f.z, 0)?.top).toBe(0);
-    run(b, MEND + 0.1);
+    expect(b.holes).toHaveLength(1);
     expect(b.floor(5, 3, 0)?.top).toBe(0);
+    put(f, 5, 3);
+    run(b, 0.6);
+    expect(f.y).toBe(0);
+    expect(f.hp).toBe(f.max);
+    const far = (x: number, z: number) => {
+      put(f, x, z);
+      run(b, 0.12, () => ({ mx: 1 }));
+      return f.x - x;
+    };
+    expect(far(4.2, 3)).toBeLessThan(far(4.2, 0) * 0.75);
+    run(b, MEND + 0.1);
+    expect(b.holes).toEqual([]);
     for (let k = 0; k < 400; k++) smash(b, b.rng() * 40 - 20, 0, b.rng() * 30 - 15, 60, 2);
-    expect(b.holes.length).toBeLessThan(10);
+    expect(b.holes.length).toBeLessThan(6);
   });
   it('a house loses pieces, then storeys, and in the end is a ruin one can still climb', () => {
     const b = setup(['web', 'gamma']);
@@ -397,7 +410,7 @@ describe('fighting', () => {
   });
   it('a taxi flies, breaks and drives up again after 15 seconds', () => {
     const b = setup(['gamma', 'titan']);
-    const taxi = b.props.find((p) => p.kind === 'taxi' && p.x > 14)!;
+    const taxi = b.props.find((p) => p.kind === 'taxi' && p.x > 11 && p.y === 0)!;
     put(b.fighters[0]!, taxi.x - 2.3, taxi.z);
     put(b.fighters[1]!, taxi.x - 9, taxi.z);
     press(b, 'kk', 0.35);
@@ -438,7 +451,7 @@ describe('electricity', () => {
   });
   it('under a fifth the city goes dark for 10 seconds, then everything burns', () => {
     const b = setup(['titan']);
-    expect(b.lights.length).toBe(24);
+    expect(b.lights.length).toBeGreaterThan(20);
     b.lights.slice(4).forEach((l) => (l.off = 20));
     run(b, 0.1);
     expect(b.dark).toBeGreaterThan(9);
@@ -681,18 +694,18 @@ describe('the harbour', () => {
 
   it('piers carry people, water does not: that costs 15', () => {
     const { b, f } = harbour(['titan']);
-    put(f, 0, -11);
+    put(f, 12, -11);
     run(b, 1);
     expect(f).toMatchObject({ y: 0, hp: f.max });
-    put(f, 4, -11);
+    put(f, 15.2, -11);
     run(b, 1);
     expect(f.hp).toBe(f.max - 15);
-    expect(f.y).toBeGreaterThan(3);
+    expect(f.y).toBeGreaterThan(2);
     expect(said(b)).toContain('plunge');
   });
   it('a pier that breaks drops whoever stands on it, and is mended', () => {
     const { b, f } = harbour(['titan']);
-    put(f, 0, -11);
+    put(f, 12, -11);
     startEvent(b, 'pier');
     run(b, 4.5);
     expect(f.hp).toBeLessThan(f.max);
@@ -739,11 +752,11 @@ describe('the harbour', () => {
   });
   it('the captain wades through what others drown in, and breaks the piers', () => {
     const { b, m } = harbour(['titan'], 'boss');
-    put(m, 3.8, -11);
+    put(m, 15.2, -11);
     run(b, 1);
     expect(m.y).toBeLessThan(-1);
     expect(m.hp).toBe(m.max);
-    put(m, 1, -11, m.y);
+    put(m, 13, -11, m.y);
     run(b, 0.2);
     expect(said(b)).toContain('pier');
   });

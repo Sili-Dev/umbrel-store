@@ -1,4 +1,4 @@
-import { D, DISC, inside, platform, W, type Block, type Hole, type House, type Prop } from './city.ts';
+import { CRANE, D, DISC, inside, platform, W, type Block, type Hole, type House, type Prop } from './city.ts';
 import { letGhosts, RAIL, RIDE, rideCoaster, ROLL, rollWheel, WHEEL } from './fair.ts';
 import { breakPier, surge } from './harbour.ts';
 import { collapse, smash } from './wreck.ts';
@@ -47,7 +47,7 @@ export function startEvent(b: Battle, only?: EventKind) {
   const dir = b.rng() < 0.5 ? 1 : -1;
   const e: CityEvent = { kind, warn: WARN, left: 0, x: 0, z: 0, dir, hits: new Set() };
   if (kind === 'subway') Object.assign(e, { x: -dir * (8 + b.rng() * 4), z: 2.6 });
-  if (kind === 'crane') Object.assign(e, { x: 0, z: -9 });
+  if (kind === 'crane') Object.assign(e, { x: CRANE.x, z: CRANE.z });
   if (kind === 'tank') {
     e.prop = b.pick(towers);
     if (!e.prop) return;
@@ -63,7 +63,7 @@ export function startEvent(b: Battle, only?: EventKind) {
   if (kind === 'coaster') Object.assign(e, { x: -dir * (W - 1), z: RAIL.z });
   if (kind === 'wheel') Object.assign(e, { x: -dir * (W - 1), z: WHEEL.z });
   if (kind === 'carousel') Object.assign(e, { x: DISC.x, z: DISC.z });
-  if (kind === 'ghosts') Object.assign(e, { x: -14, z: -4.4 });
+  if (kind === 'ghosts') Object.assign(e, { x: -15.7, z: -7.6 });
   if (kind === 'flood') Object.assign(e, { x: 0, z: 9 });
   if (kind === 'pier') {
     // Rather one with somebody on it.
@@ -104,7 +104,7 @@ export function stepEvents(b: Battle, dt: number) {
   if (e.kind === 'cargo' && e.block) swing(b, e, e.block);
   else if (e.kind === 'crane' && e.block) {
     const a = ((20 - e.left) / 20) * Math.PI * 4;
-    const x = -Math.cos(a) * 4.4;
+    const x = CRANE.x - Math.cos(a) * CRANE.far;
     e.block.dx = x - e.block.x;
     e.block.x = x;
   }
@@ -189,9 +189,9 @@ function happen(b: Battle, e: CityEvent) {
   }
   if (e.kind === 'crane') {
     e.left = 20;
-    e.block = platform('crane', -4.4, e.z, 2.4, 1.9, 6.6);
+    e.block = platform('crane', CRANE.x - CRANE.far, e.z, 2.4, 1.9, 6.6);
     b.blocks.push(e.block);
-    b.shout('crane', 0, 7, e.z);
+    b.shout('crane', CRANE.x, 7, e.z);
   }
   if (e.kind === 'tank') {
     e.left = 1;

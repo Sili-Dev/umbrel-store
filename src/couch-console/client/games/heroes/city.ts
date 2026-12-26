@@ -7,7 +7,9 @@ export const W = 22;
 export const D = 16;
 export const ROOF_DROP = 2.5;
 /** The carousel of the fair. */
-export const DISC = { x: 0, z: -10.4, r: 4.3 };
+export const DISC = { x: 0, z: -2.8, r: 4.3 };
+/** Where the crane of Broadway swings to and fro: over the avenue behind. */
+export const CRANE = { x: 9.7, z: -9.5, far: 2.6 };
 
 export interface Block {
   kind: 'house' | 'awning' | 'crane' | 'chunk' | 'cargo' | 'pier' | 'raft' | 'gondola';
@@ -43,7 +45,7 @@ export interface Hole {
   z: number;
   hx: number;
   hz: number;
-  /** A slab that broke out; it comes back. */
+  /** A slab that broke: rubble one stumbles through, nobody falls. It is mended after a while. */
   slab?: boolean;
   /** One gets wet instead of falling for ever; and there are those who like it there. */
   water?: boolean;
@@ -106,27 +108,24 @@ export function kit() {
   };
 }
 
-/** Broadway: a department store over half the block, a narrow tower, and low corner houses with alleys between them. */
+/** Broadway: a department store right in the middle, the avenue passes it on the right and goes on at the left in front. */
 export function buildCity(): Plan {
   const { house, lamp, sign, prop, done } = kit();
-  house(0, -13.5, -10.5, 8, 5, 8, 1, [-18.6, -15.2, -11.8]);
-  house(1, 8, -11.3, 2.8, 4.2, 10, 1, [7, 9, 7, 9]);
-  house(2, 17.3, -10.5, 4.2, 5, 5, 1, [19.4, 16.2]);
-  house(3, -18.2, 12.8, 3.3, 3.2, 4, -1, [-18.2]);
-  house(2, -10.2, 13.2, 2.6, 2.8, 3, -1, [-10.2]);
-  house(1, 14.5, 13, 7, 3, 4, -1, [12]);
+  house(0, -3.5, -12, 8.5, 3.5, 8, 1, [-9.5, -6.1, -2.7]);
+  house(1, -19, -6.25, 2.5, 2.75, 10, 1, [-20, -18, -20, -18]);
+  house(2, 16.8, -10, 2.4, 3.2, 5, 1, [18, 15.4]);
+  house(3, 6, 11.4, 2.5, 1.9, 5, -1, [7.4, 4.6]);
+  house(1, -12.5, 13.25, 5, 2.25, 4, -1, [-10]);
+  house(2, 19.1, 9, 2.4, 2.4, 3, -1, [19.1]);
 
-  for (const x of [-19.5, -9.5, 9.2, 19.8]) lamp(x, -2.2);
-  for (const x of [-19.5, -7.2, 7.2, 19.5]) lamp(x, 7.4);
-  for (const [x, z] of [[-4.6, -13.5], [11.95, -12.5], [-4.6, -7], [4.4, -7], [-13.85, 13], [6.4, 13.5]] as const) lamp(x, z);
-  sign(-19.5, 8, -6.8), sign(-7.5, 8, -6.8), sign(-13.5, 8, -13.6), sign(8, 10, -8.6);
-  sign(20, 5, -6.8), sign(14.8, 5, -13.6);
-  sign(-19.6, 4, 11.4), sign(-10.2, 3, 14.4), sign(19.5, 4, 11.4), sign(11, 4, 14.4);
+  for (const [x, z] of [[-14.2, -13.5], [-14.2, -5], [6.8, -14], [12.6, -6], [20.6, -14], [2.4, -5.8], [-19.5, 7.6], [-5.6, 9.4], [0.6, 14.6], [11.6, 13.6], [13.2, 6.6], [19.5, -3.4]] as const) lamp(x, z);
+  sign(-10.5, 8, -9.8), sign(3, 8, -9.8), sign(-3.5, 8, -14), sign(-19, 10, -4.6);
+  sign(16.8, 5, -8), sign(16.8, 5, -12.2), sign(6, 5, 12.4), sign(-16, 4, 12.2), sign(-9, 4, 14.4), sign(19.1, 3, 10.2);
 
-  prop('taxi', -14, 0, 5.2), prop('taxi', 12.5, 0, 0.4, Math.PI), prop('taxi', 16.8, 0, 5.2), prop('taxi', -12.5, 0, 0.4, Math.PI), prop('taxi', 1.8, 0, -11, -Math.PI / 2);
-  prop('lamp', -5.6, 0, -4), prop('lamp', 5.6, 0, -4, Math.PI), prop('lamp', -5.6, 0, 8.4), prop('lamp', 5.6, 0, 8.4, Math.PI);
-  prop('board', -12, 8, -6.3), prop('board', 16.6, 5, -6.3), prop('board', -17.2, 4, 14.6), prop('board', 16, 4, 14.6);
-  prop('tank', -17.5, 8, -11), prop('tank', 18.4, 5, -11.5), prop('tank', 18, 4, 13);
+  prop('taxi', -14, 0, 5.4), prop('taxi', 12.5, 0, 0.4, Math.PI), prop('taxi', 9.4, 0, -11.5, -Math.PI / 2), prop('taxi', -11.5, 0, 0.2, Math.PI), prop('taxi', -2.6, 0, 11.8, Math.PI / 2);
+  prop('lamp', 5.6, 0, -4.6), prop('lamp', 13.4, 0, -3.4, Math.PI), prop('lamp', -6.4, 0, 8.6), prop('lamp', 2.6, 0, 8.8, Math.PI);
+  prop('board', -6.5, 8, -9.2), prop('board', 17.2, 5, -9.9), prop('board', -13.5, 4, 14.7);
+  prop('tank', -0.8, 8, -12.4), prop('tank', -19.4, 10, -7.2), prop('tank', -15.6, 4, 14.4);
   return done();
 }
 export const inside = (b: { x: number; z: number; hx: number; hz: number }, x: number, z: number, more = 0) => Math.abs(x - b.x) < b.hx + more && Math.abs(z - b.z) < b.hz + more;

@@ -309,7 +309,8 @@ export default function create(ctx: HostCtx): HostGame {
     const p = pads.get(f.who.id);
     if (!p) return REST;
     const tap = p.taps.shift();
-    return { mx: p.x, mz: p.z, punch: tap === 'punch', jump: tap === 'jump', power: tap === 'power', ult: tap === 'ult', more: EXTRAS.find((x) => x === tap) ?? null, held: { punch: p.held.has('punch'), power: p.held.has('power'), jump: p.held.has('jump') } };
+    const [mx, mz] = scene.turn(p.x, p.z);
+    return { mx, mz, punch: tap === 'punch', jump: tap === 'jump', power: tap === 'power', ult: tap === 'ult', more: EXTRAS.find((x) => x === tap) ?? null, held: { punch: p.held.has('punch'), power: p.held.has('power'), jump: p.held.has('jump') } };
   }
   const song = (): TuneName => (battle.show ? `${battle.villain}${battle.show.act as 1 | 2 | 3}` : battle.place);
 

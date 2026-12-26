@@ -140,8 +140,16 @@ export class HarbourWorld extends World {
       if (Math.abs(h.z + s * h.hz) < 15.9) wall(h.x, h.z + s * (h.hz + 0.2), h.hx * 2 + 0.8, 0.4);
     }
     for (const s of [-1, 1]) wall(s * 24.3, 0.1, 0.5, 34.2);
-    // In front, where no basin is.
-    for (const s of [-1, 1]) wall(s * 16.6, 17, 16, 0.5), wall(s * 15.2, -16.8, 18.6, 0.5);
+    // In front and behind, where no basin is.
+    for (const s of [-1, 1]) {
+      const basins = this.battle.holes.filter((h) => h.water && Math.sign(h.z) === s).sort((p, q) => p.x - q.x);
+      let x = -24.3;
+      for (const end of [...basins, null]) {
+        const to = end ? end.x - end.hx : 24.3;
+        if (to - x > 0.1) wall((x + to) / 2, s * 16.9, to - x, 0.5);
+        if (end) x = end.x + end.hx;
+      }
+    }
 
     const water = (color: string, opacity: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.16, metalness: 0.55, emissive: '#06303a', emissiveIntensity: 0.4, transparent: opacity < 1, opacity });
     this.sea = add(g, new THREE.PlaneGeometry(190, 130, 96, 66).rotateX(-Math.PI / 2), water('#0c3442', 1), 0, LEVEL, -18, false);
@@ -171,7 +179,7 @@ export class HarbourWorld extends World {
     // The bridge of the freighter, behind its deck
     const hull = skin('#d3d9df', { roughness: 0.6 });
     const ship = new THREE.Group();
-    ship.position.set(16, 0, -18.4);
+    ship.position.set(-9.5, 0, -18.4);
     add(ship, box(8, 9, 3.4, 0.2), hull, 0, 4.5, 0);
     add(ship, box(9.6, 1.5, 3.8, 0.2), hull, 0, 9.4, 0);
     add(ship, box(9.2, 0.6, 0.1, 0.03), glow('#ffdf9a', 1.2), 0, 9.6, 1.95, false);

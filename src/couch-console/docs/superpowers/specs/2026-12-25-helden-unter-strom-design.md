@@ -78,8 +78,18 @@ Regeln in `strikes.ts`. Durch Häuser trifft keine davon.
 Fest 44 × 32 m, unabhängig von der Spielerzahl (so entschieden): Straßenkreuz, vier begehbare Dächer (4 bis 8 m hoch), hinten Kulisse. Feuerleitern und Markisen bringen
 jeden Helden nach oben. **Eine gemeinsame Kamera** hält alle im Bild; verdeckt ein Haus jemanden, wird es durchsichtig.
 
-Seit 0.19.0 hat jeder Ort eigene Häuser (6 bis 7, 2,5 bis 10 m hoch) mit Gassen dazwischen. Überall gleich bleiben nur die Straße und
-die Mitte: Dort laufen Ereignisse und Bösewichte. Broadway: Kaufhaus und schmaler Turm. Hafen: Containertürme und flacher Frachter. Rummel: kleine Buden.
+Seit 0.19.0 (gewünscht) hat jeder Ort einen eigenen Grundriss, nicht mehr nur Häuser in den Ecken:
+- **Broadway:** Kaufhaus in der Mitte, die Allee führt rechts daran vorbei und vorne links weiter; freistehende Häuser.
+- **Hafen:** Frachter am Kai, grosses Becken mit zwei Stegen hinten rechts, kleines vorne links, Container mitten auf dem Kai.
+- **Rummel:** das Karussell in der Mitte, acht Buden rundherum.
+
+Frei bleiben nur die Bahnen, auf denen etwas rollt oder schwingt. Computer finden ihren Weg über die Ecken der Häuser (`ways.ts`).
+
+**Kamera** (`camera.ts`, gewünscht dynamischer): Anflug beim Countdown, dreht sich bis 20° so, dass Gegner nebeneinander stehen, geht
+bei engem Kampf tiefer und näher, zuckt bei harten Treffern. Der Stick dreht mit. Wer im System weniger Bewegung wünscht, bekommt sie ruhig.
+
+**Aufgebrochener Boden** (gewünscht): bremst auf 60 %, verschluckt aber niemanden mehr. Herunterfallen kann man nur noch in den
+angekündigten U-Bahn-Graben und ins Hafenbecken.
 
 Ereignisse, 3 s vorher angekündigt, immer nur eines:
 - **U-Bahn:** bricht durch die Straße und hinterlässt einen Graben mit Rampe.

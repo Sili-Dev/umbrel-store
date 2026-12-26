@@ -14,32 +14,30 @@ export const TURN = { calm: 0.35, mad: 3.4, fling: 1.8 };
 
 export function buildFair(): Plan {
   const { house, lamp, sign, prop, done } = kit();
-  // Ghost train, hall of mirrors, ticket booth; in front a row of small booths, each at its own height and depth.
-  house(0, -15.5, -11, 6, 4.5, 6, 1, [-19, -15.6]);
-  house(1, 12.6, -12.2, 5.6, 3.3, 4, 1, [12.6]);
-  house(3, 19.85, -10.75, 1.65, 4.75, 2.5, 1, [19.85]);
-  house(2, -19.2, 12.8, 2.3, 3.2, 3, -1, [-19.2]);
-  house(3, -12, 13.6, 2.6, 2.4, 4, -1, [-12]);
-  house(0, 10.2, 13.2, 2.4, 2.8, 2.5, -1, [10.2]);
-  house(2, 18.2, 12.9, 3.3, 3.1, 5, -1, [19.4, 17]);
+  // The carousel in the middle, and everything around it: ghost train, hall of mirrors, tower, and booths wherever there was room.
+  house(0, -15.75, -12.25, 5.75, 3.25, 6, 1, [-19.4, -16]);
+  house(1, 0.5, -13.4, 6, 2.1, 4, 1, [0.5]);
+  house(3, 12.2, -7, 1.9, 1.9, 2.5, 1, [12.2]);
+  house(2, 19.1, -12, 2.4, 3.5, 5, 1, [20, 18]);
+  house(3, -19.7, -4.7, 1.8, 1.8, 3, 1, [-19.7]);
+  house(3, -12.5, 11.6, 2.5, 1.8, 4, -1, [-12.5]);
+  house(0, 0.5, 13.9, 3, 1.6, 2.5, -1, [0.5]);
+  house(2, 14.5, 11.7, 2.5, 1.7, 3, -1, [14.5]);
 
-  for (const x of [-19.5, -9.5, 9.2, 19.8]) lamp(x, -2.2);
-  for (const x of [-16, -7.2, 7.2, 13.75]) lamp(x, 8.2);
-  for (const x of [-5, 5]) lamp(x, -14.9), lamp(x, 13.6);
-  sign(-20, 6, -7.8), sign(-10.8, 6, -7.8), sign(-15, 6, -14);
-  sign(8.5, 4, -10.2), sign(16.8, 4, -14), sign(19.85, 2.5, -8);
-  sign(-19.2, 3, 11.6), sign(-12, 4, 14.4), sign(10.2, 2.5, 14), sign(19.9, 5, 11.6);
+  for (const [x, z] of [[-7.8, -13.8], [9, -13.6], [14.6, -12.4], [-8.4, -6.4], [17.4, -4.6], [9.4, -3.6], [-14.6, -2.4], [-19.6, 9.4], [-7.4, 9.6], [-6, 14.4], [7.4, 12.6], [19.6, 9.2]] as const) lamp(x, z);
+  sign(-20, 6, -10.4), sign(-11.6, 6, -10.4), sign(-15.75, 6, -14.2), sign(-3.4, 4, -12.6), sign(4.4, 4, -12.6);
+  sign(12.2, 2.5, -7.6), sign(19.1, 5, -10), sign(-19.7, 3, -5.2), sign(-12.5, 4, 12.2), sign(0.5, 2.5, 14.3), sign(14.5, 3, 12.3);
 
   // Bumper cars, prizes, and the horses of the carousel.
-  prop('taxi', -14, 0, 3.6), prop('taxi', 13, 0, 0.4, Math.PI), prop('taxi', 17.5, 0, 3.4, 2.4), prop('taxi', -6, 0, 11.5, 1);
-  prop('crate', -8.4, 0, -3.8), prop('crate', 8, 0, -4.2, 0.4), prop('crate', 3.4, 0, 12.6, 0.2), prop('crate', -17, 0, -0.4, -0.3);
+  prop('taxi', -12, 0, 0.4), prop('taxi', 12, 0, 0.2, Math.PI), prop('taxi', 17.5, 0, 1.4, 2.4), prop('taxi', -17, 0, 11.8, 1);
+  prop('crate', -8.6, 0, -9.6), prop('crate', 8.6, 0, -8.4, 0.4), prop('crate', 6, 0, 9.8, 0.2), prop('crate', -15.6, 0, -6.4, -0.3);
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + 0.6;
     prop('horse', DISC.x + Math.cos(a) * 3, 0, DISC.z + Math.sin(a) * 3, -a - Math.PI / 2);
   }
-  prop('lamp', -5.6, 0, -4.8), prop('lamp', 5.6, 0, 9.4, Math.PI);
-  prop('board', -13, 6, -7.3), prop('board', 14.5, 4, -9.7), prop('board', -12, 4, 12.2), prop('board', 17, 5, 14.6);
-  prop('tank', -18, 6, -12), prop('tank', 11, 4, -13), prop('tank', 17, 5, 12.4);
+  prop('lamp', -5.8, 0, -8.8), prop('lamp', 9.6, 0, 9.6, Math.PI);
+  prop('board', -15.75, 6, -9.6), prop('board', 0.5, 4, -14.6);
+  prop('tank', -18.4, 6, -13), prop('tank', 5, 4, -14.4), prop('tank', 19.1, 5, -13.6);
   return done();
 }
 
@@ -152,7 +150,7 @@ export function letGhosts(b: Battle, blame: Fighter) {
   const all = b.fighters.filter((f) => f.sort === 'hero' && f.state !== 'ko' && f.state !== 'out');
   for (let k = 0; k < 4 + Math.min(4, Math.floor(all.length / 2)); k++) {
     const at = all[k % Math.max(1, all.length)] ?? null;
-    const from = { x: -16 + (k % 4) * 1.5, y: 1.6 + (k % 2), z: -5 };
+    const from = { x: -18 + (k % 4) * 1.5, y: 1.6 + (k % 2), z: -8 };
     const s = loose(b, 'spook', blame, from, at ? turnTo(from, at) : 1.5, 4.6 + (k % 3) * 0.7, { dmg: 9, r: 0.6, t: 7.5, steer: 1.5, ghost: true });
     s.at = at;
   }

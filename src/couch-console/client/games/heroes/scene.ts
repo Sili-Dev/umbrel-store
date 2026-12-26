@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { h, pawnHex } from '../../lib/dom.ts';
 import { picture } from '../wrestle/kit.ts';
+import { Camera } from './camera.ts';
 import { KINDS } from './cast.ts';
 import { FanFigure, glow, hammer, HeroFigure, MagnaFigure, shield, skin } from './figure.ts';
 import { bodyOf, charged, type Battle, type Fighter, type Shot, type Shout, type Zone } from './sim.ts';
@@ -18,7 +19,6 @@ import { VILLAINS, type PlaceId, type VillainId } from './villains.ts';
 import { thing, WALLS, World } from './world.ts';
 
 const MANY = 700;
-const PITCH = 0.74;
 type Figure = HeroFigure | FanFigure | MagnaFigure | KrakenFigure | SquidFigure | JackpotFigure | JackFigure;
 const CAST: Record<VillainId, { boss: () => Figure; fan: () => Figure; pale: string }> = {
   magna: { boss: () => new MagnaFigure(), fan: () => new FanFigure(), pale: '#ff9ae8' },
@@ -85,8 +85,7 @@ export class Scene {
   private time = 0;
   private shake = 0;
   private bright = 0;
-  private look = { x: 0, y: 1, z: 2, d: 40 };
-  private fresh = true;
+  private film = new Camera();
   private size = { w: 0, h: 0 };
   private quality = Math.min(devicePixelRatio, 1.5);
   private slow = 0;
@@ -105,6 +104,7 @@ export class Scene {
 
   constructor() {
     const { scene, renderer, sun } = this;
+    this.film.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -169,7 +169,7 @@ export class Scene {
     this.clear();
     this.battle = b;
     this.read = b.log.length;
-    this.fresh = true;
+    this.film.reset();
     this.mood(b.place);
     this.world = LANDS[b.place](b);
     this.world.rain.visible = this.spare === 0;
@@ -268,6 +268,8 @@ export class Scene {
     const to = e.to && new THREE.Vector3(...e.to);
     const hex = e.hex ?? '#ffffff';
     const quake = (n: number) => (this.shake = Math.max(this.shake, n));
+    // On the right it tips to the right.
+    const film = (n: number) => this.film.hit(n, x < this.film.aim.x ? 1 : -1);
     const near = () => {
       let best: Fighter | null = null;
       let d = 3.5;
@@ -283,6 +285,7 @@ export class Scene {
       case 'bang':
         this.burst(x, y, z, 5 + e.size * 6, '#ffe08a', 5 + e.size * 2.5, 0.075);
         quake(e.kind === 'bang' ? e.size * 0.17 : 0);
+        if (e.kind === 'bang') film((e.size - 0.8) * 0.5);
         near();
         break;
       case 'charge':
@@ -425,6 +428,7 @@ export class Scene {
       case 'ko':
         this.burst(x, y, z, 30, '#ff6a7a', 9, 0.14);
         this.ring(x, y - 0.8, z, 3, '#ff5a6a');
+        film(1);
         quake(0.5);
         break;
       case 'spark':
@@ -433,45 +437,22 @@ export class Scene {
     }
   }
 
-  // The camera sees everybody
-
+  /** Which way „up“ on a phone is. */
+  turn(mx: number, mz: number) {
+    return this.film.turn(mx, mz);
+  }
   private frame(dt: number) {
-    const b = this.battle;
-    const seen = b.fighters.filter((f) => f.state !== 'out' && f.y > -3 && f.sort !== 'fan');
-    let [x0, x1, y0, y1, z0, z1] = [-16, 16, 0, 3, -7, 9];
-    if (this.lobby) {
-      const n = seen.length > 4 ? Math.ceil(seen.length / 2) : seen.length;
-      const half = this.podium ? (seen.some((f) => f.sort === 'villain') ? 7 : Math.max(4.6, Math.ceil((seen.length - 1) / 2) * 2.4 + 1.3)) : Math.max(6, n * 1.7 + 1.5);
-      [x0, x1, y0, y1, z0, z1] = [-half, half, 0, this.podium ? 5.4 : 2.6, 3, 5];
-      // Left of the table is less than half of the picture.
-      if (this.podium) [x0, x1] = [x0 * 2.1, x1 * 2.1];
-    } else if (seen.length && b.countdown < 2.2) {
-      const pad = b.show ? 3 : 2.3;
-      x0 = Math.min(...seen.map((f) => f.x)) - pad;
-      x1 = Math.max(...seen.map((f) => f.x)) + pad;
-      z0 = Math.min(...seen.map((f) => f.z)) - 1.5;
-      z1 = Math.max(...seen.map((f) => f.z)) + 1.5;
-      y0 = Math.min(...seen.map((f) => f.y));
-      y1 = Math.max(...seen.map((f) => f.sort === 'villain' ? f.y + (b.show!.act === 2 ? 11.5 : 6.5) : Math.min(13, f.y + f.h)));
-    }
-    const pitch = this.lobby ? 0.2 : PITCH;
-    const tan = Math.tan((this.cam.fov * Math.PI) / 360);
-    const half = Math.max((x1 - x0) / 2, 7.5);
-    const deep = Math.max((z1 - z0) / 2, 3);
-    // Room for the cards below and the clock above.
-    const high = deep * Math.sin(pitch) + ((y1 - y0) / 2) * Math.cos(pitch) + (this.lobby ? 1.2 : 2.2);
-    const want = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - (this.lobby ? 0.1 : 0.6), z: (z0 + z1) / 2 + (this.lobby ? 0 : 0.8), d: Math.max(half / (tan * this.cam.aspect), high / tan) + deep * Math.cos(pitch) };
-    const k = this.fresh ? 1 : 1 - Math.exp(-dt * 2.4);
-    for (const n of ['x', 'y', 'z', 'd'] as const) this.look[n] += (want[n] - this.look[n]) * k;
-    const l = this.look;
-    const swing = this.lobby ? Math.sin(this.time * 0.25) * 0.14 : 0;
+    const { cam } = this;
+    const tan = Math.tan((cam.fov * Math.PI) / 360);
+    const a = this.film.update(dt, this.battle, { aspect: cam.aspect, tan, lobby: this.lobby, podium: !!this.podium });
     this.shake = Math.max(0, this.shake - dt * 2);
     const q = this.shake ** 2 * 0.5;
     const r = () => (Math.random() - 0.5) * q;
-    this.cam.position.set(l.x + Math.sin(swing) * l.d * Math.cos(pitch) + r(), l.y + Math.sin(pitch) * l.d + r(), l.z + Math.cos(swing) * l.d * Math.cos(pitch));
-    this.cam.lookAt(l.x, l.y, l.z);
-    if (this.podium && this.size.w) this.cam.setViewOffset(this.size.w, this.size.h, this.size.w * 0.265, 0, this.size.w, this.size.h);
-    else if (this.cam.view?.enabled) this.cam.clearViewOffset();
+    cam.position.set(a.x + Math.sin(a.yaw) * a.d * Math.cos(a.pitch) + r(), a.y + Math.sin(a.pitch) * a.d + r(), a.z + Math.cos(a.yaw) * a.d * Math.cos(a.pitch));
+    cam.lookAt(a.x, a.y, a.z);
+    cam.rotateZ(this.film.roll);
+    if (this.podium && this.size.w) cam.setViewOffset(this.size.w, this.size.h, this.size.w * 0.265, 0, this.size.w, this.size.h);
+    else if (cam.view?.enabled) cam.clearViewOffset();
   }
 
   render(dt: number) {
@@ -489,7 +470,6 @@ export class Scene {
     this.pace();
     this.time += dt;
     this.frame(dt);
-    this.fresh = false;
     // Seen from the street there are many more lit windows in the picture.
     this.bloom.strength = this.lobby ? 0.14 : 0.36;
     this.cam.updateMatrixWorld();
@@ -500,6 +480,7 @@ export class Scene {
     this.air.intensity += (1.35 * night + this.bright * 1.6 - this.air.intensity) * ease;
     this.sun.intensity += (1.5 * night + this.bright * 1.5 - this.sun.intensity) * ease;
     for (const s of this.spots) s.intensity += (240 * (b.dark > 0 ? 0.06 : 1) - s.intensity) * ease;
+    this.world.front = !this.lobby;
     this.world.update(dt, this.time, this.cam.position);
     for (; this.read < b.log.length; this.read++) this.react(b.log[this.read]!);
 

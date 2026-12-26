@@ -386,7 +386,7 @@ export class Battle {
     let on: Block | null = null;
     for (const b of this.blocks) if (b.top <= y + 0.35 && b.top > top && inside(b, x, z)) [top, on] = [b.top, b];
     if (on) return { top, on };
-    const h = this.holes.find((h) => !(floats && h.slab) && inside(h, x, z));
+    const h = this.holes.find((h) => !h.slab && inside(h, x, z));
     return !h ? { top: 0, on: null } : floats && h.water ? { top: -DEEP, on: null } : null;
   }
 
@@ -872,6 +872,8 @@ export class Battle {
     if (f.carry) speed *= 0.8;
     // Knee-deep in water nobody runs, except for those who come from there.
     if (this.tide > 0.4 && f.y < 0.5 && !f.air) speed *= f.sort === 'hero' ? 0.74 : 1.2;
+    // Over broken street one stumbles.
+    if (!f.air && f.y < 0.2 && f.sort !== 'villain' && this.holes.some((h) => h.slab && inside(h, f.x, f.z))) speed *= 0.6;
     if (f.fly > 0) speed = 11;
     if (f.lost > 0 && f.hero?.id === 'titan') speed *= 0.75;
     if (this.show?.ring && f.team === 0 && f.hero?.metal && gap(f, this.show.ring) < this.show.ring.r) speed *= 0.8;
