@@ -5,7 +5,7 @@
 
 ## Gewünscht (vom Auftraggeber entschieden)
 - Viele kleine Sportarten, davor Abstimmung am Handy. Jede Stimme ist ein Los, der Zufall zieht eines.
-- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren (seit 0.16.0 Freestyle-Ski), Biken, Turmspringen, dann Sumo und Bobrennen (Skispringen spielt sich zu ähnlich wie Turmspringen).
+- Reihenfolge: **Volleyball, Boxen, Eishockey**. Danach Basketball, Schneeballschlacht, Skifahren (seit 0.17.0 Freestyle-Ski), Biken, Turmspringen, dann Sumo und Bobrennen (Skispringen spielt sich zu ähnlich wie Turmspringen).
 - Stil: die Tiere aus dem Wabbel-Wrestling. Steuerung mit Laufhilfe. Der richtige Moment zählt.
 - Pannen gibt es in jeder Sportart, in der Lobby abschaltbar. Das Eishockeyfeld wird größer als im Entwurf.
 
@@ -62,7 +62,7 @@
 - Drei Treffer: sieben Sekunden Schneemann, Teamkameraden tauen einen in einer Sekunde auf. Schneemauern brechen mit der Zeit.
 - **Pannen:** Schneesturm, Riesenkugel, lebender Schneemann.
 
-## Biken (seit 0.13.0, seit 0.16.0 neu)
+## Biken (seit 0.13.0, seit 0.17.0 neu)
 
 - Alle gleichzeitig vom Gipfel ins Dorf, gut eine Minute, jeder für sich. Computer füllen auf sechs auf. Wer zuerst im Ziel ist, gewinnt.
 - Vom Auftraggeber entschieden: Es soll wirklich wie ein Berg aussehen. Schlagen gibt es nicht mehr, wer sich berührt, schiebt sich nur leicht weg. Wer hinten ist, hat Rückenwind; niemand fällt mehr als 19 m zurück, damit alle im Bild bleiben.
@@ -75,7 +75,7 @@
 - **Bild:** Gipfelkreuz, Wolkenmeer, Almwiese, Wald, Dorf. `bend.ts` biegt den Boden nach vorn weg, dadurch sieht man über die Kuppe ins Tal, das beim Fahren näher kommt.
 - Technik: `mountain.ts` kennt Gelände, Trails und Hindernisse, ohne DOM, für Regeln und Bild. Die Welt fährt unter den Tieren durch, sie selbst bleiben nah am Nullpunkt (Schatten, Körperphysik).
 
-## Freestyle-Ski (seit 0.16.0, statt Skifahren)
+## Freestyle-Ski (seit 0.17.0, statt Skifahren)
 
 - Vom Auftraggeber entschieden: Schanzen und Grinds, einer nach dem anderen, zwei Läufe, der bessere zählt; die anderen werfen Schneebälle und sind danach die Jury.
 - Ein Lauf dauert gut 20 s. Computer füllen nicht auf, damit niemand auf sie wartet (allein oder zusammen: mindestens zwei Computer). Im zweiten Lauf fährt der Beste zuletzt.

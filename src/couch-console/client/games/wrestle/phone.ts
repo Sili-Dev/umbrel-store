@@ -1,6 +1,7 @@
 import './wrestle.css';
 import { h, pawn } from '../../lib/dom.ts';
 import { joystick, pad } from '../../lib/stick.ts';
+import { botsRow } from '../bots.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { ARENAS } from './arenas.ts';
 import { CHARS, COMBOS } from './chars.ts';
@@ -84,6 +85,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       h('div.crew', { role: 'group', 'aria-label': 'Figur' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, face(i)))),
       leader ? h('h2', null, 'Map') : null,
       leader ? h('div.maps', { role: 'group', 'aria-label': 'Map' }, maps.map((i) => h('button', { 'aria-pressed': String(i === v.map), onclick: () => ctx.send({ t: 'map', i }) }, i < 0 ? h('span.dice', null, '?') : h('img', { src: MAPS[`./art/map-${ARENAS[i]!.id}.webp`], alt: '' }), h('b', null, i < 0 ? 'Zufall' : ARENAS[i]!.name)))) : null,
+      ...(leader ? botsRow(v.bots, ctx.send) : []),
       h('h2', null, 'Kombos'),
       h('ul.combos', null, COMBOS.map(([keys, name, what]) => h('li', null, h('span', null, keys.map((k) => h('kbd', { 'data-k': k }, k))), h('b', null, name), h('small', null, what)))),
     );

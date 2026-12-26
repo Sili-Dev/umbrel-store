@@ -20,7 +20,7 @@ export const GAMES: GameInfo[] = [
   {
     id: 'kart',
     name: 'Seifenkisten-Cup',
-    tagline: 'Drei Runden, sechs Karts, viele fiese Tricks.',
+    tagline: 'Drei Runden, bis zu sechs Karts, viele fiese Tricks.',
     min: 1,
     max: 8,
     cover: kartCover,

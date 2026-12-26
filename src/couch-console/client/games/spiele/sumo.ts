@@ -169,12 +169,13 @@ export class Sumo implements Game {
     this.shout('gong', { x: 0, z: 0 }, 'Hakkeyoi!', 1.6, 2);
   }
   private judge() {
-    // The one who is left cannot lose anymore.
+    // The one who is left cannot lose anymore. Friends do not push each other: they win together.
     const inside = this.inside();
-    if (inside.length > 1) return;
+    if (inside.length > 1 && !inside.every((p) => this.ally(p, inside[0]!))) return;
     const w = (this.winner = inside[0] ?? this.out.at(-1)!);
     this.out.forEach((p, i) => (p.total += p === w ? 0 : i));
     w.total += this.players.length;
+    for (const p of inside) if (p !== w) p.total += this.players.length - 1;
     Object.assign(w, { power: null, dash: null, brace: null, trick: null, glide: 0, state: 'free' });
     this.drama = 0.5;
     const last = this.round === ROUNDS - 1;

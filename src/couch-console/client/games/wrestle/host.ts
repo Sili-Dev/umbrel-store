@@ -1,6 +1,7 @@
 import './wrestle.css';
 import { h, pawnHex, PAWNS } from '../../lib/dom.ts';
 import { sound } from '../../lib/sound.ts';
+import { cleanBots, computers, howMany, type Bots, type BotsView } from '../bots.ts';
 import type { HostCtx, HostGame } from '../types.ts';
 import { ARENAS } from './arenas.ts';
 import { brain } from './bots.ts';
@@ -17,15 +18,16 @@ import { wonRounds, type WrestleView } from './view.ts';
 
 const DT = 1 / 60;
 const MAX = 8;
-/** With fewer people, computers join until there are this many. */
+/** Unless the leader wants it otherwise, computers join until there are this many. */
 const CROWD = 4;
 const BUTTONS = ['punch', 'grab', 'jump', 'special'] as const;
 type Button = (typeof BUTTONS)[number];
-const BOTS = ['Knut', 'Olga', 'Hansi', 'Frieda'];
+const BOTS = ['Knut', 'Olga', 'Hansi', 'Frieda', 'Emil', 'Trude', 'Willi'];
 
 // For the whole evening, until the page is loaded anew.
 const chosen = new Map<number, number>();
 let map = -1;
+let bots: Bots = 'auto';
 
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 
@@ -83,6 +85,11 @@ export default function create(ctx: HostCtx): HostGame {
     return c;
   }
   const arena = (i: number) => ARENAS[i]!;
+  function botsView(): BotsView {
+    const n = here().length;
+    const o = { auto: CROWD - n, min: n === 1 ? 1 : 0, max: MAX - n };
+    return { want: bots, n: howMany(bots, o), min: o.min, max: o.max, note: o.min ? 'Allein brauchst du mindestens einen Gegner.' : 'Auto füllt auf vier Kämpfer auf.' };
+  }
 
   function toLobby() {
     phase = 'lobby';
@@ -95,7 +102,7 @@ export default function create(ctx: HostCtx): HostGame {
   /** Everyone stands on the map that is chosen, and changes clothes as they like. */
   function showLobby() {
     const people = here();
-    const key = JSON.stringify([map, people.map((p) => [p.id, p.name, p.color, charOf(p.id)])]);
+    const key = JSON.stringify([map, botsView().n, people.map((p) => [p.id, p.name, p.color, charOf(p.id)])]);
     if (key === lineup) return;
     lineup = key;
     fight = new Fight(arena(Math.max(0, map)), people.map((p) => ({ id: p.id, name: p.name, color: p.color, human: true, char: charOf(p.id) })));
@@ -116,12 +123,11 @@ export default function create(ctx: HostCtx): HostGame {
     scene.lobby = true;
     scene.load(fight);
     const boss = ctx.players().find((p) => p.id === ctx.leader());
-    const bots = Math.max(0, CROWD - people.length);
     panel.className = 'panel lobby';
     panel.replaceChildren(
       h('h1', null, 'Wabbel-Wrestling'),
       h('p.where', null, h('b', null, map < 0 ? 'Zufällige Map' : arena(map).name), map < 0 ? 'Jede Runde woanders.' : arena(map).about),
-      h('p.how', null, 'Such dir auf dem Handy eine Figur aus.', h('br'), `${boss?.name ?? 'Jemand'} wählt die Map und startet.`, bots ? h('small', null, bots === 1 ? '1 Computer kämpft mit.' : `${bots} Computer kämpfen mit.`) : null),
+      h('p.how', null, 'Such dir auf dem Handy eine Figur aus.', h('br'), `${boss?.name ?? 'Jemand'} wählt die Map und startet.`, h('small', null, computers(botsView().n, 'kämpft mit', 'kämpfen mit'))),
     );
   }
 
@@ -131,7 +137,7 @@ export default function create(ctx: HostCtx): HostGame {
     who = people.map((p) => ({ id: p.id, name: p.name, color: p.color, human: true, char: charOf(p.id) }));
     const colors = PAWNS.map((_, i) => i).filter((c) => !who.some((w) => w.color === c));
     const chars = CHARS.map((_, i) => i).filter((c) => !who.some((w) => w.char === c));
-    for (let i = 0; who.length < CROWD; i++) {
+    for (let i = 0, n = botsView().n; i < n; i++) {
       const char = chars.splice(Math.floor(Math.random() * chars.length), 1)[0]!;
       who.push({ id: -1 - i, name: BOTS[i]!, color: colors[i]!, human: false, char });
     }
@@ -255,7 +261,7 @@ export default function create(ctx: HostCtx): HostGame {
   }
 
   function viewFor(id: number): WrestleView {
-    if (phase === 'lobby') return { phase, char: charOf(id), map };
+    if (phase === 'lobby') return { phase, char: charOf(id), map, bots: botsView() };
     const w = who.find((x) => x.id === id);
     if (phase === 'results') {
       const table = match.table();
@@ -276,7 +282,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
@@ -288,6 +294,11 @@ export default function create(ctx: HostCtx): HostGame {
         }
         if (boss && m.t === 'map' && (m.i === -1 || (Number.isInteger(m.i) && ARENAS[m.i as number]))) {
           map = m.i as number;
+          showLobby();
+          ctx.refresh();
+        }
+        if (boss && m.t === 'bots') {
+          bots = cleanBots(m.n) ?? bots;
           showLobby();
           ctx.refresh();
         }
