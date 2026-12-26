@@ -1,5 +1,5 @@
 import { GUESTS, PAYS } from './guests.ts';
-import { partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
+import { FOOD, HEAT, PARTS, partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
 import { isPlate, nameOf, state, type Item, type Player, type Shift } from './sim.ts';
 import type { Form, News } from './view.ts';
 
@@ -59,6 +59,12 @@ export function news(t: Shift, p: Player): News[] {
   return out;
 }
 
+/** The oldest order that this could still become, and what it lacks. */
+function lacks(t: Shift, on: readonly Part[]) {
+  const k = t.tickets.find((x) => on.every((p) => x.parts.includes(p)));
+  return k ? k.parts.filter((p) => !on.includes(p)) : null;
+}
+const names = (list: readonly Part[]) => list.map((p) => PARTS[p]).join(', ');
 /** Whose plate this is, going by the orders as they were typed in. */
 export const plateFor = (t: Shift, on: readonly Part[]) => t.tickets.find((k) => !wrong(on, k.parts))?.table ?? null;
 
@@ -79,13 +85,20 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
     if (!i.on.length) return say('Was kommt drauf?');
     const no = plateFor(t, i.on);
     if (no) return say(kitchen ? 'Fertig! Ab in die Durchreiche.' : `Das ist für Tisch ${no}.`);
-    return say(kitchen ? 'Da fehlt noch was.' : 'Das hat so niemand bestellt.');
+    if (!kitchen) return say('Das hat so niemand bestellt.');
+    const miss = lacks(t, i.on);
+    return say(miss ? `Da fehlt noch: ${names(miss)}.` : 'Das hat so niemand bestellt.');
   }
   const s = state(i);
+  const f = FOOD[i.k as Food];
   if (s === 'black') return say('In den Müll damit. Niemand hat etwas gesehen.');
-  if (s === 'raw') return say('Erst aufs Brett.');
-  if (i.k === 'teig' && !i.heat) return say(i.on.length ? 'Belegt? Dann in den Ofen.' : 'Erst belegen, dann in den Ofen.');
-  return say('');
+  if (s === 'raw') return say(i.k === 'teig' ? 'Erst aufs Brett, dann zweimal hochwerfen.' : `Erst aufs Brett: ${f.cut!.toLowerCase()}.`);
+  if (i.k === 'teig' && s === 'cut') {
+    const miss = lacks(t, ['teig', ...i.on]);
+    return say(miss?.length ? `Da fehlt noch: ${names(miss)}.` : miss ? 'Belegt! Ab in den Ofen.' : 'So eine Pizza hat niemand bestellt.');
+  }
+  if (s === 'cut') return say(`Jetzt heiß machen: ${HEAT[f.heat!].name}.`);
+  return say(i.k === 'teig' || !t.tickets.some((k) => k.parts.includes('teig')) ? 'Fertig. Auf einen Teller damit.' : 'Fertig. Auf den Teig oder auf einen Teller.');
 }
 export const hands = (p: Player) => p.item && nameOf(p.item);
 
@@ -99,4 +112,4 @@ export function form(t: Shift, p: Player): Form | null {
   return { k: 'order', key: `o${g.id}/${m.guest}/${t.ticketOf(g, m.guest) ? 1 : 0}`, place: t.place.id, table: g.table?.no ?? 0, who: g.guests.length > 1 ? `${kind.name} ${m.guest + 1} von ${g.guests.length}` : kind.name, text: `${kind.hello[x.look % kind.hello.length]} ${x.text}` };
 }
 /** For the big screen: what is right is never shown there, only what was typed in. */
-export const rail = (t: Shift) => t.tickets.map((k) => ({ id: k.id, table: k.table, parts: k.parts, add: k.order.wish ? partsOf(t.menu, k.order).find((p) => p === (WISHES[k.order.wish!] as { add?: Part }).add) ?? null : null, wish: k.order.wish && WISHES[k.order.wish].name, late: k.t > 75 ? 2 : k.t > 45 ? 1 : 0 }));
+export const rail = (t: Shift) => t.tickets.map((k) => ({ id: k.id, table: k.table, dish: t.menu.dishes[k.order.dish]!.name, parts: k.parts, add: k.order.wish ? partsOf(t.menu, k.order).find((p) => p === (WISHES[k.order.wish!] as { add?: Part }).add) ?? null : null, wish: k.order.wish && WISHES[k.order.wish].name, late: k.t > 75 ? 2 : k.t > 45 ? 1 : 0 }));

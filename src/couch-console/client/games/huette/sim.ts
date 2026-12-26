@@ -41,6 +41,28 @@ export function assign(want: Role[]): Role[][] {
   return out;
 }
 
+/** What somebody chooses before the shift: one of the four roles, or a whole side of the house. */
+export type Job = Role | 'kitchen' | 'front';
+export type Split = 2 | 4;
+export const SPLITS: Record<Split, readonly Job[]> = { 2: ['kitchen', 'front'], 4: ROLES };
+export const JOB: Record<Job, { name: string; about: string; roles: Role[] }> = {
+  prep: { ...ROLE.prep, roles: ['prep'] },
+  cook: { ...ROLE.cook, roles: ['cook'] },
+  service: { ...ROLE.service, roles: ['service'] },
+  till: { ...ROLE.till, roles: ['till'] },
+  kitchen: { name: 'Küche', about: 'Schneidet, brät, richtet an und spült. Hat Feuer unterm Hintern und Zwiebeln in den Augen.', roles: ['cook', 'prep'] },
+  front: { name: 'Service', about: 'Setzt Gäste hin, nimmt Bestellungen auf, serviert, kassiert und beruhigt. Lächelt dabei. Meistens.', roles: ['service', 'till'] },
+};
+/** The roles of everybody, from the jobs they chose. A side without anybody is done by all. */
+export function staff(split: Split, want: Job[]): Role[][] {
+  if (split === 4) return assign(want as Role[]);
+  const empty = SPLITS[2].filter((j) => !want.includes(j));
+  return want.map((j) => [j, ...empty].flatMap((x) => JOB[x].roles));
+}
+
+/** What somebody does, in the words of the lobby. */
+export const titleOf = (split: Split, roles: Role[]) => (split === 4 ? roles.map((r) => ROLE[r].name) : SPLITS[2].filter((j) => roles.includes(JOB[j].roles[0]!)).map((j) => JOB[j].name)).join(' + ');
+
 export interface Who { id: number; name: string; color: number; char: number }
 export interface Input { x: number; z: number; main: boolean; second: boolean; mainTap: boolean; secondTap: boolean }
 export const REST: Input = { x: 0, z: 0, main: false, second: false, mainTap: false, secondTap: false };

@@ -9,7 +9,7 @@ const PICTURES: Record<Part | 'kartoffel' | 'fleisch', string> = {
   brot: '<path d="M3 20C3 10 29 10 29 20q0 5-5 5H8q-5 0-5-5z" fill="#e8ad5c"/><path d="M10 16l2 2M16 14l2 2M22 16l-2 2" stroke="#fff3cf"/>',
   doener: '<path d="M8 6h16l-4 20h-8z" fill="#a5622e"/><path d="M9 11h14M10 16h12M11 21h10" stroke="#d99a5c"/><path d="M16 2v4M16 26v4"/>',
   salat: '<path d="M16 28C4 28 2 18 5 13c0-6 7-9 11-8 4-1 11 2 11 8 3 5 1 15-11 15z" fill="#8fce4a"/><path d="M16 26V11M16 19l-6-4M16 19l6-4" stroke="#4f8f2a" fill="none"/>',
-  zwiebel: '<path d="M16 3c1 6 12 7 12 15 0 7-6 10-12 10S4 25 4 18c0-8 11-9 12-15z" fill="#d86a9c"/><path d="M16 8c-4 5-5 12 0 19M16 8c4 5 5 12 0 19" fill="none" stroke="#fbd5e6"/>',
+  zwiebel: '<path d="M16 3c1 6 12 7 12 15 0 7-6 10-12 10S4 25 4 18c0-8 11-9 12-15z" fill="#8f45b0"/><path d="M16 8c-4 5-5 12 0 19M16 8c4 5 5 12 0 19" fill="none" stroke="#ecd0fa"/>',
   tomate: `<circle cx="16" cy="18" r="11" fill="#e8392a"/>${TOP}`,
   kaese: '<path d="M3 20L24 7q5 3 5 9v9H3z" fill="#ffc93a"/><path d="M3 20h26" /><circle cx="11" cy="23" r="1.500" fill="#e3a21c"/><circle cx="21" cy="14" r="2" fill="#e3a21c"/>',
   salami: '<circle cx="16" cy="16" r="12" fill="#c23a34"/><g fill="#ffd9cc" stroke="none"><circle cx="11" cy="12" r="2"/><circle cx="20" cy="11" r="1.700"/><circle cx="21" cy="20" r="2.200"/><circle cx="12" cy="21" r="1.700"/><circle cx="16" cy="16" r="1.500"/></g>',
@@ -37,6 +37,7 @@ const SIGNS = {
   read: '<path d="M5 5q6-2 11 2 5-4 11-2v21q-6-2-11 2-5-4-11-2z" fill="#fffdf6"/><path d="M16 7v21M8 11h5M8 16h5M19 11h5M19 16h5"/>',
   eat: '<path d="M9 3v8M6 3v6q0 3 3 3t3-3V3M9 12v17M23 3q-5 3-4 12h4zM23 15v14" fill="#fffdf6"/>',
   fire: '<path d="M16 2c2 7 11 9 9 18-1 6-5 9-9 9s-9-3-9-9c0-5 4-6 4-11 3 1 4 3 4 5 2-3 2-8 1-12z" fill="#ff7a1f"/><path d="M16 29c-4 0-5-6 0-11 5 5 4 11 0 11z" fill="#ffd23c"/>',
+  cut: '<path d="M4 21L22 3q6 3 4 9L12 25z" fill="#eef4f7"/><path d="M4 21l8 4-4 5q-6-1-4-9z" fill="#a5682f"/>',
   star: '<path d="M16 2l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#ffc928"/>',
 };
 export type Sign = keyof typeof SIGNS;

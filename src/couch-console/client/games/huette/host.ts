@@ -15,19 +15,21 @@ import { form, hands, hint, news, rail } from './news.ts';
 import { Noisemaker, TUNES, type NoiseName } from './noises.ts';
 import { PLACES } from './places.ts';
 import { Scene } from './scene.ts';
-import { assign, cleanStick, DT, REST, ROLES, SHIFT, Shift, type Input, type Role } from './sim.ts';
+import { cleanStick, DT, JOB, REST, ROLE, SHIFT, Shift, SPLITS, staff, titleOf, type Input, type Job, type Split } from './sim.ts';
 import { clock, type Award, type HuetteView } from './view.ts';
 
 const MAX = 8;
 const BOTS = ['Gustl', 'Moni', 'Detlef', 'Uschi', 'Ronny', 'Gerda', 'Fritz'];
 /** Who comes without a wish gets the first of these that is free. */
-const FIRST: Role[] = ['cook', 'service', 'prep', 'till'];
+const FIRST: Record<Split, Job[]> = { 2: ['kitchen', 'front'], 4: ['cook', 'service', 'prep', 'till'] };
+const roomOf = (j: Job) => ROLE[JOB[j].roles[0]!].room;
 
 interface Pad { x: number; z: number; second: boolean; mainTaps: number; secondTaps: number }
 
 // For the whole evening, until the page is loaded anew.
 const chosen = new Map<number, number>();
-const jobs = new Map<number, Role>();
+const jobs = { 2: new Map<number, Job>(), 4: new Map<number, Job>() };
+let split: Split = 2;
 let bots: Bots = 'auto';
 let where = 0;
 
@@ -80,9 +82,14 @@ export default function create(ctx: HostCtx): HostGame {
     return c;
   }
   function jobOf(id: number) {
-    let r = jobs.get(id);
-    if (!r) jobs.set(id, (r = rarest(FIRST, here().map((p) => jobs.get(p.id)))));
-    return r;
+    let j = jobs[split].get(id);
+    if (!j) {
+      // Whoever chose a job with the other number of jobs stays on that side of the house.
+      const was = jobs[split === 2 ? 4 : 2].get(id);
+      const list = FIRST[split].filter((x) => !was || roomOf(x) === roomOf(was));
+      jobs[split].set(id, (j = rarest(list, here().map((p) => jobs[split].get(p.id)))));
+    }
+    return j;
   }
   const who = (p: { id: number; name: string; color: number }) => ({ id: p.id, name: p.name, color: p.color, char: charOf(p.id) });
 
@@ -90,7 +97,7 @@ export default function create(ctx: HostCtx): HostGame {
     const people = here();
     const max = MAX - people.length;
     // As many as there are jobs that nobody wants.
-    const auto = ROLES.length - new Set(people.map((p) => jobOf(p.id))).size;
+    const auto = SPLITS[split].length - new Set(people.map((p) => jobOf(p.id))).size;
     return { want: bots, n: howMany(bots, { auto, min: 0, max }), min: 0, max, note: 'Auto heißt: Computer übernehmen, was niemand machen will. Ohne Computer bekommt ihr die freien Jobs dazu.' };
   }
   /** Everybody who will work, with their jobs. */
@@ -99,10 +106,11 @@ export default function create(ctx: HostCtx): HostGame {
     const colors = PAWNS.map((_, i) => i).filter((c) => !people.some((p) => p.color === c));
     const want = people.map((p) => jobOf(p.id));
     const crew = Array.from({ length: botsView().n }, (_, i) => {
-      want.push(rarest(FIRST, want));
+      want.push(rarest(FIRST[split], want));
       return { id: -1 - i, name: BOTS[i]!, color: colors[i % colors.length] ?? 0, char: (people.length + i * 3 + 1) % CHARS.length };
     });
-    return [...people.map(who), ...crew].map((w, i) => ({ who: w, roles: assign(want)[i]!, bot: w.id < 0 }));
+    const roles = staff(split, want);
+    return [...people.map(who), ...crew].map((w, i) => ({ who: w, roles: roles[i]!, bot: w.id < 0 }));
   }
 
   function toLobby() {
@@ -225,10 +233,10 @@ export default function create(ctx: HostCtx): HostGame {
     const old = new Map([...bons.children].map((e) => [(e as HTMLElement).dataset.id, e as HTMLElement]));
     bons.classList.toggle('many', list.length > 7);
     bons.replaceChildren(...list.map((b) => {
-      const look = JSON.stringify([b.parts, b.wish]);
+      const look = JSON.stringify([b.parts, b.wish, b.dish]);
       let el = old.get(String(b.id));
       if (!el || el.dataset.look !== look) {
-        const fresh = h('li', { 'data-id': String(b.id), 'data-look': look }, h('b', null, `Tisch ${b.table}`), h('div', null, b.parts.map((p) => icon(p, p === b.add ? 'extra' : ''))), b.wish ? h('small', null, b.wish) : null);
+        const fresh = h('li', { 'data-id': String(b.id), 'data-look': look }, h('b', null, `Tisch ${b.table}`), h('em', null, b.dish), h('div', null, b.parts.map((p) => icon(p, p === b.add ? 'extra' : ''))), b.wish ? h('small', null, b.wish) : null);
         if (el) fresh.classList.add('changed');
         el = fresh;
       }
@@ -266,11 +274,11 @@ export default function create(ctx: HostCtx): HostGame {
   function viewFor(id: number): HuetteView {
     const p = shift.players.find((x) => x.who.id === id);
     if (phase === 'lobby' || !p) {
-      const crew = Object.fromEntries(ROLES.map((r) => [r, here().filter((x) => x.id !== id && jobOf(x.id) === r).map((x) => x.name)])) as Record<Role, string[]>;
-      return { phase: 'lobby', char: charOf(id), role: jobOf(id), place: where, crew, bots: botsView() };
+      const crew = Object.fromEntries(SPLITS[split].map((j) => [j, here().filter((x) => x.id !== id && jobOf(x.id) === j).map((x) => x.name)]));
+      return { phase: 'lobby', char: charOf(id), split, job: jobOf(id), place: where, crew, bots: botsView() };
     }
     if (phase === 'results') return { phase, char: p.who.char, stars: shift.stars(), money: shift.money, award: prizes.get(id) ?? null };
-    return { phase: 'play', char: p.who.char, roles: p.roles, offer: shift.offer(p), hands: hands(p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
+    return { phase: 'play', char: p.who.char, place: shift.place.id, job: titleOf(split, p.roles), offer: shift.offer(p), hands: hands(p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
   }
 
   toLobby();
@@ -281,12 +289,13 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown; r?: unknown; c?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown; j?: unknown; c?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
         if (m.t === 'char' && Number.isInteger(m.i) && CHARS[m.i as number]) chosen.set(id, m.i as number);
-        else if (m.t === 'role' && ROLES.includes(m.r as Role)) jobs.set(id, m.r as Role);
+        else if (m.t === 'job' && SPLITS[split].includes(m.j as Job)) jobs[split].set(id, m.j as Job);
+        else if (boss && m.t === 'split' && (m.n === 2 || m.n === 4)) split = m.n;
         else if (boss && m.t === 'bots') bots = cleanBots(m.n) ?? bots;
         else if (boss && m.t === 'place' && Number.isInteger(m.i) && PLACES[m.i as number]) where = m.i as number;
         else {
@@ -331,10 +340,11 @@ export default function create(ctx: HostCtx): HostGame {
         if (shift.players.some((b) => b.who.id === p.id)) continue;
         // Whoever comes later relieves a computer, best the one with the wanted job, or helps where the fewest are.
         const spare = shift.players.filter((b) => b.who.id < 0 || !all.some((x) => x.id === b.who.id));
-        const old = spare.find((b) => b.roles[0] === jobs.get(p.id)) ?? spare.at(-1);
+        const wish = jobs[split].get(p.id);
+        const old = spare.find((b) => wish && b.roles[0] === JOB[wish].roles[0]) ?? spare.at(-1);
         if (old) shift.leave(old.who.id);
         else if (shift.players.length >= MAX) continue;
-        shift.join(who(p), old?.roles ?? [jobs.get(p.id) ?? rarest(FIRST, shift.players.flatMap((b) => b.roles))]);
+        shift.join(who(p), old?.roles ?? JOB[wish ?? rarest(FIRST[split], shift.players.flatMap((b) => FIRST[split].filter((j) => b.roles.includes(JOB[j].roles[0]!))))].roles);
       }
       // While a phone is away, a computer does its work.
       for (const b of shift.players) {

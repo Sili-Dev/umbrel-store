@@ -13,7 +13,7 @@ export interface Kind {
   heat?: Heat;
 }
 export const FOOD: Record<Food, Kind> = {
-  brot: { name: 'Fladenbrot', cut: 'Aufschneiden' },
+  brot: { name: 'Brot', cut: 'Aufschneiden' },
   salat: { name: 'Salat', cut: 'Schneiden' },
   zwiebel: { name: 'Zwiebel', cut: 'Heulend schneiden' },
   tomate: { name: 'Tomate', cut: 'Schneiden' },
@@ -42,7 +42,7 @@ export const LEVELS: { id: Level; name: string; from: number; says: string[] }[]
 ];
 export const PARTS: Record<Part, string> = {
   brot: 'Brot', salat: 'Salat', zwiebel: 'Zwiebeln', tomate: 'Tomate', teig: 'Pizzaboden', kaese: 'Käse', salami: 'Salami', pilze: 'Pilze', ananas: 'Ananas',
-  nudeln: 'Nudeln', doener: 'Fleisch', pommes: 'Pommes', scharf: 'scharf', 'steak-rare': 'Steak blutig', 'steak-medium': 'Steak medium', 'steak-well': 'Steak durch',
+  nudeln: 'Nudeln', doener: 'Fleisch', pommes: 'Pommes', scharf: 'Scharfe Soße', 'steak-rare': 'Steak blutig', 'steak-medium': 'Steak medium', 'steak-well': 'Steak durch',
 };
 /** Where a part comes from. */
 export const SOURCE = (p: Part): Food | null => (p === 'scharf' ? null : p === 'pommes' ? 'kartoffel' : p.startsWith('steak') ? 'fleisch' : (p as Food));

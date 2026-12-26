@@ -33,3 +33,11 @@ Name, places, figures, sounds and tunes are our own.
 ## Our calls
 
 Guests per minute grow with the crew. The leader chooses the place. Steering as in Kutter: stick and two buttons that say what they do.
+
+## Two jobs or four (0.19.0)
+
+After the first evenings: the leader chooses in the lobby between two jobs, kitchen and service, and the four from above. Two is the default. The four roles stay the building blocks of the rules; the kitchen is stove and preparation, the service is service and till. A side of the house without anybody is done by all. Changing the number keeps everybody on their side. Stick and buttons stay the same: at a waiting table an angry guest is calmed down first, otherwise the button asks again. Computers with the same job share it; one beside a person does everything.
+
+## Recipes and signs (0.19.0)
+
+From the sofa many ingredients look alike, and nobody knew how to cook the dishes. So the cooks' phones have a cookbook ("Rezepte"); tapping an order opens the recipe for exactly that order, with its extra wish. The hint line names what is missing. On the big screen every crate has a picture and a name, and everything on a counter or in somebody's hands has a small sign: what it is, then a knife (still has to be cut) or a flame (has to be heated). A plate that fits an order is green. The signs only show what was typed in, never what the guest really wanted.

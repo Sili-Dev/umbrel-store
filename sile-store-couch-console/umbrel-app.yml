@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.18.0"
+version: "0.19.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -40,7 +40,25 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  A new game for everyone together: Volle Hütte. You run a restaurant, and not
+  Volle Hütte now has two jobs instead of four: the kitchen and the service.
+  Whoever is in the kitchen fetches, chops, cooks and washes up; the service
+  seats the guests, takes orders, serves and works out the change. Stick and
+  buttons stay the same. If you prefer the four jobs, whoever leads the menu
+  chooses "4 Rollen" on the phone.
+
+
+  The kitchen now has recipes: tap "Rezepte" or an order on the phone and it
+  tells step by step what has to be done. The line above the stick says what is
+  missing on your plate. On the big screen every crate has a name, and
+  everything that lies about or is carried shows what it is and whether it has
+  to be cut or heated next. A plate that is ready for an order turns green.
+
+
+  The computers in Volle Hütte share the work when they do the same job, and no
+  longer let finished pizzas burn while they top the next one.
+
+
+  New in 0.18.0: a game for everyone together, Volle Hütte. You run a restaurant, and not
   only the kitchen.
 
 

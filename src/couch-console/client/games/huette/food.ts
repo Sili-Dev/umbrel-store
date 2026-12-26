@@ -50,8 +50,8 @@ const RAW: Record<string, (g: G) => void> = {
   },
   salat: lettuce,
   zwiebel: (g) => {
-    ball(0.17, P('#c0447a', 0.4), 0, 0.17, 0, g, 1, 0.9, 1);
-    put(new THREE.ConeGeometry(0.06, 0.16, 10), P('#d98aa8'), 0, 0.36, 0, g);
+    ball(0.17, P('#8a3fae', 0.4), 0, 0.17, 0, g, 1, 0.9, 1);
+    put(new THREE.ConeGeometry(0.06, 0.16, 10), P('#d9b3ea'), 0, 0.36, 0, g);
   },
   tomate: (g) => {
     ball(0.18, P('#e8392a', 0.3), 0, 0.17, 0, g, 1, 0.88, 1);
@@ -74,7 +74,7 @@ const RAW: Record<string, (g: G) => void> = {
   pilze: (g) => {
     for (const [x, z, k] of [[-0.1, 0, 1], [0.12, 0.07, 0.8], [0.05, -0.13, 0.7]] as const) {
       rod(0.05 * k, 0.065 * k, 0.17 * k, P('#fff3e0'), x, 0.08 * k, z, g, 10);
-      ball(0.13 * k, P('#c89a72'), x, 0.17 * k, z, g, 1, 0.68, 1);
+      ball(0.13 * k, P('#8a5a3c'), x, 0.17 * k, z, g, 1, 0.68, 1);
     }
   },
   ananas: pineapple,
@@ -114,7 +114,7 @@ const HEAP: Record<Part, (g: G) => void> = {
     ball(0.25, P('#eab96c'), -0.09, 0.2, 0, g, 0.95, 0.24, 1).rotation.z = 0.55;
   },
   salat: (g) => crumbs(g, 13, 0.17, 0.04, 5, (x, y, z, i) => ball(0.085, P(['#6fb53a', '#8fce4a', '#a8d95a'][i % 3]!), x, y, z, g, 1.2, 0.35, 0.9)),
-  zwiebel: (g) => crumbs(g, 9, 0.16, 0.05, 8, (x, y, z, i) => hoop(0.05 + (i % 3) * 0.012, 0.013, P(i % 2 ? '#d886b0' : '#f7dcea'), x, y, z, g)),
+  zwiebel: (g) => crumbs(g, 9, 0.16, 0.05, 8, (x, y, z, i) => hoop(0.05 + (i % 3) * 0.012, 0.013, P(i % 2 ? '#9a4fc0' : '#f0dcfa'), x, y, z, g)),
   tomate: (g) => around(5, 0.11, (x, z, i) => {
     disc(0.085, 0.03, P('#e8392a', 0.35), x, 0.04 + i * 0.006, z, g);
     disc(0.055, 0.034, P('#ff8a6a', 0.35), x, 0.042 + i * 0.006, z, g);

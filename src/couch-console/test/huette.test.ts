@@ -3,7 +3,8 @@ import { awards, reviews } from '../client/games/huette/awards.ts';
 import { cleanOrder, FOOD, isSteak, LEVELS, MENUS, menuOf, partsOf, price, SOURCE, wrong, type Order } from '../client/games/huette/menu.ts';
 import { PLACES, survey } from '../client/games/huette/places.ts';
 import { order as think } from '../client/games/huette/guests.ts';
-import { assign, cleanStick, DT, partOf, REST, ROLES, Shift, SHIFT, state, type Input, type Player, type Role, type Station } from '../client/games/huette/sim.ts';
+import { assign, cleanStick, DT, partOf, REST, ROLES, Shift, SHIFT, state, type Input, type Player, type Role, type Station, staff, titleOf } from '../client/games/huette/sim.ts';
+import { cookbook, next, recipe, shows } from '../client/games/huette/recipes.ts';
 import { form, hint, news, rail, shopping } from '../client/games/huette/news.ts';
 import { seeded, who } from './huette.play.ts';
 
@@ -107,7 +108,7 @@ describe('jobs', () => {
     stand(t, cook, find(t, 'crate'));
     expect(t.offer(cook).main).toBe('–');
     stand(t, prep, find(t, 'crate'));
-    expect(t.offer(prep).main).toBe('Fladenbrot');
+    expect(t.offer(prep).main).toBe('Brot');
     run(t, 2);
     stand(t, waiter, t.door());
     expect(t.offer(waiter).main).toBe('–');
@@ -371,5 +372,63 @@ describe('phones', () => {
     t.players[3]!.mode = { k: 'cash', group: g };
     expect(form(t, t.players[3]!)).toMatchObject({ k: 'cash', due: 750, given: 1000 });
     expect(JSON.stringify(form(t, t.players[3]!))).not.toContain('250');
+  });
+});
+
+describe('two jobs', () => {
+  const [KITCHEN, FRONT] = [['cook', 'prep'], ['service', 'till']];
+  test('each side does everything on its side, and an empty side is done by all', () => {
+    expect(staff(2, ['kitchen', 'front', 'kitchen'])).toEqual([KITCHEN, FRONT, KITCHEN]);
+    expect(staff(2, ['kitchen'])).toEqual([[...KITCHEN!, ...FRONT!]]);
+    expect(staff(2, ['front', 'front'])).toEqual([[...FRONT!, ...KITCHEN!], [...FRONT!, ...KITCHEN!]]);
+    expect(staff(4, ['prep', 'service'])).toEqual(assign(['prep', 'service']));
+  });
+  test('the phone calls them by the names from the lobby', () => {
+    expect(titleOf(2, ['cook', 'prep'])).toBe('Küche');
+    expect(titleOf(2, ['service', 'till', 'cook', 'prep'])).toBe('Küche + Service');
+    expect(titleOf(4, ['cook', 'prep'])).toBe('Herd + Vorbereitung');
+  });
+});
+
+describe('recipes', () => {
+  test.each(PLACES)('every dish of $name has a step for everything on the plate, and nothing without words', (place) => {
+    const book = cookbook(place.id);
+    expect(book).toHaveLength(place.id === 'pizza' ? 4 : 3);
+    for (const r of book) for (const s of r.steps) expect(`${s.name} ${s.how}`).not.toMatch(/undefined|null/);
+  });
+  test('follow what the guest wants', () => {
+    const r = recipe('Pizza', ['ananas', 'kaese', 'salami', 'teig']);
+    expect(r.steps[0]!.part).toBe('teig');
+    expect(r.steps.find((s) => s.part === 'ananas')!.how).toContain('rohen Teig');
+    expect(r.last).toContain('Ofen');
+    expect(recipe('Steak', ['steak-rare']).steps[0]!.how).toContain('„blutig“');
+    expect(recipe('Döner', ['scharf', 'brot', 'doener']).steps.at(-1)!.part).toBe('scharf');
+  });
+  test('the big screen shows what something is and what comes next', () => {
+    const t = shift();
+    const k = t.make('kartoffel');
+    expect([shows(k), next(k)]).toEqual([['kartoffel'], 'cut']);
+    k.cut = true;
+    expect(next(k)).toBe('heat');
+    k.heat = 7;
+    expect([shows(k), next(k)]).toEqual([['pommes'], null]);
+    expect(next(t.make('nudeln'))).toBe('heat');
+    expect(next(t.make('doener'))).toBeNull();
+    expect(shows({ ...t.make('teller'), on: ['salat', 'brot'] })).toEqual(['salat', 'brot']);
+  });
+  test('the phone names what is missing', () => {
+    const t = shift();
+    sit(t, [{ dish: 0, wish: null, level: null }]);
+    const [g, p] = [t.groups[0]!, t.players[1]!];
+    t.players[2]!.mode = { k: 'order', group: g, guest: 0 };
+    t.type(t.players[2]!, { dish: 0, wish: null, level: null });
+    p.item = { ...t.make('teller'), on: ['doener'] };
+    expect(hint(t, p).hint).toBe('Da fehlt noch: Brot, Salat.');
+    p.item.on = ['doener', 'pommes'];
+    expect(hint(t, p).hint).toContain('niemand bestellt');
+    p.item = t.make('kartoffel');
+    expect(hint(t, p).hint).toBe('Erst aufs Brett: schneiden.');
+    p.item.cut = true;
+    expect(hint(t, p).hint).toContain('Fritteuse');
   });
 });

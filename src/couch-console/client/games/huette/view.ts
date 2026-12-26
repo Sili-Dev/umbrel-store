@@ -1,7 +1,7 @@
 import type { BotsView } from '../bots.ts';
 import type { GuestKind } from './guests.ts';
 import type { Food, MenuId, Part } from './menu.ts';
-import type { Offer, Role } from './sim.ts';
+import type { Job, Offer, Split } from './sim.ts';
 
 export interface Award { name: string; why: string }
 export interface Review { name: string; kind: GuestKind; stars: number; text: string }
@@ -15,7 +15,7 @@ export type Form =
   | { k: 'cash'; key: string; who: string; text: string; due: number; given: number };
 /** What a phone shows. */
 export type HuetteView =
-  | { phase: 'lobby'; char: number; role: Role; place: number; crew: Record<Role, string[]>; bots: BotsView }
-  | { phase: 'play'; char: number; roles: Role[]; offer: Offer; hands: string | null; hint: string; loud: boolean; news: News[]; form: Form | null }
+  | { phase: 'lobby'; char: number; split: Split; job: Job; place: number; crew: Partial<Record<Job, string[]>>; bots: BotsView }
+  | { phase: 'play'; char: number; place: MenuId; job: string; offer: Offer; hands: string | null; hint: string; loud: boolean; news: News[]; form: Form | null }
   | { phase: 'results'; char: number; stars: number; money: number; award: Award | null };
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

@@ -9,19 +9,22 @@ import { portrait } from '../wrestle/faces.ts';
 import { icon, signIcon } from './icons.ts';
 import { euro, FOOD, isSteak, LEVELS, menuOf, WISHES, type Level, type WishId } from './menu.ts';
 import { PLACES } from './places.ts';
-import { ROLE, ROLES, type Role } from './sim.ts';
+import { JOB, SPLITS, type Job } from './sim.ts';
+import { cookbook, recipe, type Recipe } from './recipes.ts';
 import type { Form, HuetteView, News } from './view.ts';
 
 type Play = Extract<HuetteView, { phase: 'play' }>;
 type Lobby = Extract<HuetteView, { phase: 'lobby' }>;
 const COINS = [2000, 1000, 500, 200, 100, 50];
-const HOW: Record<Role, [string, string][]> = {
+const HOW: Record<Job, [string, string][]> = {
+  kitchen: [['Zutaten', 'Aus der Kiste nehmen, auf ein Brett legen, dann den grünen Knopf halten.'], ['Kochen', 'Was heiß werden muss, auf den Herd. Aber nicht vergessen, sonst brennt es!'], ['Anrichten', 'Teller nehmen, alles draufpacken und in die gelbe Durchreiche stellen.'], ['Spülen', 'An der Spüle den grünen Knopf halten. Ohne Teller kein Essen.']],
+  front: [['Hinsetzen', 'Gäste an der Tür abholen und an einen sauberen Tisch führen.'], ['Bestellung', 'Nur du hörst, was der Gast will. Tipp es genau so ein, die Küche glaubt dir alles.'], ['Servieren', 'Teller aus der Durchreiche zum richtigen Tisch bringen. Dreckige in die Klappe an der Wand.'], ['Kassieren', 'Wechselgeld ausrechnen. Und wer wütend ist, wird beruhigt.']],
   prep: [['Zutaten', 'Vor einer Kiste nehmen, auf ein Brett legen, dann den grünen Knopf halten.'], ['Teig', 'Hochwerfen und im richtigen Moment fangen, zweimal. Sonst klebt er an der Decke.'], ['Spülen', 'An der Spüle den grünen Knopf halten. Ohne Teller kein Essen.']],
   cook: [['Bestellungen', 'Stehen auf deinem Handy und oben am Fernseher.'], ['Anrichten', 'Teller nehmen und alles draufpacken. Dann in die gelbe Durchreiche.'], ['Feuer', 'Was zu lange brät, brennt. Löschen: grünen Knopf halten.']],
   service: [['Bestellung', 'Nur du hörst, was der Gast will. Tipp es genau so ein, die Küche glaubt dir alles.'], ['Servieren', 'Teller aus der Durchreiche holen und zum richtigen Tisch bringen.'], ['Abräumen', 'Dreckige Teller in die Klappe an der Wand werfen.']],
   till: [['Hinsetzen', 'Gäste an der Tür abholen und an einen sauberen Tisch führen.'], ['Kassieren', 'Wechselgeld ausrechnen. Wer zu wenig gibt, bekommt Ärger.'], ['Beruhigen', 'Bei wütenden Gästen den grünen Knopf halten.']],
 };
-const SIGNS: Record<Role, () => SVGElement> = { prep: () => icon('zwiebel'), cook: () => signIcon('fire'), service: () => signIcon('order'), till: () => signIcon('pay') };
+const SIGNS: Record<Job, () => SVGElement> = { kitchen: () => signIcon('fire'), front: () => signIcon('order'), prep: () => icon('zwiebel'), cook: () => signIcon('fire'), service: () => signIcon('order'), till: () => signIcon('pay') };
 const PICTURE = { doener: 'doener', pizza: 'teig', steak: 'fleisch' } as const;
 
 export default function create(ctx: PhoneCtx): PhoneGame {
@@ -49,9 +52,20 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   window.addEventListener('blur', release);
   const key = (b: string) => () => ctx.send({ t: 'key', b });
 
-  function line(n: News) {
+  const card = (r: Recipe, note: string, cls = '') => h(`section.recipe${cls}` as 'section', null, h('h2', null, r.dish),
+    h('ol', null, r.steps.map((s) => h('li', null, icon(s.part), h('b', null, s.name), h('span', null, s.how)))), h('p', null, r.last), note ? h('small', null, note) : null);
+  type Ticket = Extract<News, { k: 'cook' }>['list'][number];
+  /** All recipes; the order that was tapped comes first, with everything the guest wants. */
+  function book(v: Play, ticket: Ticket | null, close: () => void) {
+    return h('div.form.book', null,
+      h('div.pages', null, ticket ? card(recipe(`Tisch ${ticket.table}: ${ticket.dish}${ticket.wish ? ` ${ticket.wish}` : ''}`, ticket.parts), '', '.now') : null,
+      cookbook(v.place).filter((r) => r.dish !== ticket?.dish).map((r) => card(r, r.note))),
+      h('div.send', null, h('button.slab.go', { onclick: close }, 'Zurück an die Arbeit')));
+  }
+
+  function line(n: News, tap: (x: Ticket) => void) {
     if (n.k === 'buy') return h('div.news.buy', null, n.list.length ? [h('b', null, 'Gebraucht'), ...n.list.map((x) => h('span', null, icon(x.food), x.n > 1 ? `${x.n}× ${FOOD[x.food].name}` : FOOD[x.food].name))] : h('b', null, 'Alles da. Teller spülen?'));
-    if (n.k === 'cook') return h('div.news.cook', null, n.list.length ? n.list.map((x) => h('span', { class: x.late ? 'hot' : '' }, h('b', null, `Tisch ${x.table}`), h('em', null, x.parts.map((p) => icon(p))), x.wish ? h('small', null, x.wish) : null)) : h('b', null, 'Noch keine Bestellung.'));
+    if (n.k === 'cook') return h('div.news.cook', null, n.list.length ? n.list.map((x) => h('button', { class: x.late ? 'hot' : '', 'aria-label': `Rezept für Tisch ${x.table}`, onclick: () => tap(x) }, h('b', null, `Tisch ${x.table}`), h('em', null, x.parts.map((p) => icon(p))), x.wish ? h('small', null, x.wish) : null)) : h('b', null, 'Noch keine Bestellung.'));
     return h('div.news.floor', null, n.list.length ? n.list.map((x) => h('span', { class: x.hot ? 'hot' : '' }, x.table ? h('b', null, `Tisch ${x.table}`) : null, x.what)) : h('b', null, 'Gerade ist alles gut.'));
   }
 
@@ -99,21 +113,41 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const text = h('p.hint', { 'aria-live': 'polite' });
     const role = h('p.job');
     const list = h('div.feed');
+    // Reading a recipe: not a matter for the big screen, so only this phone knows about it.
+    let reading = false;
+    let latest = v;
+    function read(ticket: Ticket | null) {
+      if (latest.form) return;
+      release();
+      reading = true;
+      gloves.hidden = true;
+      sheet.hidden = false;
+      sheet.replaceChildren(book(latest, ticket, shut));
+    }
+    function shut() {
+      reading = false;
+      gloves.hidden = false;
+      sheet.hidden = true;
+      sheet.replaceChildren();
+    }
+    const recipes = h('button.recipes', { onclick: () => (reading ? shut() : read(null)) }, 'Rezepte');
     const gloves = h('div.gloves.helm', null, left.el, h('div.keys', null, second.el, main.el), text);
     const sheet = h('div.slip', { hidden: true });
-    ctx.root.replaceChildren(h('div.shift', null, h('div.head', null, role, list), gloves, sheet));
+    ctx.root.replaceChildren(h('div.shift', null, h('div.head', null, h('div.who', null, role, recipes), list), gloves, sheet));
     let [was, had, open] = ['', '', ''];
     return (v: Play) => {
+      latest = v;
+      recipes.hidden = !v.news.some((n) => n.k !== 'floor');
       main.set(v.offer.main);
       second.set(v.offer.second);
       main.el.classList.toggle('idle', v.offer.main === '–');
       second.el.classList.toggle('work', v.offer.second !== 'Flitzen');
-      const job = v.roles.map((r) => ROLE[r].name).join(' + ') + (v.hands ? ` · ${v.hands}` : '');
+      const job = v.job + (v.hands ? ` · ${v.hands}` : '');
       if (role.textContent !== job) role.textContent = job;
       const now = JSON.stringify(v.news);
       if (now !== had) {
         had = now;
-        list.replaceChildren(...v.news.map(line));
+        list.replaceChildren(...v.news.map((n) => line(n, read)));
       }
       if (text.textContent !== v.hint) text.textContent = v.hint;
       text.classList.toggle('loud', v.loud);
@@ -125,6 +159,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       if (k === open) return;
       if (f && !open) release();
       open = k;
+      reading = false;
       gloves.hidden = !!f;
       sheet.hidden = !f;
       sheet.replaceChildren(...(f ? [f.k === 'order' ? order(f) : cash(f)] : []));
@@ -135,13 +170,15 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const at = ctx.root.querySelector('.closet')?.scrollTop ?? 0;
     const c = CHARS[v.char]!;
     const page = h('div.closet', null,
-      h('section.me', null, portrait(ctx.me.color, v.char, '.large'), h('div', null, h('h1', null, c.name), h('p', null, h('b', null, `${ROLE[v.role].name}. `), ROLE[v.role].about))),
+      h('section.me', null, portrait(ctx.me.color, v.char, '.large'), h('div', null, h('h1', null, c.name), h('p', null, h('b', null, `${JOB[v.job].name}. `), JOB[v.job].about))),
       h('div.crew', { role: 'group', 'aria-label': 'Tier' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, portrait(ctx.me.color, i)))),
       h('h2', null, 'Dein Job'),
-      h('div.jobs', { role: 'group', 'aria-label': 'Job' }, ROLES.map((r) => h('button', { 'aria-pressed': String(r === v.role), onclick: () => ctx.send({ t: 'role', r }) }, SIGNS[r](), h('b', null, ROLE[r].name), h('small', null, [...(r === v.role ? ['du'] : []), ...v.crew[r]].join(', ') || 'noch frei')))),
-      ...(leader ? [h('h2', null, 'Lokal'), h('div.maps.places', { role: 'group', 'aria-label': 'Lokal' }, PLACES.map((p, i) => h('button', { 'aria-pressed': String(i === v.place), onclick: () => ctx.send({ t: 'place', i }) }, h(`div.sign.${p.id}` as 'div', null, icon(PICTURE[p.id])), h('b', null, p.name)))), ...botsRow(v.bots, ctx.send)] : []),
-      h('h2', null, `So geht’s: ${ROLE[v.role].name}`),
-      h('ul.combos', null, HOW[v.role].map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))),
+      h('div.jobs', { role: 'group', 'aria-label': 'Job' }, SPLITS[v.split].map((j) => h('button', { 'aria-pressed': String(j === v.job), onclick: () => ctx.send({ t: 'job', j }) }, SIGNS[j](), h('b', null, JOB[j].name), h('small', null, [...(j === v.job ? ['du'] : []), ...(v.crew[j] ?? [])].join(', ') || 'noch frei')))),
+      ...(leader ? [h('h2', null, 'Aufteilung'), h('div.many', { role: 'group', 'aria-label': 'Aufteilung' }, ([2, 4] as const).map((n) => h('button', { 'aria-pressed': String(n === v.split), onclick: () => ctx.send({ t: 'split', n }) }, `${n} Rollen`))),
+        h('p.note', null, v.split === 2 ? 'Küche und Service. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Herd, Service und Kasse. Jeder hat eine feste Aufgabe.'), h('h2', null, 'Lokal'), h('div.maps.places', { role: 'group', 'aria-label': 'Lokal' }, PLACES.map((p, i) => h('button', { 'aria-pressed': String(i === v.place), onclick: () => ctx.send({ t: 'place', i }) }, h(`div.sign.${p.id}` as 'div', null, icon(PICTURE[p.id])), h('b', null, p.name)))), ...botsRow(v.bots, ctx.send)] : []),
+      h('h2', null, `So geht’s: ${JOB[v.job].name}`),
+      h('ul.combos', null, HOW[v.job].map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))),
+      ...(JOB[v.job].roles.some((r) => r === 'prep' || r === 'cook') ? [h('h2', null, `Rezepte: ${PLACES[v.place]!.name}`), h('div.pages', null, cookbook(PLACES[v.place]!.id).map((r) => card(r, r.note)))] : []),
     );
     ctx.root.replaceChildren(page, h('div.ready', null, leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, 'Laden auf!') : h('p', null, 'Gleich macht der Laden auf.')));
     page.scrollTop = at;

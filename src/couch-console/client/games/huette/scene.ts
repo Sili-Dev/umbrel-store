@@ -10,9 +10,11 @@ import { aim, type Doer } from '../wrestle/poses.ts';
 import { Ragdoll } from '../wrestle/ragdoll.ts';
 import { sizes } from '../wrestle/rig.ts';
 import { itemModel, look, P, washBrushes } from './food.ts';
-import { moodFace, moodOf, signIcon, type Sign } from './icons.ts';
-import { HEAT, LEVELS } from './menu.ts';
+import { icon, moodFace, moodOf, signIcon, type Sign } from './icons.ts';
+import { FOOD, HEAT, LEVELS } from './menu.ts';
+import { plateFor } from './news.ts';
 import { bullModel, person, type Person } from './people.ts';
+import { next, shows } from './recipes.ts';
 import { CHAIR, lies, room, STYLES, TABLE, TOP } from './rooms.ts';
 import { DT, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
@@ -93,6 +95,8 @@ export class Scene {
   private bubbles = new Map<object, Bubble>();
   private gauges = new Map<Station, { el: HTMLElement; bar: HTMLElement; key: string }>();
   private numbers: { el: HTMLElement; s: Station }[] = [];
+  private crates: { el: HTMLElement; s: Station }[] = [];
+  private chips = new Map<number, { el: HTMLElement; key: string }>();
   private dust: THREE.InstancedMesh;
   private bits: Bit[] = [];
   private marks: THREE.Mesh[] = [];
@@ -153,7 +157,9 @@ export class Scene {
     this.sun.target.position.set(w / 2, 0, d / 2);
     this.floor = [{ x: w / 2, z: d / 2, top: 0, hx: 40, hz: 40, h: 5, look: '', dx: 0, dz: 0 }];
     this.numbers = t.tables.map((s) => ({ s, el: h('i.no', null, s.no) }));
-    this.over.append(...this.numbers.map((n) => n.el));
+    // From the sofa a tomato looks like a salami: every crate says what is in it.
+    this.crates = t.stations.filter((s) => s.kind === 'crate').map((s) => ({ s, el: h('div.crate', null, icon(s.food!), h('b', null, FOOD[s.food!].name)) }));
+    this.over.append(...[...this.numbers, ...this.crates].map((n) => n.el));
   }
   private clear() {
     for (const c of this.crew.values()) this.dismiss(c);
@@ -172,6 +178,7 @@ export class Scene {
     this.plates.clear();
     this.bubbles.clear();
     this.gauges.clear();
+    this.chips.clear();
     this.marks = [];
     this.lumps = [];
     this.bits = [];
@@ -277,6 +284,8 @@ export class Scene {
       this.scene.remove(o.g);
       dispose(o.g);
       this.items.delete(id);
+      this.chips.get(id)?.el.remove();
+      this.chips.delete(id);
     }
     this.fly(dt);
     this.gl.render(this.scene, this.cam);
@@ -330,6 +339,7 @@ export class Scene {
         } else if (st.caught) o.scale.set(1.35, 0.6, 1.35);
         else if (st.kind === 'heat') y += abs(sin(t * 9 + st.x)) * 0.012;
         o.position.set(st.x, y, st.z);
+        if (st.toss === null) this.chip(s, st.item, st.x, st.kind === 'heat' ? TOP - 0.1 : TOP + (st.work > 0 ? 0.85 : 0.5), st.kind === 'heat' ? st.z + 0.75 : st.z);
       }
       if (st.fire && Math.random() < dt * 34) {
         this.burst(st.x + (Math.random() - 0.5) * 0.6, TOP + 0.1, st.z + (Math.random() - 0.5) * 0.5, 1, Math.random() < 0.5 ? '#ff7a1f' : '#ffd23c', 1.1, 0.19, -6);
@@ -345,6 +355,27 @@ export class Scene {
       }
     });
     for (const { el, s: st } of this.numbers) this.pin(el, st.x, TABLE, st.z + 0.55, '-50%, -30%');
+    for (const { el, s: st } of this.crates) this.pin(el, st.x, TOP, st.z + 0.25, '-50%, -50%');
+  }
+  /** What it is, and what comes next: under the knife or on the heat. Green is a plate that somebody has ordered. */
+  private chip(s: Shift, i: Item, x: number, y: number, z: number) {
+    const parts = shows(i);
+    const then = next(i);
+    const fits = i.k === 'teller' && i.on.length > 0 && plateFor(s, i.on) !== null;
+    const key = `${parts}/${then}/${fits}`;
+    let c = this.chips.get(i.id);
+    if (!c) {
+      c = { el: h('div.chip'), key: '' };
+      this.over.append(c.el);
+      this.chips.set(i.id, c);
+    }
+    if (c.key !== key) {
+      c.key = key;
+      c.el.className = `chip ${fits ? 'fits' : ''}`;
+      c.el.hidden = !parts.length;
+      c.el.replaceChildren(...parts.map((p) => icon(p)), ...(then ? [signIcon(then === 'cut' ? 'cut' : 'fire', 'then')] : []));
+    }
+    this.pin(c.el, x, y, z);
   }
   /** A bar above whatever is being worked on or cooked. */
   private gauge(st: Station) {
@@ -462,6 +493,7 @@ export class Scene {
       g.position.set(p.x + cos(p.heading) * 0.42, 0.66 * char.build.height + 0.03 * sin(this.t * 9) * min(1, Math.hypot(p.vx, p.vz)), p.z + sin(p.heading) * 0.42);
       g.rotation.set(0, -p.heading, 0);
       g.scale.setScalar(1);
+      if (this.shift) this.chip(this.shift, p.item, p.x, 2.4, p.z);
     }
     if (p.busy === 'spray' && Math.random() < dt * 40) {
       this.burst(p.x + cos(p.heading) * 0.6, 0.9, p.z + sin(p.heading) * 0.6, 1, '#ffffff', 0.9, 0.14, -1);
