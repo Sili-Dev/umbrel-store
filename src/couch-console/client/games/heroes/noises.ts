@@ -33,9 +33,13 @@ export const NOISES = {
     for (const f of [523, 1174, 1875]) k.tone({ wave: 'triangle', from: f, long: 0.45, vol: 0.28, attack: 0.002 });
     k.noise({ type: 'highpass', from: 3000, long: 0.04, vol: 0.5 });
   },
-  dodge: (k) => k.tone({ wave: 'triangle', from: 700, to: 1500, long: 0.16, vol: 0.3 }),
+  dodge: (k) => {
+    k.noise({ type: 'bandpass', from: 700, to: 3000, q: 1.8, long: 0.16, vol: 0.6, attack: 0.04 });
+  },
   miss: (k) => k.noise({ type: 'bandpass', from: 900, to: 2600, q: 1.5, long: 0.14, vol: 0.5, attack: 0.05 }),
-  hop: (k) => k.tone({ wave: 'triangle', from: 230, to: 520, long: 0.13, vol: 0.22 }),
+  hop: (k) => {
+    k.noise({ type: 'bandpass', from: 300, to: 900, q: 1.2, long: 0.13, vol: 0.4, attack: 0.02 });
+  },
   land: (k) => {
     k.tone({ from: 110, to: 45, long: 0.16, vol: 0.6 });
     k.noise({ from: 450, to: 120, long: 0.1, vol: 0.4 });
@@ -46,7 +50,10 @@ export const NOISES = {
     k.tone({ wave: 'sawtooth', from: 420, to: 70, long: 0.6, vol: 0.5, mouth: 700 });
     boom(k, 0.05, 0.7);
   },
-  warp: (k) => k.tone({ from: 260, to: 1900, long: 0.35, vol: 0.3, shake: [24, 60] }),
+  warp: (k) => {
+    k.tone({ from: 90, to: 700, long: 0.4, vol: 0.35, shake: [24, 40] });
+    k.noise({ type: 'bandpass', from: 400, to: 2600, q: 2, long: 0.4, vol: 0.4, attack: 0.25 });
+  },
   fall: (k) => k.tone({ from: 1300, to: 200, long: 0.9, vol: 0.3 }),
   break: (k) => {
     for (let i = 0; i < 6; i++) k.noise({ type: 'bandpass', from: 1000 + i * 450, q: 5, at: i * 0.04, long: 0.1, vol: 1.7 });
@@ -64,7 +71,7 @@ export const NOISES = {
     for (const f of [233, 611, 1180]) k.tone({ wave: 'triangle', from: f, to: f * 0.95, long: 0.5, vol: 0.22 });
   },
   warn: (k) => {
-    for (const at of [0, 0.3, 0.6]) k.tone({ wave: 'square', from: 740, to: 560, at, long: 0.22, vol: 0.16 });
+    for (const at of [0, 0.55]) for (const f of [116.5, 164.8]) k.tone({ wave: 'sawtooth', from: f, at, long: 0.42, vol: 0.36, attack: 0.03, mouth: 620 });
   },
   subway: (k) => {
     k.noise({ from: 300, to: 1400, q: 2, long: 1.4, vol: 1, attack: 0.3 });
@@ -85,12 +92,13 @@ export const NOISES = {
     k.noise({ type: 'highpass', from: 5000, to: 800, long: 0.3, vol: 0.3 });
   },
   dawn: (k) => {
-    k.tone({ wave: 'sawtooth', from: 40, to: 240, long: 0.7, vol: 0.6, mouth: 420 });
-    for (const [i, f] of [523, 659, 784, 1047].entries()) k.tone({ wave: 'triangle', from: f, at: 0.3 + i * 0.06, long: 0.6, vol: 0.2 });
+    k.tone({ wave: 'sawtooth', from: 32, to: 98, long: 1.1, vol: 0.9, attack: 0.3, mouth: 320 });
+    zap(k, 0.35, 0.4);
+    for (const f of [196, 294, 392]) k.tone({ wave: 'triangle', from: f, at: 0.4, long: 1.6, vol: 0.16, attack: 0.2 });
   },
   sap: (k) => {
-    for (let i = 0; i < 4; i++) k.tone({ from: 440 * 1.25 ** i, to: 560 * 1.25 ** i, at: i * 0.06, long: 0.16, vol: 0.24 });
-    k.noise({ type: 'highpass', from: 5000, long: 0.25, vol: 0.12 });
+    k.tone({ wave: 'sawtooth', from: 240, to: 55, long: 0.5, vol: 0.5, mouth: 700, shake: [31, 40] });
+    k.noise({ type: 'highpass', from: 5000, to: 1800, long: 0.4, vol: 0.2 });
   },
   air: (k) => k.noise({ type: 'bandpass', from: 350, to: 1900, q: 1.3, long: 0.4, vol: 0.9, attack: 0.12 }),
   rope: (k) => {
@@ -107,16 +115,20 @@ export const NOISES = {
   lift: (k) => k.tone({ wave: 'sawtooth', from: 80, to: 210, long: 0.35, vol: 0.7, mouth: 500, shake: [12, 14] }),
   fling: (k) => k.noise({ type: 'bandpass', from: 400, to: 1800, q: 1.3, long: 0.32, vol: 1, attack: 0.1 }),
   finish: (k) => {
-    boom(k, 0.02, 0.8);
-    k.tone({ wave: 'square', from: 392, to: 784, long: 0.2, vol: 0.18 });
+    boom(k, 0.02, 1);
+    k.tone({ wave: 'sawtooth', from: 110, to: 41, long: 0.5, vol: 0.7, mouth: 520 });
   },
   ult: (k) => {
-    for (const [i, f] of [262, 392, 523, 784].entries()) k.tone({ wave: 'sawtooth', from: f, at: i * 0.05, long: 0.9 - i * 0.05, vol: 0.3, attack: 0.02, mouth: 1200 });
-    boom(k, 0.15, 1);
+    k.noise({ from: 90, to: 2400, long: 0.35, vol: 0.8, attack: 0.3 });
+    for (const f of [55, 82.4, 110, 164.8]) k.tone({ wave: 'sawtooth', from: f * 1.03, to: f, at: 0.25, long: 1.7, vol: 0.4, attack: 0.02, mouth: 720 });
+    boom(k, 0.28, 1.1);
+    boom(k, 0.5, 0.7);
   },
   combo: (k) => {
-    for (const [i, f] of [523, 659, 784, 1047, 1319].entries()) k.tone({ wave: 'square', from: f, at: i * 0.045, long: 0.3, vol: 0.14 });
-    boom(k, 0.1, 0.9);
+    for (const f of [73.4, 110, 155.6]) k.tone({ wave: 'sawtooth', from: f * 2, to: f, long: 0.9, vol: 0.4, mouth: 900 });
+    k.noise({ type: 'highpass', from: 2600, long: 0.12, vol: 0.7 });
+    boom(k, 0.04, 1.1);
+    k.tone({ from: 60, to: 27, at: 0.12, long: 1.1, vol: 0.9 });
   },
   puff: (k) => k.noise({ type: 'bandpass', from: 2400, to: 500, long: 0.28, vol: 0.5, attack: 0.02 }),
   bolt: (k) => {
@@ -141,21 +153,25 @@ export const NOISES = {
     for (const f of [196, 523, 987, 1530]) k.tone({ wave: 'triangle', from: f, to: f * 0.97, long: 0.9, vol: 0.25 });
   },
   open: (k) => {
-    for (const [i, f] of [392, 523, 659, 784].entries()) k.tone({ wave: 'triangle', from: f, at: i * 0.07, long: 0.5, vol: 0.3 });
+    for (let i = 0; i < 5; i++) k.noise({ type: 'bandpass', from: 2600 + i * 500, q: 7, at: i * 0.05, long: 0.12, vol: 1 });
+    for (const f of [146.8, 207.7]) k.tone({ wave: 'sawtooth', from: f, long: 1.1, vol: 0.4, attack: 0.03, mouth: 800, shake: [5, 4] });
+    boom(k, 0, 0.8);
   },
   steal: (k) => {
-    k.tone({ from: 300, to: 1200, long: 0.4, vol: 0.4 });
-    for (const f of [880, 1320]) k.tone({ wave: 'triangle', from: f, at: 0.38, long: 0.4, vol: 0.3 });
+    k.tone({ wave: 'sawtooth', from: 110, to: 440, long: 0.4, vol: 0.5, mouth: 700, shake: [22, 20] });
+    for (const f of [311, 440]) k.tone({ wave: 'triangle', from: f, at: 0.38, long: 0.7, vol: 0.3 });
   },
   free: (k) => {
-    for (const [i, f] of [523, 784, 1047].entries()) k.tone({ wave: 'triangle', from: f, at: i * 0.08, long: 0.35, vol: 0.32 });
+    k.noise({ type: 'bandpass', from: 700, to: 3000, q: 1.6, long: 0.22, vol: 0.9 });
+    k.tone({ wave: 'triangle', from: 147, to: 294, long: 0.35, vol: 0.5 });
   },
   charge: (k) => {
     k.tone({ wave: 'sawtooth', from: 90, to: 520, long: 0.9, vol: 0.4, attack: 0.1, mouth: 700, shake: [18, 14] });
     k.tone({ from: 220, to: 880, long: 0.9, vol: 0.1, attack: 0.2 });
   },
   full: (k) => {
-    for (const f of [1047, 1568]) k.tone({ wave: 'triangle', from: f, long: 0.3, vol: 0.28, attack: 0.002 });
+    k.tone({ wave: 'sawtooth', from: 82, to: 165, long: 0.35, vol: 0.5, mouth: 900 });
+    for (const f of [587, 880]) k.tone({ wave: 'triangle', from: f, long: 0.4, vol: 0.18, attack: 0.002 });
   },
   release: (k) => {
     k.noise({ type: 'bandpass', from: 500, to: 2600, q: 1.2, long: 0.25, vol: 1, attack: 0.03 });
@@ -306,18 +322,98 @@ export const NOISES = {
   },
   // The table at the end, line by line.
   place: (k) => {
-    k.tone({ from: 150, to: 60, long: 0.14, vol: 0.7 });
-    k.tone({ wave: 'triangle', from: 660, long: 0.18, vol: 0.22 });
+    k.tone({ from: 120, to: 45, long: 0.22, vol: 0.9 });
+    k.noise({ from: 700, to: 120, long: 0.12, vol: 0.5 });
   },
   cheer: (k) => {
-    for (let i = 0; i < 9; i++) k.noise({ type: 'bandpass', from: 900 + (i % 4) * 420, q: 1.2, at: i * 0.09, long: 0.9, vol: 0.35, attack: 0.2 });
-    for (const [i, f] of [523, 659, 784, 1047].entries()) k.tone({ wave: 'triangle', from: f, at: i * 0.08, long: 0.7, vol: 0.28 });
-    boom(k, 0, 0.6);
+    boom(k, 0, 1);
+    for (const f of [110, 165, 220, 330]) k.tone({ wave: 'sawtooth', from: f, long: 1.8, vol: 0.24, attack: 0.06, mouth: 800 });
   },
-  count: (k) => k.tone({ wave: 'square', from: 440, long: 0.16, vol: 0.18 }),
+  count: (k) => {
+    k.tone({ from: 98, to: 49, long: 0.4, vol: 1 });
+    k.noise({ from: 900, to: 100, long: 0.18, vol: 0.5 });
+  },
   go: (k) => {
-    for (const f of [440, 660, 880]) k.tone({ wave: 'square', from: f, long: 0.5, vol: 0.12 });
-    boom(k, 0, 0.6);
+    for (const f of [73.4, 110, 146.8]) k.tone({ wave: 'sawtooth', from: f, long: 0.9, vol: 0.4, mouth: 900 });
+    boom(k, 0, 1.1);
+  },
+  // The harbour and its captain
+  thunder: (k) => {
+    k.noise({ type: 'highpass', from: 1500, to: 500, at: 0.25, long: 0.3, vol: 0.4 });
+    k.noise({ from: 260, to: 42, at: 0.4, long: 3.4, vol: 1.2, attack: 0.15 });
+    k.tone({ from: 46, to: 26, at: 0.5, long: 2.4, vol: 0.7, attack: 0.2, shake: [7, 5] });
+  },
+  surge: (k) => {
+    k.noise({ from: 90, to: 1100, long: 2.6, vol: 1.2, attack: 1.4 });
+    k.tone({ from: 34, to: 52, long: 2.2, vol: 0.9, attack: 0.8, shake: [6, 5] });
+  },
+  wash: (k) => {
+    k.noise({ from: 2400, to: 300, long: 0.6, vol: 1 });
+    k.tone({ from: 130, to: 40, long: 0.3, vol: 0.7 });
+  },
+  plunge: (k) => {
+    k.tone({ from: 190, to: 42, long: 0.4, vol: 0.9 });
+    k.noise({ from: 3000, to: 260, long: 0.8, vol: 0.9 });
+    for (let i = 0; i < 6; i++) k.tone({ from: 210 + i * 40, to: 420 + i * 70, at: 0.35 + i * 0.09, long: 0.08, vol: 0.2 });
+  },
+  pier: (k) => {
+    for (let i = 0; i < 7; i++) k.noise({ type: 'bandpass', from: 1500 - i * 150, q: 4, at: i * 0.06, long: 0.12, vol: 1.6 });
+    k.tone({ wave: 'sawtooth', from: 150, to: 48, long: 0.8, vol: 0.8, mouth: 420, shake: [15, 24] });
+    k.noise({ from: 2200, to: 300, at: 0.4, long: 1.1, vol: 0.9 });
+  },
+  flood: (k) => {
+    k.noise({ from: 160, to: 760, long: 3, vol: 1.1, attack: 1 });
+    for (const f of [41, 61.7]) k.tone({ wave: 'sawtooth', from: f, long: 2.6, vol: 0.6, attack: 0.5, mouth: 200 });
+  },
+  horn: (k) => {
+    for (const f of [55, 82.6, 110.4]) k.tone({ wave: 'sawtooth', from: f * 0.96, to: f, long: 1.6, vol: 0.55, attack: 0.12, mouth: 420 });
+  },
+  reach: (k) => {
+    k.noise({ type: 'bandpass', from: 240, to: 900, q: 2.5, long: 0.7, vol: 1, attack: 0.4 });
+    k.tone({ from: 70, to: 160, long: 0.7, vol: 0.5, attack: 0.3, shake: [13, 14] });
+  },
+  grab: (k) => {
+    k.noise({ type: 'bandpass', from: 1900, to: 400, q: 2, long: 0.18, vol: 1.3 });
+    k.tone({ from: 210, to: 60, long: 0.25, vol: 1 });
+    k.noise({ type: 'bandpass', from: 600, to: 1300, q: 6, at: 0.1, long: 0.25, vol: 1.2 });
+  },
+  squeeze: (k) => {
+    k.tone({ wave: 'sawtooth', from: 95, to: 130, long: 0.3, vol: 0.6, mouth: 380, shake: [19, 18] });
+    k.noise({ type: 'bandpass', from: 900, to: 500, q: 5, long: 0.2, vol: 0.9 });
+  },
+  arms: (k) => {
+    k.tone({ wave: 'sawtooth', from: 38, to: 30, long: 1, vol: 1, mouth: 150, shake: [9, 8] });
+    k.noise({ from: 160, to: 420, long: 1, vol: 1, attack: 0.6 });
+  },
+  arm: (k) => {
+    boom(k, 0, 0.7);
+    k.noise({ type: 'bandpass', from: 500, to: 2300, q: 2, long: 0.2, vol: 1.1 });
+  },
+  hoist: (k) => {
+    for (let i = 0; i < 6; i++) k.tone({ wave: 'triangle', from: 540 + (i % 2) * 160, at: i * 0.08, long: 0.14, vol: 0.22, attack: 0.002 });
+    k.tone({ wave: 'sawtooth', from: 52, to: 88, long: 0.8, vol: 0.8, mouth: 300, shake: [12, 9] });
+  },
+  swirl: (k) => {
+    k.noise({ type: 'bandpass', from: 180, to: 1500, q: 1.6, long: 3.6, vol: 1.4, attack: 2.8 });
+    for (const f of [36.7, 55.3]) k.tone({ wave: 'sawtooth', from: f, to: f * 2, long: 3.5, vol: 0.7, attack: 1.2, mouth: 300, shake: [5, 6] });
+  },
+  geyser: (k) => {
+    boom(k, 0, 1.3);
+    boom(k, 0.1, 1);
+    k.noise({ from: 5200, to: 240, long: 2.2, vol: 1.3 });
+  },
+  'act-kraken': (k) => {
+    for (const f of [41.2, 58.3, 82.4]) k.tone({ wave: 'sawtooth', from: f * 1.3, to: f, at: 0.15, long: 2.4, vol: 0.8, attack: 0.1, mouth: 340, shake: [6, 5] });
+    k.noise({ type: 'bandpass', from: 420, to: 150, q: 2, at: 0.15, long: 2.2, vol: 1.2, attack: 0.2 });
+    boom(k, 0, 1.2);
+  },
+  'whip-kraken': (k) => {
+    k.noise({ type: 'bandpass', from: 160, to: 700, q: 1.4, long: 1.1, vol: 1.1, attack: 0.8 });
+    k.noise({ type: 'bandpass', from: 500, to: 1400, q: 1.6, at: 1, long: 2, vol: 1, attack: 0.5 });
+  },
+  'sweep-kraken': (k) => {
+    k.noise({ type: 'bandpass', from: 260, to: 1100, q: 2, long: 0.4, vol: 1.1, attack: 0.12 });
+    k.tone({ from: 120, to: 50, at: 0.1, long: 0.25, vol: 0.7 });
   },
 } satisfies Record<string, (k: Kit) => void>;
 export type NoiseName = keyof typeof NOISES;

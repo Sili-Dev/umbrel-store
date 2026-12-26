@@ -3,6 +3,7 @@ import { add, box, dice, picture } from '../wrestle/kit.ts';
 import { D, W, type Block, type House, type Prop, type PropKind } from './city.ts';
 import { glow, skin, tank, taxi } from './figure.ts';
 import type { Battle } from './sim.ts';
+import type { PlaceId } from './villains.ts';
 import type { Dent, Slab } from './wreck.ts';
 
 // What the crossing looks like: a rainy night full of neon.
@@ -12,7 +13,7 @@ const SIGNS = ['PIZZA', 'HOTEL', 'JAZZ', 'DINER', 'KINO', 'BAR', 'DONUTS', '24 H
 const ADS: [string, string][] = [['DIE OPER RUFT', '#ff4fd8'], ['MAGNETE KAUFEN!', '#ff5a47'], ['TAXI? TAXI!', '#ffc928'], ['CAPE-REINIGUNG', '#58e8ff']];
 
 /** Windows of a house; each is a separate picture, lit by itself. */
-function facade(w: number, h: number, wall: string, rng: () => number) {
+export function facade(w: number, h: number, wall: string, rng: () => number) {
   const [nx, ny] = [Math.max(1, Math.round(w / 1.25)), Math.max(1, Math.round(h / 1.5))];
   const draw = (lights: boolean) => (c: CanvasRenderingContext2D) => {
     c.fillStyle = lights ? '#000' : wall;
@@ -27,7 +28,7 @@ function facade(w: number, h: number, wall: string, rng: () => number) {
   const seeds = Array.from({ length: nx * ny }, () => rng());
   return { map: picture(nx * 48, ny * 60, draw(false)), emissiveMap: picture(nx * 48, ny * 60, draw(true)) };
 }
-function board(text: string, hex: string, w = 512, h = 128) {
+export function board(text: string, hex: string, w = 512, h = 128) {
   return picture(w, h, (c) => {
     c.fillStyle = '#0b0d1c';
     c.fillRect(0, 0, w, h);
@@ -40,7 +41,7 @@ function board(text: string, hex: string, w = 512, h = 128) {
     c.fillText(text, w / 2, h * 0.54, w - 60);
   });
 }
-const signMat = (map: THREE.Texture) => {
+export const signMat = (map: THREE.Texture) => {
   const m = new THREE.MeshBasicMaterial({ map, fog: false });
   m.color.setScalar(1.6);
   return m;
@@ -55,7 +56,7 @@ function trafficLamp() {
   [['#ff4040', 3.18], ['#ffc928', 2.9], ['#4dff7a', 2.62]].forEach(([c, y], i) => add(g, new THREE.SphereGeometry(0.1, 12, 8), i === 1 ? skin('#5a4a1a') : glow(c as string, 1.6), 1.15, y as number, 0.15, false));
   return g;
 }
-export function thing(kind: PropKind, i = 0): THREE.Group {
+export function thing(kind: PropKind, i = 0, ads = ADS): THREE.Group {
   if (kind === 'taxi') return taxi();
   if (kind === 'tank') return tank();
   if (kind === 'lamp') return trafficLamp();
@@ -64,7 +65,7 @@ export function thing(kind: PropKind, i = 0): THREE.Group {
     const iron = skin('#3a4260', { metalness: 0.6 });
     for (const x of [-1.3, 1.3]) add(g, box(0.12, 1.3, 0.12, 0.03), iron, x, 0.65, 0);
     add(g, box(3.6, 1.5, 0.2, 0.05), iron, 0, 1.85, 0);
-    const [text, hex] = ADS[i % ADS.length]!;
+    const [text, hex] = ads[i % ads.length]!;
     add(g, new THREE.PlaneGeometry(3.4, 1.3), signMat(board(text, hex, 512, 196)), 0, 1.85, 0.12, false);
   } else {
     const stone = skin('#5d6480', { roughness: 0.95, metalness: 0 });
@@ -78,34 +79,56 @@ export function thing(kind: PropKind, i = 0): THREE.Group {
 
 const RAIN = 420;
 
+/** Colours of the walls, for the houses and for what breaks out of them. */
+export const WALLS: Record<PlaceId, string[]> = { broadway: ['#3c4478', '#523c78', '#2d5976', '#5e3b6a'], harbour: ['#4a5a66', '#7a2f35', '#3f6f78', '#7a4a3c'] };
+export interface Style {
+  neon: string[];
+  signs: string[];
+  walls: string[];
+  /** Along the edge of the roofs. */
+  roof: string;
+}
+
 export class World {
+  protected get style(): Style {
+    return { neon: NEON, signs: SIGNS, walls: ['#2a2f58', '#3b2857', '#1f3f55', '#432a4c'], roof: '#39406e' };
+  }
+  protected thing(kind: PropKind, i: number) {
+    return thing(kind, i);
+  }
+  /** The four walls of a house, by its number. */
+  protected wall(i: number, w: number, h: number) {
+    return facade(w, h, this.style.walls[i]!, this.rng);
+  }
+  /** Whatever else moves. */
+  protected more(_dt: number, _time: number) {}
   readonly group = new THREE.Group();
   readonly rain: THREE.LineSegments;
-  private battle: Battle;
-  private windows: THREE.MeshStandardMaterial[] = [];
-  private houses: { h: House; g: THREE.Group; from: number; mats: THREE.Material[]; seen: number; dents: Map<Dent, THREE.Group>; ruin: THREE.Group; stage: number }[] = [];
-  private slabs = new Map<Slab, THREE.Mesh>();
-  private cracks: THREE.Texture[] = [];
-  private blocks = new Map<Block, THREE.Object3D>();
-  private props = new Map<Prop, THREE.Object3D>();
-  private lights: { bulb: THREE.MeshBasicMaterial; on: THREE.Color; at: THREE.Group; ring: THREE.Mesh; cone: THREE.Mesh | null; level: number }[] = [];
-  private holes: THREE.Group[] = [];
-  private train: THREE.Group;
-  private whip: THREE.Group;
-  private field: THREE.Group;
-  private warn: THREE.Mesh;
-  private rng = dice(77);
+  protected battle: Battle;
+  protected windows: THREE.MeshStandardMaterial[] = [];
+  protected houses: { h: House; g: THREE.Group; from: number; mats: THREE.Material[]; seen: number; dents: Map<Dent, THREE.Group>; ruin: THREE.Group; stage: number }[] = [];
+  protected slabs = new Map<Slab, THREE.Mesh>();
+  protected cracks: THREE.Texture[] = [];
+  protected blocks = new Map<Block, THREE.Object3D>();
+  protected props = new Map<Prop, THREE.Object3D>();
+  protected lights: { bulb: THREE.MeshBasicMaterial; on: THREE.Color; at: THREE.Group; ring: THREE.Mesh; cone: THREE.Mesh | null; level: number }[] = [];
+  protected holes: THREE.Group[] = [];
+  protected train: THREE.Group;
+  protected whip: THREE.Group;
+  protected field: THREE.Group;
+  protected warn: THREE.Mesh;
+  protected rng = dice(77);
 
   constructor(b: Battle) {
     this.battle = b;
-    const { group: g, rng } = this;
+    const { group: g, rng, style } = this;
     this.ground();
     b.houses.forEach((h, i) => this.house(h, i));
     this.skyline();
     let n = 0;
     b.lights.forEach((l, i) => {
-      const hex = l.kind === 'lamp' ? '#ffd9a0' : NEON[i % NEON.length]!;
-      const bulb = l.kind === 'lamp' ? glow(hex, 1.9) : signMat(board(SIGNS[n++ % SIGNS.length]!, hex, 384, 128));
+      const hex = l.kind === 'lamp' ? '#ffd9a0' : style.neon[i % style.neon.length]!;
+      const bulb = l.kind === 'lamp' ? glow(hex, 1.9) : signMat(board(style.signs[n++ % style.signs.length]!, hex, 384, 128));
       const at = new THREE.Group();
       at.position.set(l.x, l.y, l.z);
       const iron = skin('#3a4260', { metalness: 0.6 });
@@ -147,7 +170,7 @@ export class World {
     g.add(this.rain);
   }
 
-  private ground() {
+  protected ground() {
     const g = this.group;
     // Streets, pavements and stripes on one picture; the holes are cut out where they open.
     const S = 24;
@@ -184,20 +207,20 @@ export class World {
     far.receiveShadow = false;
   }
 
-  private house(h: House, i: number) {
+  protected house(h: House, i: number) {
+    const b = this.battle;
     const g = new THREE.Group();
     g.position.set(h.x, 0, h.z);
-    const wall = ['#2a2f58', '#3b2857', '#1f3f55', '#432a4c'][i]!;
     const tall = h.top + 0.02;
     const mats: THREE.Material[] = [];
     const side = (w: number) => {
-      const m = new THREE.MeshStandardMaterial({ ...facade(w, tall, wall, this.rng), emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.7 });
+      const m = new THREE.MeshStandardMaterial({ ...this.wall(i, w, tall), emissive: '#ffffff', emissiveIntensity: 0.8, roughness: 0.7 });
       this.windows.push(m);
       mats.push(m);
       return m;
     };
     const [fx, fz] = [side(h.hz * 2), side(h.hx * 2)];
-    const roof = skin('#39406e', { roughness: 0.55, metalness: 0.2 });
+    const roof = skin(this.style.roof, { roughness: 0.55, metalness: 0.2 });
     mats.push(roof);
     // It goes on below, so it can be seen sinking.
     add(g, new THREE.BoxGeometry(h.hx * 2, tall, h.hz * 2), [fx, fx, roof, roof, fz, fz], 0, tall / 2, 0);
@@ -208,7 +231,7 @@ export class World {
       add(g, box(h.hx * 2 + 0.2, 0.16, 0.2, 0.04), edge, 0, h.top + 0.05, s * h.hz);
       add(g, box(0.2, 0.16, h.hz * 2 + 0.2, 0.04), edge, s * h.hx, h.top + 0.05, 0);
     }
-    const tube = glow(NEON[i]!, 1.4);
+    const tube = glow(this.style.neon[i]!, 1.4);
     mats.push(tube);
     add(g, box(h.hx * 2, 0.07, 0.07, 0.02), tube, 0, h.top - 0.35, (h.z < 0 ? 1 : -1) * (h.hz + 0.06), false);
     add(g, box(1.5, 0.7, 1.1, 0.08), edge, h.hx * 0.1, h.top + 0.35, -h.hz * 0.15).visible = false;
@@ -217,7 +240,7 @@ export class World {
     const ruin = new THREE.Group();
     ruin.visible = false;
     ruin.position.y = h.top;
-    const brick = skin(['#3c4478', '#523c78', '#2d5976', '#5e3b6a'][i]!, { roughness: 0.9 });
+    const brick = skin(WALLS[b.place][i]!, { roughness: 0.9 });
     mats.push(brick);
     for (let k = 0; k < 34; k++) {
       const along = this.rng() * 2 - 1;
@@ -230,7 +253,7 @@ export class World {
     this.houses.push({ h, g, from: h.top, mats, seen: 1, dents: new Map(), ruin, stage: 0 });
   }
 
-  private skyline() {
+  protected skyline() {
     const mat = [0, 1, 2].map((i) => {
       const m = new THREE.MeshStandardMaterial({ ...facade(10, 18, ['#1a1f42', '#26193f', '#152c40'][i]!, this.rng), emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.8 });
       this.windows.push(m);
@@ -248,7 +271,7 @@ export class World {
     add(this.group, new THREE.CylinderGeometry(0.1, 0.3, 7, 8), glow('#ff3d7f', 1.6), 0, 39, -52, false);
   }
 
-  private hole(x: number, z: number, hx: number, hz: number) {
+  protected hole(x: number, z: number, hx: number, hz: number) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     add(g, new THREE.PlaneGeometry(hx * 2, hz * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#02030a' }), 0, 0.03, 0, false);
@@ -322,7 +345,7 @@ export class World {
     }
   }
   /** Where a slab broke out: a dark pit, and pieces of the street standing up around it. */
-  private pit(x: number, z: number) {
+  protected pit(x: number, z: number) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     const shape = new THREE.Shape();
@@ -343,7 +366,7 @@ export class World {
     this.group.add(g);
     return g;
   }
-  private platform(b: Block) {
+  protected platform(b: Block) {
     const g = new THREE.Group();
     if (b.kind === 'awning') {
       const hex = NEON[(b.house ?? 0) % NEON.length]!;
@@ -439,7 +462,7 @@ export class World {
     b.props.forEach((p, i) => {
       let o = this.props.get(p);
       if (!o) {
-        this.props.set(p, (o = thing(p.kind, i)));
+        this.props.set(p, (o = this.thing(p.kind, i)));
         this.group.add(o);
       }
       o.visible = p.state !== 'gone';
@@ -460,9 +483,9 @@ export class World {
     while (this.holes.length > b.holes.length) this.group.remove(this.holes.pop()!);
     b.holes.forEach((h, i) => {
       const o = this.holes[i];
-      if (o && o.position.x === h.x && o.position.z === h.z) return;
+      if (o && (h.water || (o.position.x === h.x && o.position.z === h.z))) return;
       if (o) this.group.remove(o);
-      this.holes[i] = h.slab ? this.pit(h.x, h.z) : this.hole(h.x, h.z, h.hx, h.hz);
+      this.holes[i] = h.water ? new THREE.Group() : h.slab ? this.pit(h.x, h.z) : this.hole(h.x, h.z, h.hx, h.hz);
     });
 
     const e = b.event;
@@ -473,7 +496,7 @@ export class World {
     }
     this.warn.visible = !!e && e.warn > 0;
     if (e && e.warn > 0) {
-      const r = e.kind === 'roof' ? 5 : e.kind === 'crane' ? 3 : 3.6;
+      const r = e.kind === 'roof' || e.kind === 'pier' ? 5 : e.kind === 'crane' ? 3 : 3.6;
       const at = e.kind === 'tank' ? { x: e.x * 0.4, y: 0, z: 2 } : { x: e.x, y: e.house?.top ?? 0, z: e.z };
       this.warn.position.set(at.x, at.y + 0.08, at.z);
       this.warn.scale.setScalar(r * (1 + Math.sin(time * 12) * 0.06));
@@ -491,8 +514,9 @@ export class World {
         if (i < 4) o.position.y = (1 - p) * 3;
       });
     }
-    this.whip.visible = !!s?.whip;
-    const m = s?.whip && b.fighters.find((f) => f.sort === 'magna');
+    this.more(dt, time);
+    this.whip.visible = !!s?.whip && b.villain === 'magna';
+    const m = s?.whip && b.fighters.find((f) => f.sort === 'villain');
     if (s?.whip && m) {
       const up = Math.max(0, 1 - s.whip.t) * 4;
       this.whip.position.set(m.x, m.y + 0.2 + up, m.z);

@@ -7,9 +7,11 @@ import * as THREE from 'three';
 import { brainFor } from './bots.ts';
 import { HEROES } from './cast.ts';
 import { startEvent } from './events.ts';
+import { control } from './show.ts';
 import { HeroFigure } from './figure.ts';
 import { Scene } from './scene.ts';
-import { Battle, REST, type Who } from './sim.ts';
+import { Battle, REST, type Extra, type Who } from './sim.ts';
+import type { PlaceId } from './villains.ts';
 
 const q = new URLSearchParams(location.search);
 const [w, h] = [Number(q.get('w') ?? 1600), Number(q.get('h') ?? 900)];
@@ -37,13 +39,15 @@ function stage(b: Battle, lobby = false) {
 /** Some seconds of a battle between computers. */
 async function battle() {
   const n = num('n', 4);
-  const b = new Battle({ mode: q.has('boss') ? 'boss' : 'ffa', heroes: crew([...Array(n).keys()]) }, rng);
+  const b = new Battle({ mode: q.has('boss') ? 'boss' : 'ffa', place: (q.get('map') ?? 'broadway') as PlaceId, heroes: crew([...Array(n).keys()]) }, rng);
   const scene = stage(b, q.has('lobby'));
   let until = num('t', 12);
   const act = num('act', 0);
   const minds = new Map(b.fighters.map((f) => [f, brainFor(f, rng)]));
   let event = q.get('event');
   let since = 0;
+  // With `more=grab`: the villain does this shortly before.
+  let more = q.get('more');
   for (let i = 0; i < 60 * 600 && !b.over; i++) {
     // Until the act that is asked for, then `t` seconds more.
     const there = !act || b.show!.act >= act;
@@ -53,6 +57,7 @@ async function battle() {
     if (q.has('swing') && since < until - 1 && b.fighters.some((f) => f.swing)) until = since + 0.45;
     if (event && since > until - num('lead', 2)) {
       startEvent(b, event as never);
+      if (b.event) b.event.warn = num('warn', b.event.warn);
       event = null;
     }
     // Nobody falls before the act that is asked for.
@@ -62,10 +67,21 @@ async function battle() {
       if (!m) minds.set(f, (m = brainFor(f, rng)));
       return [f.who.id, m(b, f, 1 / 60)];
     })));
+    if (more && b.show && since > until - num('lead', 2)) {
+      const m = b.fighters.find((f) => f.sort === 'villain')!;
+      if (!m.act && !m.air && m.state === 'free') {
+        if (more === 'ult') m.ult = 100;
+        b.show.wait = Object.fromEntries(Object.keys(b.show.wait).map((k) => [k, 0]));
+        b.show.whipWait = more === 'whip' ? 0 : 9;
+        m.cool = 0;
+        control(b, m, { ...REST, ...(more === 'ult' ? { ult: true } : more === 'power' || more === 'whip' ? { power: true } : { more: more as Extra }) });
+        more = null;
+      }
+    }
     if (q.has('dark') && since > until - 1.5) b.lights.forEach((l) => (l.off = Math.max(l.off, 5)));
     // Drawing every step would take too long; only the last ones matter.
-    if (since > until - 0.4) scene.render(1 / 60);
-    else scene.skip();
+    if (since <= until - num('roll', 0.4)) scene.skip();
+    else if (i % 3 === 0) scene.render(1 / 20);
     if (i % 20 === 0) await pause();
   }
 }
@@ -76,7 +92,7 @@ async function cover() {
   b.countdown = 0;
   const scene = stage(b, true);
   scene.el.querySelector('.over')!.remove();
-  const magna = b.fighters.find((f) => f.sort === 'magna')!;
+  const magna = b.fighters.find((f) => f.sort === 'villain')!;
   const [titan, gamma, web, thunder] = b.fighters.filter((f) => f.sort === 'hero');
   for (let i = 0; i < 45; i++) {
     b.step(1 / 60, new Map(b.fighters.map((f) => [f.who.id, REST])));

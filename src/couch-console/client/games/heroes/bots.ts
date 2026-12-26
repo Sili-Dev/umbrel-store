@@ -1,5 +1,9 @@
-import { inside, type Block } from './city.ts';
-import { gap, HELP, REST, turnTo, type Battle, type Fighter, type Input } from './sim.ts';
+import { inside } from './city.ts';
+import { SURGE } from './harbour.ts';
+import { SWIRL } from './kraken.ts';
+import { rulesOf } from './show.ts';
+import { VILLAINS } from './villains.ts';
+import { gap, HELP, REST, turnTo, type Battle, type Extra, type Fighter, type Input } from './sim.ts';
 
 // The computer plays with the same buttons as everyone else.
 
@@ -43,6 +47,7 @@ function walker(rng: Rng) {
       goal = inBand ? (inside(wall, goal.x, goal.z, 0.4) ? { x: goal.x, z: wall.z < 0 ? -4 : 8.2 } : { x: 0, z: goal.z < -4.5 ? -4 : goal.z > 8.6 ? 8.4 : goal.z }) : { x: 0, z: f.z < 0 ? -3.5 : 8 };
       if (!inBand && Math.abs(f.x) < 4.5) goal = { x: f.x, z: goal.z };
     }
+    goal = dry(b, f, goal);
     const m = toward(f, goal);
     const d = gap(f, goal);
     if (d < 0.3) m.mx = m.mz = 0;
@@ -57,8 +62,22 @@ function walker(rng: Rng) {
     return { ...m, jump };
   };
 }
-function crosses(h: Block, a: { x: number; z: number }, c: { x: number; z: number }) {
-  for (let k = 1; k <= 8; k++) if (inside(h, a.x + ((c.x - a.x) * k) / 8, a.z + ((c.z - a.z) * k) / 8, -0.1)) return true;
+/** Not through the water, but over the piers. */
+function dry(b: Battle, f: Fighter, goal: { x: number; z: number; top?: number }) {
+  if (f.sort === 'villain' || f.air || f.y > 1) return goal;
+  const h = b.holes.find((h) => h.water && crosses(h, f, goal, 0));
+  if (!h) return goal;
+  const piers = b.blocks.filter((k) => k.kind === 'pier' && inside(h, k.x, k.z));
+  const edge = h.z < 0 ? h.z + h.hz + 0.8 : h.z - h.hz - 0.8;
+  const mine = piers.find((k) => inside(k, f.x, f.z));
+  const there = piers.find((k) => inside(k, goal.x, goal.z));
+  if (mine) return mine === there ? goal : { x: mine.x, z: edge };
+  if (there) return Math.abs(f.x - there.x) < there.hx * 0.7 ? { x: there.x, z: goal.z } : { x: there.x, z: edge };
+  // Along the edge, or up to it.
+  return { x: goal.x, z: edge };
+}
+function crosses(h: { x: number; z: number; hx: number; hz: number }, a: { x: number; z: number }, c: { x: number; z: number }, more = -0.1) {
+  for (let k = 1; k <= 8; k++) if (inside(h, a.x + ((c.x - a.x) * k) / 8, a.z + ((c.z - a.z) * k) / 8, more)) return true;
   return false;
 }
 
@@ -80,6 +99,7 @@ export function heroBrain(rng: Rng): Brain {
     return { held: { [key]: true } };
   };
   return (b, f, dt) => {
+    if (b.show?.held?.f === f) return { ...REST, punch: rng() < dt * 4 };
     if (hold > 0) {
       hold = f.act?.key && !f.act.done ? hold - dt : 0;
       if (hold > 0) {
@@ -99,7 +119,7 @@ export function heroBrain(rng: Rng): Brain {
       think = 0.35 + rng() * 0.5;
       mood = rng();
       place = null;
-      const cost = (e: Fighter) => gap(f, e) + Math.abs(e.y - f.y) * 1.5 + (e.hidden > 0 ? 20 : 0) + (e.safe > 0.5 ? 8 : 0) + (e.sort === 'fan' ? 3 : 0) - (e.sort === 'magna' ? 5 : 0) + rng() * 5;
+      const cost = (e: Fighter) => gap(f, e) + Math.abs(e.y - f.y) * 1.5 + (e.hidden > 0 ? 20 : 0) + (e.safe > 0.5 ? 8 : 0) + (e.sort === 'fan' ? 3 : 0) - (e.sort === 'villain' ? 5 : 0) + rng() * 5;
       target = foes.map((e) => ({ e, c: cost(e) })).sort((p, q) => p.c - q.c)[0]?.e ?? null;
       if (b.mode === 'boss') {
         const down = b.fighters.find((e) => e.sort === 'hero' && e.state === 'ko' && gap(e, f) < 24 && e.t > 1 && !b.fighters.some((o) => o !== f && o !== e && o.sort === 'hero' && o.state === 'free' && gap(o, e) < gap(f, e) - 0.5));
@@ -124,8 +144,12 @@ export function heroBrain(rng: Rng): Brain {
         dodge = 0.5;
         if (rng() < 0.62) return { ...i, jump: true };
       }
+      for (const s of b.surges) if (s.by.team !== f.team && !f.air && f.y < SURGE.high && (f.x - s.x) * s.dir > 0 && (f.x - s.x) * s.dir < 2.6) {
+        dodge = 0.5;
+        if (rng() < 0.62) return { ...i, jump: true };
+      }
       const w = b.show?.whip;
-      const m = b.fighters.find((e) => e.sort === 'magna');
+      const m = b.fighters.find((e) => e.sort === 'villain');
       if (w && m && !f.air && gap(f, m) < 13.5 && f.y < m.y + 1.3) {
         const off = Math.atan2(Math.sin(turnTo(m, f) - w.a), Math.cos(turnTo(m, f) - w.a));
         if (off > 0 && off < 0.9 && w.t > 0.9) {
@@ -140,7 +164,7 @@ export function heroBrain(rng: Rng): Brain {
           return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
         }
       }
-      // In, a few blows, and out again before she has had enough.
+      // In, a few blows, and out again before it has had enough.
       away -= dt;
       if (m && away <= 0 && b.show!.crowd > 1.9 && m.state === 'free' && b.show!.open <= 0 && gap(f, m) < m.r + 2.4) away = rng() < 0.75 ? 0.6 : 0;
       if (m && away > 0 && gap(f, m) < m.r + 4.5) {
@@ -152,11 +176,12 @@ export function heroBrain(rng: Rng): Brain {
         const a = turnTo(m, f);
         return { ...i, mx: Math.cos(a), mz: Math.sin(a), jump: !f.air && rng() < 0.4 };
       }
-      if (m?.act?.move === 'drag' && !m.act.done && gap(f, m) < 11 && mood < 0.75) {
+      const flee = !m?.act || m.act.done ? 0 : m.act.move === 'drag' ? 11 : m.act.move === 'swirl' ? SWIRL.far : m.act.move === 'grab' ? 9 : 0;
+      if (m && flee && gap(f, m) < flee && mood < 0.75) {
         const a = turnTo(m, f);
         return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
       }
-      const z = b.zones.find((z) => z.wait > 0 && (z.kind === 'rift' || z.kind === 'scrapfall') && z.by.team !== f.team && gap(f, z) < z.r + 0.6 && Math.abs(z.y - f.y) < 3);
+      const z = b.zones.find((z) => z.wait > 0 && (z.kind === 'rift' || z.kind === 'scrapfall' || z.kind === 'arm') && z.by.team !== f.team && gap(f, z) < z.r + 0.6 && Math.abs(z.y - f.y) < 3);
       if (z && mood < 0.75) {
         const a = gap(f, z) > 0.1 ? turnTo(z, f) : f.heading;
         return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
@@ -167,6 +192,8 @@ export function heroBrain(rng: Rng): Brain {
         return { ...i, mx: Math.cos(a), mz: Math.sin(a) };
       }
       const e = b.event;
+      if (e?.kind === 'cargo' && mood < 0.7 && Math.abs(f.z - e.z) < 2.4 && f.y < 2 && (!e.block || ((f.x - e.block.x) * e.block.dx > 0 && Math.abs(f.x - e.block.x) < 7))) return { ...i, mz: f.z > e.z ? 1 : -1 };
+      if (e?.kind === 'pier' && e.warn > 0 && e.block && inside(e.block, f.x, f.z)) return { ...i, mz: e.z < 0 ? 1 : -1 };
       if (e && e.warn > 0 && e.kind === 'subway' && Math.abs(f.z - e.z) < 3 && f.y < 2) return { ...i, mx: 0, mz: f.z > e.z ? 1 : -1 };
     }
 
@@ -224,7 +251,7 @@ export function heroBrain(rng: Rng): Brain {
   };
 }
 
-export function magnaBrain(rng: Rng): Brain {
+export function villainBrain(rng: Rng): Brain {
   const walk = walker(rng);
   let think = 0;
   let target: Fighter | null = null;
@@ -246,7 +273,7 @@ export function magnaBrain(rng: Rng): Brain {
       const w = b.show!.wait;
       const around = b.foes(f).filter((e) => gap(e, f) < 11 && e.state === 'free');
       if (around.length && rng() < 0.45) {
-        const can = (['quake', 'drag', 'rain'] as const).filter((k) => w[k] <= 0 && (k !== 'rain' || b.show!.act > 1) && (k !== 'drag' || !near.length));
+        const can = (Object.keys(VILLAINS[b.villain].extras) as Extra[]).filter((k) => w[k]! <= 0 && rulesOf(b.villain).wise(b, f, k, near.length));
         if (can.length) {
           rest = 1.4 + rng();
           return { ...i, more: can[Math.floor(rng() * can.length)]! };
@@ -295,5 +322,5 @@ export function fanBrain(rng: Rng): Brain {
 }
 
 export function brainFor(f: Fighter, rng: Rng) {
-  return f.sort === 'magna' ? magnaBrain(rng) : f.sort === 'fan' ? fanBrain(rng) : heroBrain(rng);
+  return f.sort === 'villain' ? villainBrain(rng) : f.sort === 'fan' ? fanBrain(rng) : heroBrain(rng);
 }
