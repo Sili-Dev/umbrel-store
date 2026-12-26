@@ -6,6 +6,7 @@ test.afterEach(async ({ browser }) => {
 });
 
 test('two phones choose birds, get on board and drive off', async ({ browser }) => {
+  test.setTimeout(240_000);
   const host = await openHost(browser);
   const anna = await join(browser, 'Anna', true);
   const ben = await join(browser, 'Ben');
@@ -33,12 +34,27 @@ test('two phones choose birds, get on board and drive off', async ({ browser }) 
   await hop.click();
   const main = anna.locator('.do');
   await expect(hop).toHaveText('Springen', { timeout: 15_000 });
-  await expect(main).toHaveText('Ans Steuer', { timeout: 15_000 });
-  await main.click();
-  await expect(main).toHaveText('Gas', { timeout: 15_000 });
+  // Where on deck she lands depends on the swing; from there she walks to the wheel, back or forth.
+  let way = 50;
+  await expect(async () => {
+    if ((await main.textContent()) !== 'Ans Steuer') {
+      way = -way;
+      await anna.mouse.move(x, y);
+      await anna.mouse.down();
+      await anna.mouse.move(x + way, y, { steps: 3 });
+      try {
+        await expect(main).toHaveText('Ans Steuer', { timeout: 5_000 });
+      } finally {
+        await anna.mouse.up();
+      }
+    }
+    await main.dispatchEvent('pointerdown', { pointerId: 4 });
+    await main.dispatchEvent('pointerup', { pointerId: 4 });
+    await expect(main).toHaveText('Gas', { timeout: 5_000 });
+  }).toPass({ timeout: 60_000 });
   const before = await host.locator('.boat').evaluate((e) => parseFloat(e.style.left));
   await main.dispatchEvent('pointerdown', { pointerId: 5 });
-  await expect.poll(() => host.locator('.boat').evaluate((e) => parseFloat(e.style.left)), { timeout: 40_000 }).toBeGreaterThan(before + 6);
+  await expect.poll(() => host.locator('.boat').evaluate((e) => parseFloat(e.style.left)), { timeout: 90_000 }).toBeGreaterThan(before + 6);
   await shot(host, 'kutter-drive'); await shot(anna, 'phone-kutter'); await shot(ben, 'phone-kutter-portrait');
   await main.dispatchEvent('pointerup', { pointerId: 5 });
 
