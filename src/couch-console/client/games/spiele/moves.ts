@@ -8,8 +8,8 @@ import type { Athlete } from './play.ts';
 const OWN = ['dig', 'set', 'smash', 'block', 'dive', 'toss', 'miss', 'hook', 'upper', 'dodge', 'sweep', 'poke', 'check'] as const;
 type OwnMove = (typeof OWN)[number];
 /** What someone does all the time: arms up at the net, fists, gloves before the face, dizzy, a stick in both hands,
- * the ball above the head, dribbling, down in the snow, about to throw. */
-export type Stance = 'wall' | 'fists' | 'guard' | 'dizzy' | 'stick' | 'windup' | 'keeper' | 'lift' | 'dribble' | 'duck' | 'cock';
+ * the ball above the head, dribbling, down in the snow, about to throw, a fist pulled back. */
+export type Stance = 'wall' | 'fists' | 'guard' | 'dizzy' | 'stick' | 'windup' | 'keeper' | 'lift' | 'dribble' | 'duck' | 'cock' | 'load';
 const isOwn = (m: string): m is OwnMove => (OWN as readonly string[]).includes(m);
 
 /** `ready`: the ball is on its way to this one. */
@@ -117,6 +117,12 @@ export function aim(p: Athlete, time: number, cheer: boolean, ready: boolean, st
         arms([0.4, s.crown - 0.02, 0.13], [0.3, s.chest - 0.02, 0.24]);
         lean(0.08, 0.1);
         return { ...a, firm: 2 };
+      }
+      if (stance === 'load') {
+        const w = Math.sin(time * 38) * 0.025;
+        Object.assign(pose, { handR: [-0.42 + w, s.chest + 0.02, 0.5 + w], elbowR: [-0.55, s.chest - 0.12, 0.42], handL: [0.45, s.crown - 0.15, -0.14], elbowL: [0.25, s.chest - 0.05, -0.32] });
+        lean(-0.1, 0.12);
+        return { ...a, firm: 2.2, spin: 0.4 };
       }
       if (stance === 'dizzy') {
         const w = Math.sin(time * 7);

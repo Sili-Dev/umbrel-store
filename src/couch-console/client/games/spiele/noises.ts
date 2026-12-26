@@ -122,7 +122,7 @@ export type NoiseName = keyof typeof NOISES;
 export const HEARD: Record<string, NoiseName | null> = {
   touch: 'touch', serve: 'touch', smash: 'smash', block: 'block', sand: 'sand', splat: 'splat', hop: 'hop', land: null, dig: 'dig', leap: 'dig', dive: 'touch', save: 'touch',
   net: 'net', full: 'full', arm: 'special', flutter: 'special', tongue: 'special', trunk: 'special', ram: 'special', fake: 'special', stink: 'special', mishap: 'mishap', gull: 'gull', drop: 'gull', topple: 'ouch', point: 'point', final: 'final',
-  bell: 'gong', dodge: 'swish', ropes: 'net', slip: 'ouch', puff: 'puff', swish: 'swish', whiff: null, parry: 'parry', guard: 'guard', crack: 'splat', hit: 'punch', wham: 'wham', down: 'wham', rise: 'rise', count: 'count', out: 'gong', spray: 'special', cloud: 'special', trick: 'special', puffcloud: 'puff',
+  bell: 'gong', dodge: 'swish', ropes: 'net', slip: 'ouch', puff: 'puff', swish: 'swish', whiff: null, parry: 'parry', loaded: 'tick', combo: 'point', stale: null, guard: 'guard', crack: 'splat', hit: 'punch', wham: 'wham', down: 'wham', rise: 'rise', count: 'count', out: 'gong', spray: 'special', cloud: 'special', trick: 'special', puffcloud: 'puff',
   whistle: 'whistle', horn: 'horn', bump: 'wham', boards: 'boards', rush: 'skate', pass: 'pass', direct: 'slap', slap: 'slap', steal: 'pass', check: 'wham', blocked: 'guard', post: 'post', goal: 'goal', taunt: 'taunt', brawl: 'brawl', bench: 'whistle',
   bounce: 'bounce', fence: 'net', rim: 'rim', dunk: 'dunk', shoot: 'throw', catch: 'pass', trip: 'ouch', hot: 'rise', throw: 'throw', empty: null, form: 'form', crumble: 'snow', snow: 'snow', freeze: 'freeze', thaw: 'rise',
 };

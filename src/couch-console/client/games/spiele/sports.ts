@@ -27,11 +27,12 @@ export const SPORTS: Sport[] = [
   {
     id: 'boxen', name: 'Boxen', season: 'Halle', hex: '#8fc0ff', ready: true, single: true,
     how: [
-      ['Schlag', 'Ohne Stick eine Gerade, zur Seite ein Haken, nach vorn ein Kinnhaken durch die Deckung.'],
+      ['Schlag', 'Ohne Stick eine Gerade, zur Seite ein Haken, nach vorn ein Kinnhaken. Wechsle ab: Drei verschiedene Treffer sind eine Kombo!'],
+      ['Schlag halten', 'Ausholen! Voll geladen bricht er jede Deckung. Eine Gerade bremst dich dabei, ein Haken oder Kinnhaken bricht dich ab.'],
       ['Deckung', 'Halten schützt. Drückst du genau im richtigen Moment, ist es eine Parade und du konterst doppelt.'],
       ['Stick antippen', 'Schnell zur Seite oder nach hinten: ausweichen.'],
     ],
-    legs: 'Am Boden? Drück im Takt der Zahlen. Drei Kämpfe, am Ende zählen alle Punkte.',
+    legs: 'Wer nur drauflos schlägt, kommt außer Puste. Am Boden? Drück im Takt der Zahlen. Drei Kämpfe, am Ende zählen alle Punkte.',
   },
   {
     id: 'hockey', name: 'Eishockey', season: 'Winter', hex: '#b5e354', ready: true, single: false,

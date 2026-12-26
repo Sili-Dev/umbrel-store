@@ -122,6 +122,7 @@ test('two people box against each other, for three fights', async ({ browser }) 
   await anna.mouse.move(x + (left ? 50 : -50), y, { steps: 3 });
   await expect(async () => {
     await hold(anna, 'Schlag');
+    await anna.locator('.hit').dispatchEvent('pointerup');
     await expect(host.locator('.duel b', { hasText: /[1-9]/ }).first()).toBeVisible({ timeout: 600 });
   }).toPass({ timeout: 40_000 });
   await shot(host, 'spiele-box'); await shot(anna, 'phone-spiele-box'); await shot(ben, 'phone-spiele-box-portrait');

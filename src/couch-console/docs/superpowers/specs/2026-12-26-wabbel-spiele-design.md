@@ -34,6 +34,8 @@
 - Eins gegen eins, bis zu vier Ringe gleichzeitig, drei Kämpfe zu 45 Sekunden gegen wechselnde Gegner. Alle Punkte zählen; Plätze geben 3, 2, 1 Punkte. Allein oder zusammen: gegen Computer.
 - **Schlag:** ohne Stick Gerade, seitlich Haken, nach vorn Kinnhaken (geht durch die Deckung). Schlagen kostet Puste.
 - **Deckung:** halten. In den letzten 0,24 s vor dem Treffer ist sie eine Parade; danach zählt der Konter doppelt.
+- **Aufladen (seit 0.10.0, auf Wunsch):** Schlag halten. Voll nach 0,85 s: bricht jede Deckung, zwei Punkte mehr. Eine Gerade kostet Ladung, Haken und Kinnhaken brechen ab. „Deckung“ beim Ausholen täuscht nur an.
+- **Abwechslung und Puste (seit 0.10.0, auf Wunsch):** ohne Puste kein Schlag, bis sie zu 40 % zurück ist. Der dritte gleiche Schlag nacheinander zählt nicht, drei verschiedene Treffer sind eine Kombo (3 Punkte).
 - **Stick antippen:** ausweichen. **Am Boden:** im Takt der Zahlen drücken, sonst K. o. bei neun.
 - **Pannen:** Bananenschale, Licht aus, Riesenhandschuh für den, der hinten liegt.
 

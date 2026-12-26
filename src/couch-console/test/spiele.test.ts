@@ -3,7 +3,7 @@ import { draw, lots, mix, open, Table, teamSize } from '../client/games/spiele/e
 import { HEARD, NOISES } from '../client/games/spiele/noises.ts';
 import { EXTRAS, SPORTS } from '../client/games/spiele/sports.ts';
 import { TUNES } from '../client/games/spiele/tunes.ts';
-import { BOUTS, Boxing, COUNT, pairs, PARRY, TIME, type Boxer } from '../client/games/spiele/box.ts';
+import { BOUTS, Boxing, COUNT, LOAD, pairs, PARRY, TIME, type Boxer } from '../client/games/spiele/box.ts';
 import { Hockey } from '../client/games/spiele/hockey.ts';
 import { athlete, DT, idle, REST, type Input } from '../client/games/spiele/play.ts';
 import { CAP, Volley, WIN } from '../client/games/spiele/volley.ts';
@@ -204,29 +204,72 @@ describe('boxing', () => {
   });
   it('a straight punch counts, the guard stops it, an uppercut goes through', () => {
     const one = duel();
-    one.go(0.5, { main: true });
+    one.go(0.5, { main: true, mainUp: true });
     expect(one.a.points).toBe(1);
     const two = duel();
     two.go(PARRY + 0.3, {}, { second: true });
-    two.go(0.5, { main: true });
+    two.go(0.5, { main: true, mainUp: true });
     expect(two.a.points).toBe(0);
-    two.go(1, { main: true, mx: 1 });
+    two.go(1, { main: true, mainUp: true, mx: 1 });
     expect(two.a.points).toBe(2);
   });
   it('a guard at the last moment parries, and the answer counts double', () => {
     const { a, b, go } = duel();
-    go(0.08, { main: true });
+    go(0.08, { main: true, mainUp: true });
     go(0.3, {}, { second: true });
     expect(b.deeds.parries).toBe(1);
     expect(a.stun).toBeGreaterThan(0);
-    go(0.5, {}, { main: true, secondUp: true });
+    go(0.5, {}, { main: true, mainUp: true, secondUp: true });
     expect(b.points).toBe(2);
+  });
+  it('a held punch gets stronger, breaks a guard, and is lost when hit', () => {
+    const one = duel();
+    one.go(LOAD + 0.2, { main: true });
+    one.go(0.6, { mainUp: true });
+    expect(one.a.points).toBe(3);
+    expect(one.b.chin).toBeLessThan(92);
+    const two = duel();
+    two.go(LOAD + 0.2, { main: true }, { second: true });
+    two.go(0.3, { mainUp: true });
+    expect(two.b.guard).toBe(false);
+    expect(two.b.stun).toBeGreaterThan(0.5);
+    const three = duel();
+    three.go(0.6, { main: true });
+    expect(three.g.load(three.a)).toBeGreaterThan(0.4);
+    three.go(0.2, {}, { main: true, mainUp: true });
+    expect(three.a.punch?.held).toBe(true);
+    three.go(0.3);
+    three.go(0.5, {}, { main: true, mainUp: true, mz: 1 });
+    expect(three.a.punch).toBe(null);
+    expect(three.b.points).toBe(2);
+  });
+  it('the same punch again and again is no use, three different ones are a combination', () => {
+    const one = duel();
+    for (let k = 0; k < 4; k++) one.go(0.42, { main: true, mainUp: true });
+    expect(one.a.points).toBe(2);
+    const two = duel();
+    for (const o of [{}, { mz: 1 }, { mx: 1 }]) {
+      Object.assign(two.b, { x: two.a.x + 1.4, z: two.a.z });
+      two.go(0.7, { main: true, mainUp: true, ...o });
+    }
+    expect(two.g.log.some((e) => e.kind === 'combo')).toBe(true);
+    expect(two.a.points).toBe(1 + 1 + 2 + 3);
+  });
+  it('without breath nobody punches until it is back', () => {
+    const { a, g, go } = duel();
+    a.breath = 0.05;
+    go(0.1, { main: true, mainUp: true });
+    expect(a.punch).toBe(null);
+    expect(g.says(a).main).toBe('Luft holen …');
+    go(1.6);
+    go(DT, { main: true, mainUp: true });
+    expect(a.punch).toBeTruthy();
   });
   it('whoever presses in time with the count is up sooner', () => {
     const lie = (inTime: boolean) => {
       const { g, a, b, go } = duel();
       b.chin = 1;
-      go(0.4, { main: true });
+      go(0.4, { main: true, mainUp: true });
       expect(b.state).toBe('down');
       let t = 0;
       let last = 0;
