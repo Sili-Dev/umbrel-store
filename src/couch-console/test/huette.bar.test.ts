@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { awards, reviews } from '../client/games/huette/awards.ts';
-import { ageOn, DOOR, flawOf, inBar, KLAUS, passFor, rule, type Day, type Flaw } from '../client/games/huette/bar.ts';
-import { GUESTS, type GuestKind } from '../client/games/huette/guests.ts';
+import { ageOn, BRAWL, DOOR, flawOf, inBar, KLAUS, passFor, rule, slur, type Day, type Flaw } from '../client/games/huette/bar.ts';
+import { GUESTS, order as think, type GuestKind } from '../client/games/huette/guests.ts';
 import { partsOf } from '../client/games/huette/menu.ts';
 import { form, hint, news } from '../client/games/huette/news.ts';
 import { PLACES } from '../client/games/huette/places.ts';
@@ -173,7 +173,7 @@ describe('at the counter', () => {
     tap(t, cook, 'secondTap');
     t.type(cook, { dish: 0, wish: null, level: null });
     const want = partsOf(t.menu, { dish: 0, wish: null, level: null });
-    expect(want).toContain('brause');
+    expect(want).toContain('bier');
     stand(t, cook, find(t, 'tap'), 1);
     expect(t.offer(cook).second).not.toBe('Zapfen');
     stand(t, cook, find(t, 'plates'), 1);
@@ -182,7 +182,7 @@ describe('at the counter', () => {
     stand(t, cook, find(t, 'tap'), 1);
     expect(t.offer(cook).second).toBe('Zapfen');
     hold(t, cook, 1.2);
-    expect(cook.item!.on).toEqual(['brause']);
+    expect(cook.item!.on).toEqual(['bier']);
     expect(t.offer(cook).second).not.toBe('Zapfen');
     cook.item!.on = [...want];
     expect(hint(t, cook).hint).toContain(`Platz ${g.table!.no}`);
@@ -272,4 +272,152 @@ test('children come to a birthday in the bar, and get in', () => {
   const x = t.groups.find((g) => g.kind === 'kind')!.guests[0]!;
   expect(x.pass?.child).toBe(true);
   expect(reviews(t)).toEqual([]);
+});
+
+describe('one more round', () => {
+  /** Two groups at the counter who have had a few. */
+  function pair(drunk = 2) {
+    const t = bar([['prep', 'cook'], ['service', 'till']]);
+    while (!t.groups.length) run(t, 0.5);
+    const g = t.groups[0]!;
+    const make = (id: number, no: number) => {
+      const table = t.tables[no]!;
+      const x = { ...g.guests[0]!, x: table.x - 0.33, z: table.z + 0.95, drunk, moving: false, got: null, plate: [] };
+      return { ...g, id, kind: 'normal' as const, state: 'wait' as const, t: 1, mood: 0.9, calm: 0, table, guests: [x], seen: 1, log: { ...g.log } };
+    };
+    // No Klaus in between.
+    (t as unknown as { trouble: number }).trouble = 1e9;
+    const [a, b] = [make(900, 1), make(901, 3)];
+    t.groups = [a, b];
+    return { t, a, b, p: t.players[1]! };
+  }
+  /** Until fists fly; nobody else comes in meanwhile. */
+  function row(drunk = 2) {
+    const all = pair(drunk);
+    const { t, a, b } = all;
+    for (let i = 0; i < 60 * 200 && !(t.brawl && t.brawl.t >= 0); i++) {
+      for (const g of [a, b]) Object.assign(g, { mood: 0.9 });
+      t.groups = [a, b];
+      t.step(DT, []);
+    }
+    expect(t.brawl).toBeTruthy();
+    return all;
+  }
+  test('there are drinks with and without, and children get the ones without', () => {
+    const t = bar();
+    expect(t.menu.dishes.filter((d) => d.alk).length).toBeGreaterThan(2);
+    expect(t.menu.dishes.filter((d) => !d.alk).length).toBeGreaterThan(2);
+    const rng = seeded(4);
+    let strong = 0;
+    for (let i = 0; i < 400; i++) {
+      const d = t.menu.dishes[think.order(t.menu, rng, 0, true).order.dish]!;
+      expect([d.kids, d.alk]).toEqual([true, undefined]);
+      if (t.menu.dishes[think.order(t.menu, rng).order.dish]!.alk) strong++;
+    }
+    expect(strong / 400).toBeGreaterThan(0.6);
+    expect(strong / 400).toBeLessThan(0.9);
+  });
+  test('beer makes drunk, coffee does the opposite', () => {
+    const { t, a } = pair(0);
+    const x = a.guests[0]!;
+    const drink = (name: string) => {
+      const dish = t.menu.dishes.findIndex((d) => d.name === name);
+      Object.assign(a, { state: 'eat', t: 99, table: t.tables[1]! });
+      Object.assign(x, { order: { dish, wish: null, level: null }, got: 'right', x: a.table!.x - 0.33, z: a.table!.z + 0.95 });
+      t.step(DT, []);
+    };
+    drink('Helles');
+    expect(x.drunk).toBe(1);
+    drink('Tropensturm');
+    expect(x.drunk).toBe(2.5);
+    drink('Wachmacher');
+    expect(x.drunk).toBe(1.5);
+  });
+  test('a drunk is harder to understand, but says the same every time', () => {
+    const text = 'Guten Tag. Ich nehme das Pinke mit dem Wodka. Rosa Nilpferd.';
+    expect(slur(text, 0)).toBe(text);
+    for (const l of [1, 2, 3]) {
+      expect(slur(text, l)).not.toBe(text);
+      expect(slur(text, l)).toBe(slur(text, l));
+      expect(slur(text, l)).toContain('Rosa');
+    }
+    const { t, a, p } = pair(3);
+    a.state = 'order' as never;
+    p.mode = { k: 'order', group: a, guest: 0 };
+    expect(form(t, p)).toMatchObject({ who: 'Gast, hackedicht' });
+  });
+  test('a word in time ends it before it begins', () => {
+    const { t, a, b, p } = pair(2);
+    for (let i = 0; i < 60 * 200 && !t.brawl; i++) {
+      t.groups = [a, b];
+      a.mood = b.mood = 0.9;
+      t.step(DT, []);
+    }
+    expect(t.brawl!.t).toBeLessThan(0);
+    stand(t, p, t.brawl!.sides[0].table!, 2);
+    expect(t.offer(p).second).toBe('Beruhigen');
+    hold(t, p, 1.5);
+    expect(t.brawl).toBeNull();
+    expect(p.stats.calmed).toBe(1);
+  });
+  test('stepping in makes friends of them', () => {
+    const { t, a, b, p } = row();
+    for (let i = 0; i < 400 && t.brawl; i++) {
+      Object.assign(p, { x: t.brawl.x + 1.2, z: t.brawl.z, down: 0, vx: 0, vz: 0 });
+      expect(t.offer(p).second).toBe('Dazwischengehen');
+      t.step(DT, [REST, press({ second: true })]);
+    }
+    expect(t.brawl).toBeNull();
+    expect(p.stats.peace).toBe(1);
+    expect([a.state, b.state]).not.toContain('leave');
+    expect(a.guests[0]!.drunk).toBe(1);
+  });
+  test('left alone it costs chairs and knocks people over, until Kalle throws both out', () => {
+    const { t, a, b, p } = row(3);
+    t.money = 5000;
+    a.bill = 1200;
+    Object.assign(p, { x: t.brawl!.x, z: t.brawl!.z });
+    t.step(DT, []);
+    expect(p.down).toBeGreaterThan(0);
+    Object.assign(p, { x: 1, z: 9 });
+    const loud = new Set<string>();
+    for (let i = 0; i < 60 * BRAWL.limit && t.brawl; i++) {
+      t.step(DT, []);
+      for (const e of t.events.splice(0)) loud.add(e.kind);
+    }
+    expect(t.brawl).toBeNull();
+    for (const k of ['klirr', 'hit', 'flies']) expect(loud).toContain(k);
+    expect([a.log.flew, b.log.flew, a.log.paid, b.log.paid]).toEqual([true, true, true, false]);
+    expect(t.money).toBeLessThan(5000 + 1200);
+    expect(p.stats.punches).toBe(0);
+  });
+  test('security may hit, and is faster than Kalle; the others may only talk', () => {
+    const { t, a, b, p } = row();
+    const at = () => Object.assign(p, { x: t.brawl!.x + 1.2, z: t.brawl!.z, down: 0, vx: 0, vz: 0 });
+    at();
+    p.roles = ['service'];
+    expect(t.offer(p).main).not.toBe('Zuschlagen!');
+    p.roles = ['till'];
+    expect(t.offer(p).main).toBe('Zuschlagen!');
+    let n = 0;
+    for (; n < 400 && t.brawl; n++) {
+      at();
+      t.step(DT, [REST, press({ mainTap: n % 4 === 0 })]);
+      expect(p.down).toBeLessThanOrEqual(0);
+    }
+    expect(n).toBeLessThan(60 * 3);
+    expect(p.stats.punches).toBeGreaterThan(3);
+    expect([a.state, b.state]).toEqual(['leave', 'leave']);
+    run(t, 12);
+    expect(t.groups).not.toContain(a);
+  });
+  test('not at a birthday, and not in other places', () => {
+    const t = bar(undefined, 5, 'geburtstag');
+    const o = new Shift(PLACES[0]!, [], seeded(3));
+    for (const s of [t, o]) for (let i = 0; i < 60 * 150; i++) {
+      s.step(DT, []);
+      expect(s.brawl).toBeNull();
+      if (i % 60 === 0) expect(s.groups.every((g) => g.guests.every((x) => !x.drunk))).toBe(true);
+    }
+  });
 });

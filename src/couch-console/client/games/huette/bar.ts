@@ -111,17 +111,43 @@ export function inBar(place: MenuId, text: string) {
 export const seatWord = (place: MenuId) => (place === 'bar' ? 'Platz' : 'Tisch');
 
 interface Text { name: string; about: string; how: [string, string][] }
-const DRINKS: [string, string][] = [['Mixen', 'Glas nehmen, Zutaten hinein. Brause gibt es am Zapfhahn: Glas mitnehmen und den grünen Knopf halten.'], ['Bestellung', 'Direkt an der Theke: Wer winkt, will bestellen. Grüner Knopf, zuhören, eintippen.'], ['Servieren', 'Das volle Glas dem richtigen Gast über die Theke schieben. Die Nummer steht an seinem Platz.']];
+const DRINKS: [string, string][] = [['Mixen', 'Glas nehmen, Zutaten hinein. Bier gibt es am Zapfhahn: Glas mitnehmen und den grünen Knopf halten.'], ['Bestellung', 'Direkt an der Theke: Wer winkt, will bestellen. Grüner Knopf, zuhören, eintippen.'], ['Servieren', 'Das volle Glas dem richtigen Gast über die Theke schieben. Die Nummer steht an seinem Platz.']];
 const IDS: [string, string] = ['Ausweise', 'An der Tür den gelben Knopf drücken. Auf dem Handy siehst du den Ausweis und wer davorsteht. Alter, Datum und Foto müssen stimmen.'];
 const OUT: [string, string] = ['Klaus', 'Singt, umarmt alle und vergrault die Gäste. Nah heran, grünen Knopf halten, Kalle bringt ihn raus.'];
+const FIGHT: [string, string] = ['Schlägerei', 'Pöbeln zwei Betrunkene, dann beruhigen: am Platz den grünen Knopf halten. Fliegen schon die Fäuste, mit leeren Händen dicht heran: dazwischengehen (grün), dann bleiben sie als Freunde. Die Security darf auch mitkämpfen (gelb). Kalle hilft, aber wer fliegt, trinkt nichts mehr.'];
 const CLEAN: [string, string][] = [['Gläser', 'Leere Gläser von der Theke holen und in die Klappe an der Wand werfen. Erst dann ist der Platz wieder frei.'], ['Kasse', 'Wechselgeld ausrechnen. Wer zu wenig gibt, bekommt Ärger.']];
 const PREP: [string, string][] = [['Zutaten', 'Vor einer Kiste nehmen, auf ein Brett legen, dann den grünen Knopf halten. Sahne braucht kein Brett, Kaffee muss in die Maschine.'], ['Shaker', 'Den gefüllten Shaker auf dem Brett hochwerfen und im richtigen Moment fangen, zweimal. Sonst regnet es Cocktail.'], ['Spülen', 'An der Spüle den grünen Knopf halten. Ohne Glas kein Getränk.']];
 /** The same jobs, but what they are here. */
 export const BAR_JOBS: Record<Job, Text> = {
   prep: { name: 'Vorbereitung', about: 'Zerhackt Eis, schneidet Zitronen, wirft den Shaker und spült. Hat immer kalte Finger.', how: [...PREP, DRINKS[1]!] },
   cook: { name: 'Mixen', about: 'Zapft, mixt, nimmt an der Theke Bestellungen auf und serviert. Nickt verständnisvoll.', how: DRINKS },
-  service: { name: 'Gläser und Kasse', about: 'Räumt leere Gläser ab, damit wieder jemand Platz hat, kassiert und beruhigt.', how: [...CLEAN, OUT] },
-  till: { name: 'Tür', about: 'Prüft Ausweise und bringt Klaus nach draußen. Kalle steht daneben und guckt böse.', how: [IDS, OUT, ['Beruhigen', 'Bei wütenden Gästen den grünen Knopf halten.']] },
+  service: { name: 'Gläser und Kasse', about: 'Räumt leere Gläser ab, damit wieder jemand Platz hat, kassiert und beruhigt.', how: [...CLEAN, FIGHT, OUT] },
+  till: { name: 'Security', about: 'Prüft Ausweise, bringt Klaus nach draußen und kämpft bei Schlägereien mit. Kalle steht daneben und guckt böse.', how: [IDS, FIGHT, OUT, ['Beruhigen', 'Bei wütenden Gästen den grünen Knopf halten.']] },
   kitchen: { name: 'Theke', about: 'Nimmt Bestellungen auf, zapft, mixt, serviert und spült. Weiß am Ende alles über alle.', how: [...DRINKS, ...PREP] },
-  front: { name: 'Tür und Gläser', about: 'Prüft Ausweise, räumt ab, kassiert und setzt Klaus vor die Tür. Guckt dabei böse, aber herzlich.', how: [IDS, OUT, ...CLEAN] },
+  front: { name: 'Security und Gläser', about: 'Prüft Ausweise, räumt ab, kassiert, setzt Klaus vor die Tür und kämpft bei Schlägereien mit. Guckt dabei böse, aber herzlich.', how: [IDS, FIGHT, OUT, ...CLEAN] },
 };
+
+// ---- One more round
+
+/** How drunk somebody is, in words. */
+export const DRUNK = ['', 'beschwipst', 'betrunken', 'hackedicht'];
+export const drunkOf = (x: { drunk?: number }) => Math.max(0, Math.min(3, Math.floor(x.drunk ?? 0)));
+/** How many rounds at most, how likely the next one is, and how much more they leave for each stage. */
+export const ROUNDS = { most: 3, again: 0.68, tip: 0.2 };
+/** A fight: seconds of staring before (whoever is dead drunk does not listen any more), how near it hurts, from where and for how long one has to step in, when Kalle has seen enough, and what each broken chair costs. */
+export const BRAWL = { first: 42, stare: 4.5, short: 1.2, sudden: 0.45, near: 0.75, reach: 1.7, stop: 2.2, limit: 26, chair: 200, loud: 3.5, /** One blow, the breath after it, and how long nobody dares to hit back. */ hit: 0.17, pause: 0.28, guard: 0.9, /** Kalle hits every so many seconds, and not as if he meant it. */ kalle: 1.1, tap: 0.09 };
+export const HICKS = ['Hicks!', 'Hupsi!', 'Isch liebe eusch alle!', 'Wer dreht den Raum?', 'Noch eine Runde!', 'Hicks. Tschuldigung.'];
+export const STARES = ['Was guckst du so?!', 'Das war MEIN Schirmchen!', 'Sag das noch mal!', 'Du hast mich angerempelt!', 'Komm doch her!'];
+export const PUNCHES = ['ZACK!', 'RUMMS!', 'AUA!', 'PATSCH!', 'Nicht die Brille!', 'BÄMM!'];
+export const FLIES = ['Und tschüss!', 'Guten Flug!', 'Raus hier!', 'Ab an die frische Luft!'];
+export const PEACE = ['Du bischt mein beschter Freund!', 'Isch hab disch lieb, Mann!', 'Worum ging es eigentlich?'];
+export const CHEERS = ['Noch eine Runde!', 'Eins geht noch!', 'Auf den Barkeeper!', 'Das Glas hat ein Loch!'];
+/** What is left of a sentence. It must still be possible to find out what they want. */
+export function slur(text: string, level: number) {
+  if (level < 1) return text;
+  let out = text;
+  if (level > 1) out = out.replace(/\bIch\b/g, 'Isch').replace(/\bich\b/g, 'isch').replace(/st(?=[aeiouäöü])/g, 'scht').replace(/ss|ß/g, 'sch').replace(/z(?=[aeiou])/g, 'ts');
+  if (level > 2) out = out.replace(/([aeou])(?=[lnr][a-z])/g, '$1$1');
+  // Always at the same places, or the phone would hiccup by itself.
+  return out.split(' ').map((w, i) => ((i + text.length) % (level > 2 ? 4 : 7) === 3 ? `${w} … hicks …` : w)).join(' ') + (level > 1 ? '' : ' Hicks!');
+}

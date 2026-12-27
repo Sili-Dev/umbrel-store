@@ -17,7 +17,7 @@ function how(p: Part, pizza: boolean) {
   if (p === 'curry') return 'Teller zum Topf mit der Currysoße bringen';
   if (p === 'puder') return 'Teller zur Schüssel mit dem Puderzucker bringen';
   if (p === 'schirm') return 'Glas zum Ständer mit den Schirmchen bringen';
-  if (p === 'brause') return 'Mit dem Glas an den Zapfhahn, grünen Knopf halten';
+  if (p === 'bier') return 'Mit dem Glas an den Zapfhahn, grünen Knopf halten';
   if (p === 'shake') return 'Auf dem Brett zweimal hochwerfen und fangen';
   if (p === 'kaffee') return `Direkt in die ${HEAT.brew.name}`;
   if (p === 'sahne') return 'Aus der Kiste direkt ins Glas';

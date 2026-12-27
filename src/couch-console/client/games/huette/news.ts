@@ -1,4 +1,4 @@
-import { inBar, rule, seatWord, written } from './bar.ts';
+import { DRUNK, drunkOf, inBar, rule, seatWord, slur, written } from './bar.ts';
 import { GUESTS, PAYS } from './guests.ts';
 import { CHECKS } from './nights.ts';
 import { FOOD, HEAT, isDrawn, PARTS, partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
@@ -35,6 +35,10 @@ function floor(t: Shift, p: Player) {
   const out: { table: number | null; what: string; hot: boolean }[] = [];
   if (t.door().mad > 0) out.push({ table: null, what: 'Eingang freischaufeln', hot: true });
   if (t.party?.cake && !t.party.cake.by) out.push({ table: null, what: 'Torte zum rosa Kreis tragen', hot: true });
+  if (t.brawl && (t.has(p, 'service') || t.has(p, 'till'))) {
+    if (t.brawl.t >= 0) out.push({ table: null, what: 'Schlägerei! Dazwischengehen', hot: true });
+    else out.push({ table: t.brawl.sides[0].table?.no ?? null, what: 'pöbelt! Beruhigen', hot: true });
+  }
   if (t.bar && t.klaus && !t.klaus.out && (t.has(p, 'service') || t.has(p, 'till'))) out.push({ table: null, what: 'Klaus muss raus', hot: true });
   // At the bar they wave at whoever stands behind it.
   if (t.bar && (t.has(p, 'prep') || t.has(p, 'cook'))) for (const s of t.tables) {
@@ -116,6 +120,10 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
     return say(s.seats === 4 ? 'Nur noch große Tische frei. Hoffentlich kommt keine Großfamilie.' : `${n === 1 ? 'Eine Person' : 'Zwei Personen'}: Ein kleiner Tisch reicht.`);
   }
   const i = p.item;
+  if (t.brawl && !kitchen) {
+    if (t.brawl.t >= 0) return say(i ? 'Schlägerei! Erst die Hände frei machen.' : t.has(p, 'till') ? 'Schlägerei! Grün halten: schlichten. Gelb drücken: zuschlagen!' : 'Schlägerei! Dicht heran und den grünen Knopf halten.', t.brawl.t < 2);
+    if (!i) return say(`Platz ${t.brawl.sides[0].table?.no} sucht Streit! Schnell beruhigen!`, true);
+  }
   const k = t.klaus;
   if (k && !k.out && !kitchen && !i && Math.hypot(k.x - p.x, k.z - p.z) < 3.5) return say(k.held ? 'Schön weiterreden, Kalle kommt gleich.' : 'Klaus! Nah heran und den grünen Knopf halten.', k.t < 2);
   if (t.clerk?.check && !CHECKS[t.clerk.check].ok(t)) return say(`Kontrolle! ${inBar(t.place.id, CHECKS[t.clerk.check].says)}.`);
@@ -146,19 +154,20 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
 }
 export const hands = (t: Shift, p: Player) => t.carries(p) ? 'Geburtstagstorte' : p.item && nameOf(p.item);
 
+const tight = (x: { drunk?: number }) => (drunkOf(x) ? `, ${DRUNK[drunkOf(x)]}` : '');
 export function form(t: Shift, p: Player): Form | null {
   const m = p.mode;
   if (!m) return null;
   const g = m.group;
   const kind = GUESTS[g.kind];
-  if (m.k === 'cash') return { k: 'cash', key: `c${g.id}`, who: kind.name, text: g.log.short ? 'Da fehlt doch was!' : PAYS[g.kind][g.id % PAYS[g.kind].length]!, due: g.bill, given: g.given };
+  if (m.k === 'cash') return { k: 'cash', key: `c${g.id}`, who: kind.name + tight(g.guests[0]!), text: g.log.short ? 'Da fehlt doch was!' : slur(PAYS[g.kind][g.id % PAYS[g.kind].length]!, drunkOf(g.guests[0]!)), due: g.bill, given: g.given };
   if (m.k === 'check') {
     const [y, of] = [g.guests[g.seen]!, g.guests.length - g.seen];
     const { title, name, photo, born, until, face, says, child } = y.pass!;
     return { k: 'check', key: `k${g.id}/${g.seen}/${g.guests.length}`, who: of > 1 ? `${kind.name}, noch ${of}` : kind.name, text: says, card: { title, name, photo, born: written(born), until: until && written(until) }, face, rule: rule(child, t.today), today: written(t.today) };
   }
   const x = g.guests[m.guest]!;
-  return { k: 'order', key: `o${g.id}/${m.guest}/${t.ticketOf(g, m.guest) ? 1 : 0}`, place: t.place.id, table: g.table?.no ?? 0, who: g.guests.length > 1 ? `${kind.name} ${m.guest + 1} von ${g.guests.length}` : kind.name, text: `${kind.hello[x.look % kind.hello.length]} ${x.text}` };
+  return { k: 'order', key: `o${g.id}/${m.guest}/${t.ticketOf(g, m.guest) ? 1 : 0}`, place: t.place.id, table: g.table?.no ?? 0, who: (g.guests.length > 1 ? `${kind.name} ${m.guest + 1} von ${g.guests.length}` : kind.name) + tight(x), text: slur(`${kind.hello[x.look % kind.hello.length]} ${x.text}`, drunkOf(x)) };
 }
 /** For the big screen: what is right is never shown there, only what was typed in. */
 export const rail = (t: Shift) => t.tickets.map((k) => ({ id: k.id, table: k.table, dish: t.menu.dishes[k.order.dish]!.name, parts: k.parts, add: k.order.wish ? partsOf(t.menu, k.order).find((p) => p === (WISHES[k.order.wish!] as { add?: Part }).add) ?? null : null, wish: k.order.wish && WISHES[k.order.wish].name, late: k.t > 75 ? 2 : k.t > 45 ? 1 : 0, fresh: k.fresh !== undefined && t.time - k.fresh < 6 }));

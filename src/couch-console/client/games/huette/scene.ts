@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { h, pawnHex } from '../../lib/dom.ts';
-import { ball, box, hoop, melt, put, rod, turned } from '../kutter/parts.ts';
+import { limb, ball, box, hoop, melt, put, rod, turned } from '../kutter/parts.ts';
 import { ANIMALS } from '../wrestle/animals.ts';
 import type { Block } from '../wrestle/arenas.ts';
 import { CHARS } from '../wrestle/chars.ts';
@@ -18,7 +18,7 @@ import { next, shows } from './recipes.ts';
 import { dress, flakes, type Decor } from './decor.ts';
 import type { NightId } from './nights.ts';
 import { CHAIR, deskOf, lies, ROAD, room, STOOL, STYLES, styleOf, TABLE, TOP } from './rooms.ts';
-import { KLAUS } from './bar.ts';
+import { BRAWL, drunkOf, KLAUS } from './bar.ts';
 import { DT, EMBER, KICK, PARTY, seatsOf, SNEEZE, SNOW, THROW, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 const { sin, cos, PI, min, max, abs } = Math;
@@ -93,6 +93,27 @@ interface Bubble { el: HTMLElement; key: string }
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; t: number; long: number; size: number; weight: number; c: THREE.Color }
 
 /** The picture. It only looks at the shift and never changes it. */
+/** A cloud of dust with whatever sticks out of it. */
+function frayModel() {
+  const g = new THREE.Group();
+  const [a, b, skin, shoe, sun] = [P('#f4eee6', 1), P('#cfc4ba', 1), P('#f0b98c', 0.7), P('#17131c'), P('#ffd23c', 0.4)];
+  for (let i = 0; i < 11; i++) {
+    const k = limb(g, cos(i * 2.4) * 0.5, 0.45 + (i % 3) * 0.28, sin(i * 2.4) * 0.45);
+    ball(0.36 + (i % 4) * 0.06, i % 3 ? a : b, 0, 0, 0, k);
+  }
+  for (let i = 0; i < 5; i++) {
+    const k = limb(g, cos(i * 1.257) * 0.72, 0.5 + (i % 2) * 0.45, sin(i * 1.257) * 0.62);
+    k.rotation.y = -i * 1.257;
+    if (i % 2) ball(0.13, shoe, 0.2, 0, 0, k, 1.5, 0.7, 0.9);
+    else {
+      rod(0.06, 0.07, 0.34, skin, 0.1, 0, 0, k, 10).rotation.z = PI / 2;
+      ball(0.13, skin, 0.3, 0, 0, k);
+    }
+  }
+  for (let i = 0; i < 4; i++) ball(0.08, sun, 0, 0.1, 0, limb(g, cos(i * 1.571) * 0.6, 1.5, sin(i * 1.571) * 0.6));
+  return g;
+}
+
 export class Scene {
   readonly el = h('div.arena');
   private over = h('div.over');
@@ -110,6 +131,8 @@ export class Scene {
   /** At the door of the bar, and the one he is there for. */
   private kalle: Person | null = null;
   private klaus: Person | null = null;
+  private fray: THREE.Group | null = null;
+  private score: HTMLElement | null = null;
   /** Falls all the time, on the mountain. */
   private snow: ReturnType<typeof flakes> | null = null;
   /** Seconds since the last sneeze. */
@@ -191,7 +214,7 @@ export class Scene {
     if (t.bar) {
       this.kalle = person('kalle', 1);
       this.klaus = person('klaus', 0);
-      this.scene.add(this.kalle.group, this.klaus.group);
+      this.scene.add(this.kalle.group, this.klaus.group, (this.fray = frayModel()));
     }
     this.scene.add(this.house.group);
     if (t.place.id === 'alm') {
@@ -236,6 +259,13 @@ export class Scene {
     if (this.clerk) {
       this.scene.remove(this.clerk.group);
       dispose(this.clerk.group);
+    }
+    if (this.fray) {
+      this.scene.remove(this.fray);
+      dispose(this.fray);
+      this.fray = null;
+      this.score?.remove();
+      this.score = null;
     }
     for (const x of [this.kalle, this.klaus]) if (x) {
       this.scene.remove(x.group);
@@ -324,12 +354,18 @@ export class Scene {
     if (e.kind === 'tap') this.burst(x, TOP + 0.5, z, 9, '#ffe9b0', 1.3, 0.05);
     if (e.kind === 'pass') this.burst(x, 1.5, z, 8, '#8fd14a', 1.8, 0.07);
     if (e.kind === 'caught') this.burst(x, 1.4, z, 14, '#ffc928', 2.4, 0.07);
+    if (e.kind === 'brawl' || e.kind === 'enough') this.shake = 0.6;
+    if (e.kind === 'hit') this.burst(x, 1.1, z, 12, '#ffd23c', 3.4, 0.11, 2);
+    if (e.kind === 'flies') this.burst(x, 0.7, z, 24, '#f4eee6', 3.2, 0.14, 1);
+    if (e.kind === 'klirr') this.burst(x, 0.9, z, 22, '#d8f4ff', 3.2, 0.06);
+    if (e.kind === 'truce') this.burst(x, 1.3, z, 18, '#ff5fb0', 2, 0.11, -1.5);
+    if (e.kind === 'prost') this.burst(x, 1.5, z, 10, '#ffe9b0', 2, 0.06);
     if (e.kind === 'fooled') this.burst(x, 1.4, z, 16, '#ff5a47', 2.6, 0.08);
     if (e.kind === 'hug' || e.kind === 'thrown') this.burst(x, 1.4, z, 12, '#ff5fb0', 1.8, 0.09, -1.5);
     if (e.kind === 'goal') this.shake = 0.6;
     if (e.kind === 'stamp') this.burst(x, 1.2, z, 14, '#8fd14a', 2.4, 0.08);
     if (e.kind === 'fine') this.burst(x, 1.2, z, 14, '#ff5a47', 2.4, 0.08);
-    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam', 'sneeze', 'snatch', 'cold', 'cake', 'hurra', 'flop', 'fooled', 'klaus'].includes(e.kind) ? '.loud' : '', 1.75);
+    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam', 'sneeze', 'snatch', 'cold', 'cake', 'hurra', 'flop', 'fooled', 'klaus', 'brawl', 'enough', 'flies'].includes(e.kind) ? '.loud' : '', 1.75);
   }
 
   // ---- Where something is in the picture, 0 to 1
@@ -647,6 +683,7 @@ export class Scene {
       else if (p.busy === 'hold') arms(0.6, z.chest + 0.1 + beat * 0.12, 0.2);
       else if (p.busy === 'spray') arms(0.62 + beat * 0.05, z.chest, 0.1);
       else if (p.busy === 'toss') arms(0.3, z.crown + 0.3, 0.26);
+      else if (p.punch < 0.3) arms(0.5 + 0.35 * sin((p.punch / 0.3) * PI), z.chest + 0.12, 0.14);
       else if (p.busy === 'talk') arms(0.4, z.chest + 0.15 + sin(this.t * 7) * 0.12, 0.34);
       else if (p.mode) {
         // Writes it down, or counts.
@@ -717,6 +754,30 @@ export class Scene {
           a.rotation.z = raise ? 2.7 + 0.25 * sin(t * 9) : sits ? 1.1 + (g.state === 'eat' ? 0.4 * sin(t * 6 + k + x.look) : 0) : sin(v.walk + k * PI) * 0.6 * step;
         });
         feet.forEach((f, k) => (f.rotation.z = sits ? 1.2 : sin(v.walk + k * PI) * 0.7 * step));
+        // The more they have had, the less upright they are; and one can see it by the nose.
+        const high = s.bar ? drunkOf(x) : 0;
+        if (high) {
+          group.position.x += sin(t * 2.1 + x.look) * (x.moving ? 0.09 : 0.02) * high;
+          up.rotation.x += sin(t * 1.7 + x.look) * 0.085 * high;
+          up.rotation.z += sin(t * 1.2 + x.look) * 0.05 * high;
+          if (high > 1 && x.moving) group.rotation.y += sin(t * 3 + x.look) * 0.05 * high;
+        }
+        let nose = up.getObjectByName('nose');
+        if (high > 1 && !nose) {
+          nose = ball(0.085, P('#e0322a', 0.35), 0.25, 0.87, 0, up);
+          nose.name = 'nose';
+        }
+        if (nose) nose.visible = high > 1;
+        if (high > 2 && Math.random() < dt * 1.5) this.burst(x.x, 1.5, x.z, 1, '#fff3b0', 0.5, 0.09, -2);
+        const row = s.brawl && s.brawl.men.includes(x) ? s.brawl : null;
+        // Somewhere in there.
+        group.visible = !(row && row.t >= 0 && Math.hypot(row.x - x.x, row.z - x.z) < 0.7);
+        // Up, over and out.
+        if (g.log.flew && g.state === 'leave' && g.t < 0.9) {
+          group.position.y = 1.5 * sin((g.t / 0.9) * PI);
+          up.rotation.z = -7 * g.t;
+        }
+        if (row && row.t < 0) arms.forEach((a, k) => (a.rotation.z = 1.7 + 0.5 * sin(t * 13 + k * PI)));
         if (g.kind === 'influencer' && g.state === 'eat' && sits && Math.random() < dt * 1.2) this.burst(x.x + cos(x.heading) * 0.5, 1.2, x.z, 5, '#ffffff', 0.6, 0.16, 0);
         // What was served stands in front of them.
         if (x.got && g.table && (g.state === 'wait' || g.state === 'eat')) {
@@ -806,11 +867,11 @@ export class Scene {
     }
   }
   private bubble(g: Group, live: Set<object>) {
-    const what = this.shift?.bar && g.state === 'queue' && g.seen < g.guests.length ? 'pass' : ({ queue: 'queue', order: 'order', wait: 'wait', pay: 'pay', read: 'read' } as Partial<Record<Group['state'], Sign>>)[g.state];
+    const what = this.shift?.brawl && this.shift.fights(g) ? 'faust' : this.shift?.bar && g.state === 'queue' && g.seen < g.guests.length ? 'pass' : ({ queue: 'queue', order: 'order', wait: 'wait', pay: 'pay', read: 'read' } as Partial<Record<Group['state'], Sign>>)[g.state];
     if (!what || this.lobby) return;
     const a = g.guests[0]!;
     const [x, z] = g.table && g.state !== 'pay' ? [g.table.x, g.table.z] : [a.x, a.z];
-    this.sign(g, what, g.mood, x, g.table && g.state !== 'pay' ? 1.35 : 1.5, z, live, g.state === 'queue' ? g.guests.length : 0);
+    this.sign(g, what, what === 'faust' ? 0 : g.mood, x, g.table && g.state !== 'pay' ? 1.35 : 1.5, z, live, g.state === 'queue' ? g.guests.length : 0);
   }
   private sign(k: object, what: Sign, mood: number | null, x: number, y: number, z: number, live: Set<object>, heads = 0) {
     live.add(k);
@@ -891,6 +952,7 @@ export class Scene {
     if (s.tickle !== null) for (const c of SNEEZE.spots) spots.push({ x: s.hearth!.x, z: s.hearth!.z + c.z, r: c.r * (0.94 + 0.06 * sin(t * 24)) });
     if (s.match?.kick != null) for (const g of s.groups) if (g.kind === s.match.side && g.table && g.state !== 'pay' && g.state !== 'leave') spots.push({ x: g.table.x, z: g.table.z, r: KICK.near * (0.94 + 0.06 * sin(t * 20)) });
     if (s.klaus && !s.klaus.out && !this.lobby) spots.push({ x: s.klaus.x, z: s.klaus.z, r: KLAUS.hug * (1.05 + 0.1 * sin(t * 6)) });
+    if (s.brawl && s.brawl.t >= 0 && !this.lobby) spots.push({ x: s.brawl.x, z: s.brawl.z, r: BRAWL.near * (1.15 + 0.1 * sin(t * 14)) });
     // Pink is where one wants to be.
     if (s.bouquet) spots.unshift({ x: s.bouquet.tx, z: s.bouquet.tz, r: THROW.near * (0.9 + 0.1 * sin(t * 12)) });
     // Whoever runs is not to be run into.
@@ -976,6 +1038,15 @@ export class Scene {
 
   private showDoor(s: Shift, dt: number) {
     const { t } = this;
+    const b = s.brawl && s.brawl.t >= 0 && !this.lobby ? s.brawl : null;
+    if (this.fray && (this.fray.visible = !!b) && b) {
+      this.fray.position.set(b.x, 0, b.z);
+      // Shrinks the more reason there is.
+      this.fray.scale.setScalar(min(1, 0.4 + b.t * 2) * (1.05 - 0.45 * min(1, b.work)));
+      this.fray.rotation.y = t * 3.4;
+      this.fray.children.forEach((c, i) => c.scale.setScalar(1 + 0.22 * sin(t * 15 + i * 2.1)));
+      if (Math.random() < dt * 9) this.burst(b.x, 0.8, b.z, 2, ['#f4eee6', '#ffd23c', '#ff8a5a'][Math.floor(Math.random() * 3)]!, 2.6, 0.1);
+    }
     const stroll = (p: Person | null, o: { x: number; z: number; heading: number; moving: boolean } | null, size: number, k: number) => {
       if (!p) return false;
       p.group.visible = !!o;
@@ -988,8 +1059,21 @@ export class Scene {
       p.feet.forEach((f, i) => (f.rotation.z = o.moving ? sin(t * k + i * PI) * 0.6 : 0));
       return true;
     };
-    // Kalle folds his arms. He has never been seen to unfold them.
-    if (stroll(this.kalle, s.bouncer, 1.45, 8)) this.kalle!.arms.forEach((a, i) => (a.rotation.set(0, (i ? 1 : -1) * 0.85, 1.4 + (i ? 0.12 : -0.08)), (a.position.x = 0.1)));
+    // Kalle folds his arms, and only unfolds them for a good reason.
+    if (b && !this.score) this.over.append((this.score = h('div.gauge.brawl', null, h('span', null, h('i')), h('b', null, 'Schlägerei!'))));
+    if (!b && this.score) {
+      this.score.remove();
+      this.score = null;
+    }
+    if (b) {
+      // Red for fists, green for words, whichever is further.
+      const bar = this.score!.querySelector('i')!;
+      bar.style.width = `${Math.round(min(1, max(b.work, b.fists)) * 100)}%`;
+      bar.style.background = b.work >= b.fists ? '#5fc94a' : '#ff5a47';
+      this.pin(this.score!, b.x, 2.1, b.z);
+    }
+    const near = b && s.bouncer && Math.hypot(s.bouncer.x - b.x, s.bouncer.z - b.z) < 1.8;
+    if (stroll(this.kalle, s.bouncer, 1.45, 8)) this.kalle!.arms.forEach((a, i) => near ? (a.rotation.set(0, 0, 1.55 + 0.25 * sin(t * 5)), (a.position.x = 0.1 + 0.26 * max(0, sin(t * 11 + i * PI)))) : (a.rotation.set(0, (i ? 1 : -1) * 0.85, 1.4 + (i ? 0.12 : -0.08)), (a.position.x = 0.1)));
     const k = this.lobby ? null : s.klaus;
     if (!stroll(this.klaus, k, 1.2, 7)) return;
     // He sways, and sings into something that is not plugged in.

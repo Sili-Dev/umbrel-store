@@ -202,11 +202,11 @@ export function glass(g: G, on: readonly Part[] = [], y = 0, dirty = false) {
     ball(0.04, P('#e0322a', 0.4), 0.17, 0.4, 0.08, o, 0.5, 1, 1);
   }
   if (!on.length) return o;
-  const wet = has('beere') ? '#ff6fb0' : has('kaffee') ? '#6b3c20' : has('shake') ? '#ffb02e' : has('brause') ? '#f2a31c' : has('ananas') ? '#ffe25a' : has('zitrone') ? '#f6f08a' : has('eis') ? '#cfeefa' : '#fff6ec';
-  const full = has('brause') || has('shake') || has('kaffee');
+  const wet = has('beere') ? '#ff6fb0' : has('kaffee') ? '#6b3c20' : has('shake') ? '#ffb02e' : has('bier') ? '#f2a31c' : has('ananas') ? '#ffe25a' : has('zitrone') ? '#f6f08a' : has('eis') ? '#cfeefa' : '#fff6ec';
+  const full = on.length > 1 || has('bier') || has('shake') || has('kaffee');
   const top = full ? 0.38 : 0.2;
   rod(0.125 + top * 0.14, 0.125, top - 0.03, P(wet, 0.25), 0, 0.03 + (top - 0.03) / 2, 0, o, 22);
-  if (has('brause')) crumbs(o, 14, 0.13, top + 0.01, 7, (x, h, z) => ball(0.05, P('#fff8e6', 0.8), x, h, z, o, 1, 0.8, 1));
+  if (has('bier')) crumbs(o, 14, 0.13, top + 0.01, 7, (x, h, z) => ball(0.05, P('#fff8e6', 0.8), x, h, z, o, 1, 0.8, 1));
   if (has('eis')) for (const [x, z, a] of [[-0.06, 0.05, 0.4], [0.07, -0.03, 1.1], [0, 0.1, 2]] as const) box(0.11, 0.11, 0.11, P('#ffffff', 0.1), x, top + 0.03, z, o, 0.02).rotation.set(a, a * 1.7, 0.3);
   if (has('sahne')) for (const [r, h] of [[0.16, 0.02], [0.12, 0.09], [0.07, 0.15]] as const) ball(r, P('#ffffff', 0.7), 0, top + h, 0, o, 1, 0.5, 1);
   if (has('beere')) for (const [x, z] of [[-0.09, 0.09], [0.02, 0.14]] as const) berry(o, x, top + 0.09, z, '#d6205a');
@@ -383,7 +383,7 @@ const HEAP: Record<Part, (g: G) => void> = {
     hoop(0.06, 0.02, P('#ffffff', 0.3), 0.21, 0.17, 0, g);
   },
   sahne: (g) => crumbs(g, 8, 0.12, 0.07, 9, (x, y, z) => ball(0.08, P('#ffffff', 0.7), x, y, z, g)),
-  brause: (g) => disc(0.2, 0.03, P('#f2a31c', 0.2), 0, 0.03, 0, g),
+  bier: (g) => disc(0.2, 0.03, P('#f2a31c', 0.2), 0, 0.03, 0, g),
   schirm: (g) => put(new THREE.ConeGeometry(0.2, 0.11, 10), P('#ff3f8a', 0.6), 0, 0.1, 0, g),
   'steak-rare': (g) => steak(g, '#9c3b38', '#c98a5a'),
   'steak-medium': (g) => steak(g, '#7f4526', '#b8763f'),

@@ -1,3 +1,4 @@
+import { BRAWL } from './bar.ts';
 import { FOOD, HEAT, isDrawn, partsOf, SOURCE, wrong, type Food, type Part } from './menu.ts';
 import { DT, isPlate, partOf, ready, REST, state, type Group, type Input, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
@@ -149,7 +150,7 @@ export function helpers(rng: () => number = Math.random) {
     if (s) return go(s, 'main');
     if (base.k === 'teig') return null;
     if (lack.includes('doener')) return go(at(t, p, (x) => x.kind === 'spit' && x.mad <= 0), 'second', true);
-    if (lack.includes('brause')) return go(at(t, p, (x) => x.kind === 'tap'), 'second', true);
+    if (lack.includes('bier')) return go(at(t, p, (x) => x.kind === 'tap'), 'second', true);
     if (lack.length === 1 && lack[0] === t.menu.sauce) return go(at(t, p, (x) => x.kind === 'sauce'), 'main');
     return null;
   }
@@ -162,7 +163,7 @@ export function helpers(rng: () => number = Math.random) {
     if (k) return { at: k.group.table!, press: 'main', inside: true };
     if (h) return null;
     const near = (s: Station) => t.players.some((x) => x !== p && x.bot && !x.item && t.inKitchen(x) && Math.hypot(x.x - s.x, x.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) - 0.4);
-    const calls = t.tables.filter((s) => t.mine(s)?.state === 'order' && !t.players.some((x) => x.mode?.group.table === s) && !near(s)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+    const calls = t.tables.filter((s) => t.mine(s)?.state === 'order' && !(t.brawl && t.brawl.t >= 0 && t.fights(t.mine(s)!)) && !t.players.some((x) => x.mode?.group.table === s) && !near(s)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
     return calls[0] ? { at: calls[0], press: 'second', inside: true } : null;
   }
   function cook(t: Shift, p: Player): Plan | null {
@@ -298,14 +299,20 @@ export function helpers(rng: () => number = Math.random) {
       if (plates) return go(plates, 'main');
     }
     if (h) return chute();
+    const row = quiet(t);
+    if (row) return row;
     return t.bar && t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash') ? go(t.desk(), 'main') : dig(t);
   }
   /** The entrance is full of snow. */
   const dig = (t: Shift) => (t.door().mad > 0 ? go(t.door(), 'second', true) : null);
 
+  /** Two are staring at each other; a word in time saves a chair. */
+  const quiet = (t: Shift) => (t.brawl && t.brawl.t < 0 ? go(t.brawl.sides[0].table, 'second', true) : null);
+
   function till(t: Shift, p: Player): Plan | null {
     if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && s.seats === t.tableFor(p.lead!)?.seats && t.rival(p.lead!, s) === t.rival(p.lead!, t.tableFor(p.lead!)!) && !s.dirty && !t.mine(s)), 'main') ?? go(t.door(), 'main');
     if (p.item) return null;
+    if (quiet(t)) return quiet(t);
     if (t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash')) return go(t.desk(), 'main');
     if (t.door().mad > 0) return dig(t);
     if (t.bar) {
@@ -332,11 +339,12 @@ export function helpers(rng: () => number = Math.random) {
     const far = (x: Player) => t.way(x, c.x, c.z, false).left;
     return t.players.some((x) => x !== p && x.bot && can(x) && far(x) < far(p)) ? null : c;
   }
-  /** Klaus wants to be led out; the nearest one does it. */
+  /** Klaus wants to be led out, or fists fly; the nearest one does it. */
   function bounce(t: Shift, p: Player) {
-    const k = t.klaus;
+    const b = t.brawl && t.brawl.t >= 0 ? t.brawl : null;
+    const k = b ?? t.klaus;
     const can = (x: Player) => !x.item && !x.lead && !x.mode && x.down <= 0 && x.roles.some((r) => r === 'service' || r === 'till');
-    if (!k || k.out || k.t < 2.5 || t.floorAt(k.x, k.z) !== 2 || !can(p)) return null;
+    if (!k || ('out' in k && k.out) || k.t < (b ? 1 : 2.5) || t.floorAt(k.x, k.z) !== 2 || !can(p)) return null;
     const far = (x: Player) => t.way(x, k.x, k.z, false).left;
     return t.players.some((x) => x !== p && x.bot && can(x) && far(x) < far(p)) ? null : k;
   }
@@ -380,7 +388,11 @@ export function helpers(rng: () => number = Math.random) {
     }
     const guest = bounce(t, p);
     if (guest) {
-      if (t.floorAt(p.x, p.z) === 2 && Math.hypot(guest.x - p.x, guest.z - p.z) < 1.3) return { input: { ...REST, second: true } };
+      if (t.floorAt(p.x, p.z) === 2 && Math.hypot(guest.x - p.x, guest.z - p.z) < (guest === t.brawl ? BRAWL.reach - 0.15 : 1.3)) {
+        // Whoever has nothing but the door to look after rolls up the sleeves; the others prefer to talk.
+        const fists = guest === t.brawl && t.has(p, 'till') && !t.has(p, 'service') && !t.brawl.work;
+        return { input: { ...REST, second: !fists, mainTap: fists && p.punch > 0.4 } };
+      }
       const w = t.way(p, guest.x, guest.z, false);
       return { input: { ...REST, x: w.x * 0.92, z: w.z * 0.92 } };
     }

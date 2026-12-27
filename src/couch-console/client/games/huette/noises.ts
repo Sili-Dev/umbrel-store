@@ -127,6 +127,31 @@ const NOISES: Partial<Record<NoiseName, Noise>> = {
     k.tone({ from: 420, to: 640, at: 0.1, long: 0.2, vol: 0.35 });
   },
   thrown: (k) => [523, 440, 349, 262].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.1, long: 0.16, vol: 0.4 })),
+  prost: (k) => {
+    [2100, 2650].forEach((from, i) => k.tone({ wave: 'triangle', from, to: from * 0.98, at: i * 0.05, long: 0.5, vol: 0.3 }));
+    mutter(k, [220, 300, 260], 900);
+  },
+  hicks: (k) => k.tone({ wave: 'sawtooth', from: 260, to: 720, long: 0.09, vol: 0.4, mouth: 1200 }),
+  stare: (k) => mutter(k, [150, 130, 170, 120, 180], 620),
+  brawl: (k) => {
+    k.noise({ from: 1600, to: 200, long: 0.6, vol: 0.9 });
+    [0, 0.14, 0.24, 0.4].forEach((at) => k.tone({ from: 170, to: 45, at, long: 0.12, vol: 0.9 }));
+  },
+  punch: (k) => {
+    k.tone({ from: 190, to: 48, long: 0.13, vol: 0.8 });
+    k.noise({ from: 1100, to: 300, long: 0.09, vol: 0.5 });
+  },
+  hit: (k) => {
+    k.noise({ from: 2400, to: 500, long: 0.07, vol: 0.7 });
+    k.tone({ from: 260, to: 55, long: 0.15, vol: 0.95 });
+  },
+  flies: (k) => {
+    k.tone({ from: 300, to: 1250, long: 0.5, vol: 0.45 });
+    k.noise({ from: 500, to: 160, at: 0.6, long: 0.3, vol: 0.8 });
+  },
+  klirr: (k) => [2900, 3700, 2300, 4300, 3300].forEach((from, i) => k.tone({ wave: 'triangle', from, to: from * 0.9, at: i * 0.05, long: 0.22, vol: 0.28 })),
+  truce: (k) => [392, 494, 587, 784].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.09, long: 0.22, vol: 0.4 })),
+  enough: (k) => k.tone({ wave: 'sawtooth', from: 120, to: 70, long: 0.8, vol: 0.9, mouth: 500, shake: [9, 8] }),
   // The special evenings
   troete: (k) => [0, 0.22, 0.44].forEach((at, i) => k.tone({ wave: 'sawtooth', from: 330 + i * 110, to: i === 2 ? 760 : 350 + i * 110, at, long: i === 2 ? 0.7 : 0.18, vol: 0.4, mouth: 1500, shake: [26, 22] })),
   oops: (k) => [880, 1050, 940, 1180].forEach((from, i) => k.tone({ from, to: from * 1.12, at: i * 0.09, long: 0.08, vol: 0.28 })),

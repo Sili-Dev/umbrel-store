@@ -43,13 +43,16 @@ export const order = {
     return k === last ? 'normal' : k;
   },
   /** What a guest wants, and in which words. At a wedding most take the `feast`. */
-  order(m: Menu, rng: () => number, feast: number | null = null): { order: Order; text: string } {
-    if (feast !== null && rng() < 0.65) {
+  order(m: Menu, rng: () => number, feast: number | null = null, kid = false): { order: Order; text: string } {
+    if (feast !== null && !kid && rng() < 0.65) {
       const f = m.dishes[feast]!;
       const l = isSteak(f) ? pick(LEVELS, rng) : null;
       return { order: { dish: feast, wish: null, level: l?.id ?? null }, text: [pick(['Das Festmenü, bitte.', 'Was alle nehmen!', 'Na, das Festmenü natürlich.'], rng), `Also: ${f.name}.`, l && pick(l.says, rng)].filter(Boolean).join(' ') };
     }
-    const dish = Math.floor(rng() * m.dishes.length);
+    // Where there is something stronger, most grown-ups have come for it, and children do not get it.
+    const strong = m.dishes.some((x) => x.alk) ? !kid && rng() < 0.75 : null;
+    const list = m.dishes.flatMap((x, i) => (strong === null || (kid ? x.kids : !!x.alk === strong) ? [i] : []));
+    const dish = pick(list, rng);
     const d = m.dishes[dish]!;
     const wish = rng() < 0.5 ? pick(d.wishes, rng) : null;
     const level = isSteak(d) ? pick(LEVELS, rng) : null;

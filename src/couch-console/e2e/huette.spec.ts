@@ -262,11 +262,11 @@ test('in the bar somebody looks at papers, and orders come across the counter', 
   await anna.getByRole('button', { name: 'Volle Hütte' }).click();
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await anna.getByRole('button', { name: /klebrigen Theke/ }).click();
-  await anna.locator('.jobs').getByRole('button', { name: /^Tür und Gläser/ }).click();
+  await anna.locator('.jobs').getByRole('button', { name: /^Security und Gläser/ }).click();
   await expect(anna.locator('.closet')).toContainText('Klaus');
   await shot(anna, 'phone-huette-bar-lobby');
   await anna.getByRole('button', { name: 'Laden auf!' }).click();
-  await expect(anna.locator('.job')).toHaveText('Tür und Gläser');
+  await expect(anna.locator('.job')).toHaveText('Security und Gläser');
   await expect(anna.locator('.news')).toContainText('Ausweise prüfen', { timeout: 60_000 });
   // The entrance is at the bottom left: first down, then along the wall.
   await walk(anna, 0, 50, () => anna.waitForTimeout(2500));

@@ -88,12 +88,25 @@ Works in all seven places. The first group is always children; two in three tabl
 
 ## An eighth place: a bar (0.24.0)
 
-„Zur klebrigen Theke“, 38 stars. Drinks only (nothing stronger than Fassbrause), no tables and no hatch: six seats for two or four in a row along the counter. The work is divided differently here, so jobs, hints and texts have words of their own (`bar.ts`).
+„Zur klebrigen Theke“, 38 stars. Drinks only, no tables and no hatch: six seats for two or four in a row along the counter. The work is divided differently here, so jobs, hints and texts have words of their own (`bar.ts`).
 
-- Behind the counter drinks are mixed, orders are taken and glasses are served, all across the counter. Fassbrause comes from the tap, with a glass in hand. The shaker is thrown like dough, coffee has to be watched like meat.
+- Behind the counter drinks are mixed, orders are taken and glasses are served, all across the counter. Beer comes from the tap, with a glass in hand. The shaker is thrown like dough, coffee has to be watched like meat.
 - In front somebody checks papers, clears glasses, takes money and calms people down. Nobody is led to a seat: a group sits down by itself as soon as all of them are checked.
 - Papers: the phone shows the card, the face of whoever stands there, today's date and the rule. One in four is no good: too young, run out, no identity card at all, or somebody else's picture. What is wrong can always be seen; `flawOf` reads a card as a person would, and a test holds it against what was dealt. A fraud caught is worth 2 €, one let in costs 5 € and is thrown out. Whoever is sent away with good papers is insulted; alone, they go. First names go with every face, so that a name never looks like a reason.
 - On a birthday children come in up to twelve, and grown-ups who only want the bouncy castle do not.
 - Klaus, a regular, is the mishap. He sings, spoils the mood around him and hugs whoever comes too near. Talk to him for a moment and he leaves; otherwise he stays half a minute.
-- Kalle, the bouncer, is no player: he stands at the door and goes along when somebody has to leave. In four jobs, the one at the door is the crew's own security.
+- Kalle, the bouncer, is no player: he stands at the door and goes along when somebody has to leave. The job at the door is the crew's own security.
 - Computers check papers, too, and are fooled one time in twenty.
+
+## Drunk guests and brawls (0.25.0)
+
+Only in the bar.
+
+- The menu has three drinks with alcohol (Helles, Tropensturm, Rosa Nilpferd) and three without (Wachmacher, Limo Mimose, Beerenwolke). Three in four grown-ups order something strong; children only ever get lemonade or berries.
+- Everybody has a level from 0 to 3: tipsy, drunk, plastered. A strong drink adds 1 or 1.5, one without takes 1 away. After a drink a group that has had some may order another round instead of paying, up to three, and nobody who is plastered gets one more. The later the evening, the more guests arrive with a head start.
+- Drunks sway, have red noses and hiccup. On the phone their orders are slurred, always in the same way for the same sentence, and names of drinks stay recognisable. They leave bigger tips.
+- From time to time two groups fall out, one of them drunk. First they square up at their seats: whoever calms one of them down ends it. Some fights hardly give a warning.
+- Then fists fly: a cloud of dust wanders about, knocks over whoever touches it, spoils moods nearby and breaks a chair (2 €) every five seconds. Two ways out. Anybody in front may step in (hold, 2.2 s): both sides stay, as friends. Whoever does security may also hit (tap, six blows): faster, but both groups fly out. They pay what they had, without a tip, and are not amused.
+- Kalle joins in with his fists, unless somebody is just talking. Alone he needs about twelve seconds. Computers who only do security fight; the others talk.
+- Brides, grooms and children never fight, and at a birthday nobody is drunk at all. Never while Klaus is there, and never against somebody with a form open.
+- The job at the door is called Security now, so that it is clear that one of the players is the bouncer; Kalle only helps.

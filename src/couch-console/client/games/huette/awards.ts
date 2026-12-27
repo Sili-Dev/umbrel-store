@@ -28,6 +28,8 @@ const PRIZES: { of: (s: Stats) => number; from: number; name: string; why: (v: n
   { of: (s) => s.checks, from: 5, name: 'Adlerauge', why: (v) => `${n(v, 'Ausweis', 'Ausweise')} richtig geprüft` },
   { of: (s) => s.fooled, from: 1, name: 'Großes Herz', why: (v) => `${n(v, 'Schwindler', 'Schwindler')} hereingelassen` },
   { of: (s) => s.thrown, from: 1, name: 'Klausflüsterer', why: (v) => `Klaus ${v}-mal nach draußen begleitet` },
+  { of: (s) => s.peace, from: 1, name: 'Ringrichter', why: (v) => `${n(v, 'Schlägerei', 'Schlägereien')} beendet` },
+  { of: (s) => s.punches, from: 4, name: 'Goldene Faust', why: (v) => `${v} Treffer, alle im Dienst` },
   { of: (s) => s.falls, from: 3, name: 'Bodenkontrolle', why: (v) => `${n(v, 'Mal', 'Mal')} hingefallen` },
   { of: (s) => Math.round(s.steps), from: 350, name: 'Marathon mit Schürze', why: (v) => `${n(v, 'Meter', 'Meter')} gelaufen` },
 ];
@@ -68,13 +70,14 @@ const NAMES: Record<Group['kind'], string[]> = {
 const BAR = {
   bad: ['Saß im Trockenen. Leider auch mein Glas.', 'Habe so lange gewartet, dass mein Ausweis abgelaufen ist.', 'Das Highlight war der Ausgang.'],
   slow: ['Lecker, aber zwischendurch bin ich kurz verdurstet.', 'Klaus hat mir sein Leben erzählt. Zweimal.'],
-  good: ['Mein Schirmchen heißt jetzt Dieter und wohnt bei mir.', 'Der Türsteher hat gelächelt. Glaube ich. Ein bisschen.', 'Beste Fassbrause der Stadt. Ich kann wieder nicht schlafen.', 'Ich komme wieder. Das ist keine Drohung.'],
+  good: ['Mein Schirmchen heißt jetzt Dieter und wohnt bei mir.', 'Der Türsteher hat gelächelt. Glaube ich. Ein bisschen.', 'Bestes Helles der Stadt. Das Dunkle danach war mein Heimweg.', 'Ich komme wieder. Das ist keine Drohung.'],
 };
 const pick = <T>(l: readonly T[], g: Group) => l[(g.id * 7 + g.guests[0]!.look) % l.length]!;
 /** What a group writes afterwards. */
 export function review(g: Group): Review {
   const bar = !!g.guests[0]!.pass;
-  const says = bar && (g.log.angry || !g.log.paid) ? BAR.bad
+  const says = g.log.flew ? ['Ich bin noch nie so weit geflogen. Danke, Kalle.', 'Rausgeworfen worden. Die Landung war weich, da lag schon einer.', 'Isch hatte angefangen. Trotzdem: Frechheit.']
+    : bar && (g.log.angry || !g.log.paid) ? BAR.bad
     : g.log.angry || !g.log.paid
     ? ['Wir sind dann nach Hause gegangen und haben Toast gegessen.', 'Habe so lange gewartet, dass ich jetzt einen Bart habe.', 'Das Highlight war der Ausgang.', 'Mein Magen knurrt noch heute. Das Gericht kenne ich nur vom Hörensagen.']
     : g.log.short ? ['Beim Wechselgeld wurde kreativ gerechnet.', 'Essen gut, Mathe ungenügend.']

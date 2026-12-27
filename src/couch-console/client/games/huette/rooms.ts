@@ -466,7 +466,7 @@ export function room(t: Shift) {
           l.stack = seatsOf(s).map((c) => {
             const g = new THREE.Group();
             glass(g, [], 0, true);
-            melt(g).position.set(x + c.x, TOP + 0.01, z + 0.22);
+            melt(g).position.set(x + c.x + 0.16, TOP + 0.01, z - 0.12);
             group.add(g);
             return g;
           });

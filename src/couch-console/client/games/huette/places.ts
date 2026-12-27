@@ -153,9 +153,9 @@ export const PLACES: Place[] = [
     ],
   },
   {
-    id: 'bar', name: 'Bar „Zur klebrigen Theke“', about: 'Nur Getränke, bestellt wird direkt an der Theke. Rein darf, wer einen echten Ausweis hat. Kalle an der Tür hat seine Lesebrille vergessen.', mishap: 'klaus', bar: true, slow: 1, more: { x: 13, z: 1, sign: 'e' }, fuse: { x: 19, z: 2 },
+    id: 'bar', name: 'Bar „Zur klebrigen Theke“', about: 'Nur Getränke, bestellt wird direkt an der Theke. Mit jeder Runde werden die Gäste betrunkener. Rein darf, wer einen echten Ausweis hat. Kalle an der Tür hat seine Lesebrille vergessen.', mishap: 'klaus', bar: true, slow: 1, more: { x: 13, z: 1, sign: 'e' }, fuse: { x: 19, z: 2 },
     rush: { says: 'Die Karaokebar nebenan ist abgebrannt! Alle kommen her!', quick: 0.75 },
-    tip: [['Ausweise', 'An der Tür prüfen: alt genug, noch gültig, echter Ausweis, richtiges Foto? Ein Fehler kostet 5 € oder einen guten Gast. Wer rein darf, sucht sich selbst einen Platz.'], ['Theke', 'Bestellt und serviert wird von hinten, über die Theke. Leere Gläser holt ihr von vorn, vorher setzt sich da niemand hin.'], ['Klaus', 'Kommt jeden Abend, singt und umarmt alle. Vorn dicht an ihn heran und den grünen Knopf halten, dann bringt Kalle ihn raus.']],
+    tip: [['Ausweise', 'An der Tür prüfen: alt genug, noch gültig, echter Ausweis, richtiges Foto? Ein Fehler kostet 5 € oder einen guten Gast. Wer rein darf, sucht sich selbst einen Platz.'], ['Theke', 'Bestellt und serviert wird von hinten, über die Theke. Leere Gläser holt ihr von vorn, vorher setzt sich da niemand hin.'], ['Betrunkene', 'Sie bestellen nach, lallen, geben mehr Trinkgeld und fangen Streit an. Steht eine Faust über dem Platz: von vorn beruhigen. Prügeln sie sich schon: mit leeren Händen dazwischengehen. Die Security und Kalle kämpfen auch mit.'], ['Klaus', 'Kommt jeden Abend, singt und umarmt alle. Vorn dicht an ihn heran und den grünen Knopf halten, dann bringt Kalle ihn raus.']],
     rows: [
       '####################',
       '#C1234567CeeHCXCPCC#',
