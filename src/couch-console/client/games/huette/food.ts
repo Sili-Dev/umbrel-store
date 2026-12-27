@@ -409,14 +409,15 @@ function pie(g: G, on: readonly Part[], dough: 'raw' | 'done' | 'black') {
   disc(0.31, 0.02, P(top), 0, 0.065, 0, g);
   if (dough !== 'black') on.forEach((p, i) => topping(p, g, i + 1));
 }
-/** Glazed blue, darker at the rim: counters, table cloths and rice are all nearly white. */
-export const GLAZE = { rim: '#2b62b8', well: '#8dbfea' };
+/** Enamel: light, with a blue rim, because counters, table cloths and rice are all nearly white. */
+export const GLAZE = { rim: '#2f5f9e', body: '#fffaf0', well: '#9dbcd2' };
 export function plate(g: G, y = 0, dirty = false) {
   const o = new THREE.Group();
   o.position.y = y;
   g.add(o);
-  turned([[0, 0.02], [0.24, 0.02], [0.4, 0.07], [0.41, 0.09], [0.24, 0.045], [0, 0.045]], P(GLAZE.rim, 0.3), o);
-  disc(0.27, 0.012, P(GLAZE.well, 0.35), 0, 0.048, 0, o);
+  turned([[0, 0.02], [0.24, 0.02], [0.4, 0.07], [0.41, 0.09], [0.24, 0.045], [0, 0.045]], P(GLAZE.body, 0.3), o);
+  hoop(0.395, 0.026, P(GLAZE.rim, 0.35), 0, 0.08, 0, o).rotation.x = PI / 2;
+  disc(0.255, 0.012, P(GLAZE.well, 0.35), 0, 0.046, 0, o);
   if (dirty) {
     ball(0.09, P('#b5562a'), 0.06, 0.05, 0.04, o, 1.4, 0.2, 0.9);
     ball(0.05, P('#7fae3a'), -0.1, 0.05, -0.06, o, 1.2, 0.3, 1);
