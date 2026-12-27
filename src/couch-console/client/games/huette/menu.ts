@@ -2,11 +2,11 @@
 
 export type Food = 'brot' | 'salat' | 'zwiebel' | 'tomate' | 'kartoffel' | 'teig' | 'kaese' | 'salami' | 'pilze' | 'ananas' | 'nudeln' | 'fleisch' | 'doener'
   | 'reis' | 'lachs' | 'nori' | 'gurke' | 'avocado' | 'garnele' | 'wurst' | 'hack'
-  | 'spaetzle' | 'roesti' | 'speck' | 'fondue' | 'schmarrn' | 'keule' | 'ruebe' | 'fladen' | /** Not to eat. */ 'holz';
-export type Heat = 'fry' | 'oven' | 'pot' | 'grill' | 'pan';
+  | 'spaetzle' | 'roesti' | 'speck' | 'fondue' | 'schmarrn' | 'keule' | 'ruebe' | 'fladen' | /** To drink. */ 'shake' | 'eis' | 'zitrone' | 'beere' | 'kaffee' | 'sahne' | 'brause' | /** Not to eat. */ 'holz';
+export type Heat = 'fry' | 'oven' | 'pot' | 'grill' | 'pan' | 'brew';
 export type Level = 'rare' | 'medium' | 'well';
 /** Out of a bottle or a jar, straight onto the plate. */
-export type Sauce = 'scharf' | 'wasabi' | 'curry' | 'puder';
+export type Sauce = 'scharf' | 'wasabi' | 'curry' | 'puder' | 'schirm';
 /** What lies on a plate. */
 export type Part = Exclude<Food, 'kartoffel' | 'fleisch' | 'holz'> | 'pommes' | Sauce | `steak-${Level}`;
 
@@ -14,6 +14,8 @@ export interface Kind {
   name: string;
   /** What the board does to it; without it nothing needs doing. */
   cut?: string;
+  /** It is thrown up and caught instead. */
+  toss?: true;
   heat?: Heat;
 }
 export const FOOD: Record<Food, Kind> = {
@@ -22,7 +24,7 @@ export const FOOD: Record<Food, Kind> = {
   zwiebel: { name: 'Zwiebel', cut: 'Heulend schneiden' },
   tomate: { name: 'Tomate', cut: 'Schneiden' },
   kartoffel: { name: 'Kartoffel', cut: 'Schneiden', heat: 'fry' },
-  teig: { name: 'Teig', cut: 'Hochwerfen', heat: 'oven' },
+  teig: { name: 'Teig', cut: 'Hochwerfen', toss: true, heat: 'oven' },
   kaese: { name: 'Käse', cut: 'Reiben' },
   salami: { name: 'Salami', cut: 'Schneiden' },
   pilze: { name: 'Pilze', cut: 'Schneiden' },
@@ -46,6 +48,13 @@ export const FOOD: Record<Food, Kind> = {
   keule: { name: 'Keule', heat: 'grill' },
   ruebe: { name: 'Rübe', cut: 'Schneiden', heat: 'pot' },
   fladen: { name: 'Fladen', cut: 'Flach hauen', heat: 'grill' },
+  shake: { name: 'Shaker', cut: 'Hochwerfen', toss: true },
+  eis: { name: 'Eis', cut: 'Zerhacken' },
+  zitrone: { name: 'Zitrone', cut: 'Schneiden' },
+  beere: { name: 'Beeren', cut: 'Zermatschen' },
+  kaffee: { name: 'Kaffee', heat: 'brew' },
+  sahne: { name: 'Sahne' },
+  brause: { name: 'Fassbrause' },
   holz: { name: 'Holz' },
 };
 /** Seconds until it is done, and until it is black. */
@@ -55,6 +64,7 @@ export const HEAT: Record<Heat, { name: string; done: number; black: number }> =
   pot: { name: 'Topf', done: 7, black: 18 },
   grill: { name: 'Grill', done: 5, black: 19 },
   pan: { name: 'Pfanne', done: 6, black: 17 },
+  brew: { name: 'Kaffeemaschine', done: 5, black: 17 },
 };
 /** From when on a steak is what. */
 export const LEVELS: { id: Level; name: string; from: number; says: string[] }[] = [
@@ -66,10 +76,13 @@ export const PARTS: Record<Part, string> = {
   brot: 'Brot', salat: 'Salat', zwiebel: 'Zwiebeln', tomate: 'Tomate', teig: 'Pizzaboden', kaese: 'Käse', salami: 'Salami', pilze: 'Pilze', ananas: 'Ananas',
   nudeln: 'Nudeln', doener: 'Fleisch', pommes: 'Pommes', scharf: 'Scharfe Soße', wasabi: 'Wasabi', curry: 'Currysoße',
   reis: 'Reis', lachs: 'Lachs', nori: 'Alge', gurke: 'Gurke', avocado: 'Avocado', garnele: 'Garnelen', wurst: 'Wurst', hack: 'Frikadelle',
-  spaetzle: 'Spätzle', roesti: 'Rösti', speck: 'Speck', fondue: 'Fondue', schmarrn: 'Schmarrn', puder: 'Puderzucker', keule: 'Keule', ruebe: 'Rüben', fladen: 'Fladenbrot', 'steak-rare': 'Steak blutig', 'steak-medium': 'Steak medium', 'steak-well': 'Steak durch',
+  spaetzle: 'Spätzle', roesti: 'Rösti', speck: 'Speck', fondue: 'Fondue', schmarrn: 'Schmarrn', puder: 'Puderzucker', keule: 'Keule', ruebe: 'Rüben', fladen: 'Fladenbrot',
+  shake: 'Shaker', eis: 'Eis', zitrone: 'Zitrone', beere: 'Beeren', kaffee: 'Kaffee', sahne: 'Sahne', brause: 'Fassbrause', schirm: 'Schirmchen', 'steak-rare': 'Steak blutig', 'steak-medium': 'Steak medium', 'steak-well': 'Steak durch',
 };
 /** Where a part comes from. */
-export const isSauce = (p: Part): p is Sauce => p === 'scharf' || p === 'wasabi' || p === 'curry' || p === 'puder';
+export const isSauce = (p: Part): p is Sauce => p === 'scharf' || p === 'wasabi' || p === 'curry' || p === 'puder' || p === 'schirm';
+/** Comes out of a machine and not out of a crate. */
+export const isDrawn = (f: Food | Part) => f === 'doener' || f === 'brause';
 export const SOURCE = (p: Part): Food | null => (isSauce(p) ? null : p === 'pommes' ? 'kartoffel' : p.startsWith('steak') ? 'fleisch' : (p as Food));
 
 export interface Wish { id: string; name: string; add?: Part; drop?: Part; price: number; says: string[] }
@@ -93,6 +106,11 @@ export const WISHES = {
   ohnespeck: { id: 'ohnespeck', name: 'ohne Speck', drop: 'speck', price: 0, says: ['Ohne Speck, den habe ich selber dabei.', 'Aber den Speck lassen Sie weg, das Schwein ist ein Bekannter.'] },
   ohnezucker: { id: 'ohnezucker', name: 'ohne Zucker', drop: 'puder', price: 0, says: ['Ohne das Weiße, davon liegt draußen genug.', 'Ohne Puderzucker, ich muss sonst immer niesen.'] },
   ohnepilze: { id: 'ohnepilze', name: 'ohne Pilze', drop: 'pilze', price: 0, says: ['Ohne Pilze. Der letzte Koch wollte an mein Erbe.', 'Die Pilze lasst weg, die flüstern immer.'] },
+  schirm: { id: 'schirm', name: 'mit Schirmchen', add: 'schirm', price: 50, says: ['Mit Schirmchen, es soll nachher regnen.', 'Und ein Schirmchen. Ich sammle die. Es sind 412.', 'Ohne Schirmchen trinke ich das nicht, ich bin doch kein Tier.'] },
+  mehreis: { id: 'mehreis', name: 'mit Eis', add: 'eis', price: 50, says: ['Mit Eis. Mir ist heiß, das liegt an mir.', 'Und Eis hinein, damit es länger dauert.'] },
+  ohneeis: { id: 'ohneeis', name: 'ohne Eis', drop: 'eis', price: 0, says: ['Ohne Eis, ich habe empfindliche Zähne. Drei davon sogar eigene.', 'Aber kein Eis. Das hat schon mein erstes Schiff versenkt.'] },
+  mehrzitrone: { id: 'mehrzitrone', name: 'mit Zitrone', add: 'zitrone', price: 50, says: ['Mit Zitrone. Sauer bin ich eh schon.', 'Und Zitrone dazu, das zählt als Obsttag.'] },
+  ohnesahne: { id: 'ohnesahne', name: 'ohne Sahne', drop: 'sahne', price: 0, says: ['Ohne Sahne, die hängt mir sonst im Bart.', 'Die Sahne lasst weg, ich habe morgen Strand.'] },
 } satisfies Record<string, Wish>;
 export type WishId = keyof typeof WISHES;
 
@@ -168,6 +186,16 @@ export const MENUS = {
       { name: 'Burgfladen', price: 900, parts: ['fladen', 'kaese'], wishes: ['mehrzwiebel', 'mehrpilze', 'ohnekaese'], says: ['Einen Burgfladen. Mit der Zugbrücke geplättet?', 'Den Fladen, den kann man notfalls auch als Schild nehmen.'] },
     ],
     plain: ['Sonst nichts, holder Mundschenk.', 'Mehr nicht. Das Visier geht nur einen Spalt auf.', 'Ganz schlicht, ich bin von niederem Adel.'],
+  },
+  bar: {
+    food: ['shake', 'ananas', 'eis', 'zitrone', 'beere', 'kaffee', 'sahne'], sauce: 'schirm',
+    dishes: [
+      { name: 'Fassbrause', price: 450, parts: ['brause'], wishes: ['schirm', 'mehreis', 'mehrzitrone'], says: ['Eine Fassbrause. Die harte.', 'Einmal vom Fass, ich hatte einen langen Tag.', 'Brause. Gerührt, nicht geschüttelt, sonst sprudelt sie.'] },
+      { name: 'Tropensturm', price: 1050, parts: ['shake', 'ananas', 'eis'], wishes: ['schirm', 'ohneeis', 'mehrzitrone'], says: ['Einen Tropensturm. Windstärke egal.', 'Das Gelbe, nach dem man Palmen sieht. Tropensturm.'] },
+      { name: 'Wachmacher', price: 600, parts: ['kaffee', 'sahne'], wishes: ['mehreis', 'ohnesahne'], says: ['Einen Wachmacher. Ich muss morgen um sechs raus.', 'Kaffee mit Haube, sonst schlafe ich auf der Theke ein.'] },
+      { name: 'Rosa Nilpferd', price: 950, parts: ['shake', 'beere', 'sahne'], wishes: ['schirm', 'mehreis', 'ohnesahne'], says: ['Ein Rosa Nilpferd. Nein, das ist kein Kosename.', 'Das Pinke. Ich bin Manns genug. Rosa Nilpferd.'] },
+    ],
+    plain: ['Sonst nichts. Hören Sie mir einfach nur zu.', 'Ganz normal, wie immer. Ich war noch nie hier.', 'Mehr nicht. Meine Frau denkt, ich gehe joggen.', 'Und schreiben Sie es auf den Deckel von dem da.'],
   },
 } satisfies Record<string, Menu>;
 export type MenuId = keyof typeof MENUS;

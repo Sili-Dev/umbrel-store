@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ball, box, dice, limb, melt, painted, put, rod, tube, turned, V } from '../kutter/parts.ts';
 import { P } from './food.ts';
 import type { NightId } from './nights.ts';
-import { TABLE } from './rooms.ts';
+import { deskOf } from './rooms.ts';
 import type { Shift } from './sim.ts';
 
 // What makes a special evening look like one, at first sight and from the sofa.
@@ -111,8 +111,8 @@ export function dress(t: Shift, night: NightId): Decor {
     }
     for (const s of t.tables) {
       const z = s.z - (s.seats === 4 ? 0 : 0.1);
-      rod(0.07, 0.05, 0.16, P('#cfe9f2', 0.1), s.x, TABLE + 0.08, z, still, 12);
-      for (let i = 0; i < 6; i++) ball(0.08, [pink, white, rose][i % 3]!, s.x + cos(i * 1.05) * 0.09, TABLE + 0.24 + (i % 2) * 0.06, z + sin(i * 1.05) * 0.09, still);
+      rod(0.07, 0.05, 0.16, P('#cfe9f2', 0.1), s.x, deskOf(s) + 0.08, z, still, 12);
+      for (let i = 0; i < 6; i++) ball(0.08, [pink, white, rose][i % 3]!, s.x + cos(i * 1.05) * 0.09, deskOf(s) + 0.24 + (i % 2) * 0.06, z + sin(i * 1.05) * 0.09, still);
     }
     // Everybody may look at the cake. Only look.
     const cake = limb(group, mid, front.y, front.z);
@@ -162,9 +162,9 @@ export function dress(t: Shift, night: NightId): Decor {
     const rnd = dice(5);
     for (const s of t.tables) {
       // Streamers and a bit of everything.
-      for (let i = 0; i < 9; i++) box(0.05, 0.008, 0.035, all[i % 5]!, s.x + (rnd() - 0.5) * 0.7, TABLE + 0.012, s.z + (rnd() - 0.5) * (s.seats === 4 ? 1.1 : 0.5), still, 0.002).rotation.y = rnd() * 3;
-      rod(0.06, 0.05, 0.13, all[s.no % 5]!, s.x, TABLE + 0.07, s.z - 0.06, still, 12);
-      rod(0.01, 0.01, 0.2, white, s.x + 0.02, TABLE + 0.17, s.z - 0.06, still, 5).rotation.z = -0.3;
+      for (let i = 0; i < 9; i++) box(0.05, 0.008, 0.035, all[i % 5]!, s.x + (rnd() - 0.5) * 0.7, deskOf(s) + 0.012, s.z + (rnd() - 0.5) * (s.seats === 4 ? 1.1 : 0.5), still, 0.002).rotation.y = rnd() * 3;
+      rod(0.06, 0.05, 0.13, all[s.no % 5]!, s.x, deskOf(s) + 0.07, s.z - 0.06, still, 12);
+      rod(0.01, 0.01, 0.2, white, s.x + 0.02, deskOf(s) + 0.17, s.z - 0.06, still, 5).rotation.z = -0.3;
     }
     // What was brought along, and nobody may open yet.
     const pile = limb(group, wall, front.y, front.z);
@@ -250,8 +250,8 @@ export function dress(t: Shift, night: NightId): Decor {
     });
     for (const s of t.tables) for (const k of [-1, 1]) {
       // A flag for each club, so that nobody feels left out.
-      rod(0.012, 0.012, 0.4, white, s.x + k * 0.08, TABLE + 0.2, s.z - 0.05, still, 5).rotation.z = -k * 0.25;
-      box(0.2, 0.13, 0.015, k < 0 ? red : blue, s.x + k * 0.22, TABLE + 0.35, s.z - 0.05, still, 0.004);
+      rod(0.012, 0.012, 0.4, white, s.x + k * 0.08, deskOf(s) + 0.2, s.z - 0.05, still, 5).rotation.z = -k * 0.25;
+      box(0.2, 0.13, 0.015, k < 0 ? red : blue, s.x + k * 0.22, deskOf(s) + 0.35, s.z - 0.05, still, 0.004);
     }
     // The match itself, live.
     const [W, H] = [448, 208];
@@ -451,7 +451,7 @@ export function dress(t: Shift, night: NightId): Decor {
       o.castShadow = h.castShadow = h.receiveShadow = false;
       lights.push({ o, h, k: x * 3 + z });
     };
-    for (const s of t.tables) candle(s.x, TABLE, s.z, 3.4);
+    for (const s of t.tables) candle(s.x, deskOf(s), s.z - (s.row ? 0.25 : 0), 3.4);
     candle(door.x, 1.05, door.z + 0.56, 2.6);
     const desk = t.desk();
     candle(desk.x + 0.4, 0.68, desk.z + 0.25, 2.4);

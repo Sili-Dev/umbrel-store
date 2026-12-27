@@ -10,7 +10,7 @@ const CLOTHES = ['#4f97ff', '#ff5a47', '#35a37a', '#b086ff', '#ff963a', '#2f6a8a
 export type Person = ReturnType<typeof person>;
 /** A guest: looks to +x, stands on 0, about a metre and a bit tall. */
 /** `n` is the place in the group: the bride comes first; whoever has birthday is -1. */
-export function person(kind: GuestKind | 'amt', look: number, n = 0) {
+export function person(kind: GuestKind | 'amt' | 'kalle' | 'klaus', look: number, n = 0) {
   const group = new THREE.Group();
   const up = limb(group);
   const pick = (l: string[], k: number) => l[Math.floor(look / k) % l.length]!;
@@ -19,7 +19,7 @@ export function person(kind: GuestKind | 'amt', look: number, n = 0) {
   const bride = kind === 'paar' && n === 0;
   // At a wedding every other one wears a dress.
   const gown = bride || (kind === 'feier' && look % 2 === 0);
-  const wear = P({ paar: bride ? '#ffffff' : '#20222e', feier: gown ? pick(['#ff9ab8', '#8fd0c0', '#ffc46a', '#b9a2ee'], 3) : pick(['#2b3648', '#4a3a5a', '#33506a'], 3), rot: '#e0322a', blau: '#2a62d8', amt: '#8d9499', normal: pick(CLOTHES, 3), influencer: '#ff5fb0', oma: '#8a6bb8', eilig: '#2b3648', kritiker: '#3a2f3a', party: pick(['#19e0c8', '#ffe53a', '#ff4fd8'], 3), kind: pick(['#ff5a47', '#35b8e0', '#ffc928', '#6cc04a', '#b086ff'], 3), eltern: pick(['#7f8f9f', '#9a8a76', '#5f7f78'], 3) }[kind]);
+  const wear = P({ paar: bride ? '#ffffff' : '#20222e', feier: gown ? pick(['#ff9ab8', '#8fd0c0', '#ffc46a', '#b9a2ee'], 3) : pick(['#2b3648', '#4a3a5a', '#33506a'], 3), rot: '#e0322a', blau: '#2a62d8', amt: '#8d9499', kalle: '#1c1c26', klaus: '#19a5b8', normal: pick(CLOTHES, 3), influencer: '#ff5fb0', oma: '#8a6bb8', eilig: '#2b3648', kritiker: '#3a2f3a', party: pick(['#19e0c8', '#ffe53a', '#ff4fd8'], 3), kind: pick(['#ff5a47', '#35b8e0', '#ffc928', '#6cc04a', '#b086ff'], 3), eltern: pick(['#7f8f9f', '#9a8a76', '#5f7f78'], 3) }[kind]);
   const ink = P('#17131c', 0.3);
   if (gown) turned([[0, 0.06], [bride ? 0.42 : 0.33, 0.06], [bride ? 0.36 : 0.28, 0.2], [0.24, 0.42], [0.21, 0.56], [0.12, 0.7], [0, 0.72]], wear, up, 22);
   else turned([[0, 0.22], [0.2, 0.22], [0.25, 0.34], [0.23, 0.56], [0.12, 0.7], [0, 0.72]], wear, up, 20);
@@ -127,6 +127,28 @@ export function person(kind: GuestKind | 'amt', look: number, n = 0) {
     box(0.17, 0.32, 0.3, P(pick(['#ff8cc0', '#6cc04a', '#ffc928'], 5)), -0.27, 0.5, 0, up, 0.06);
     for (const s of [-1, 1]) ball(0.06, P('#ffffff'), -0.34, 0.68, s * 0.1, up);
     rod(0.05, 0.045, 0.11, P('#ffffff'), 0.29, 0.45, 0.2, up, 12);
+  } else if (kind === 'kalle') {
+    // Shoulders like a wardrobe, and just as talkative.
+    ball(0.21, wear, 0, 0.56, 0, up, 0.95, 0.75, 1.55);
+    box(0.04, 0.24, 0.13, P('#ffffff'), 0.2, 0.55, 0, up, 0.02);
+    box(0.03, 0.2, 0.05, ink, 0.225, 0.53, 0, up, 0.01);
+    for (const s of [-1, 1]) box(0.05, 0.075, 0.15, ink, 0.22, 0.95, s * 0.085, up, 0.02);
+    box(0.03, 0.025, 0.4, ink, 0.2, 0.97, 0, up, 0.005);
+    tube([new THREE.Vector3(0, 0.9, 0.24), new THREE.Vector3(-0.06, 0.82, 0.24), new THREE.Vector3(-0.02, 0.76, 0.2), new THREE.Vector3(-0.06, 0.68, 0.16)], 0.014, P('#ffffff'), up);
+    box(0.03, 0.09, 0.2, P('#ffd23c', 0.4), 0.17, 0.6, 0.24, up, 0.01);
+    ball(0.07, P('#3a2a22'), 0.2, 0.74, 0, up, 0.6, 0.9, 1.1);
+  } else if (kind === 'klaus') {
+    // A shirt with flowers, a captain's cap, and a microphone he has brought himself.
+    for (let i = 0; i < 12; i++) ball(0.045, P(['#ffe53a', '#ff5fb0', '#ffffff'][i % 3]!), Math.cos(i * 0.9) * 0.235, 0.36 + (i % 4) * 0.07, Math.sin(i * 0.9) * 0.235, up, 0.8, 1, 0.8);
+    for (let i = 0; i < 11; i++) ball(0.05, P(i % 2 ? '#ff5fb0' : '#ffc928'), Math.cos(i * 0.571) * 0.17, 0.68, Math.sin(i * 0.571) * 0.17, up);
+    ball(0.075, P('#e0322a', 0.4), 0.25, 0.87, 0, up);
+    for (const s of [-1, 1]) ball(0.075, P('#d9d9e0'), 0.2, 0.8, s * 0.07, up, 0.6, 0.6, 1.2);
+    rod(0.26, 0.22, 0.09, P('#ffffff'), -0.02, 1.19, 0, up, 22);
+    rod(0.235, 0.235, 0.06, P('#1f3f6a'), -0.02, 1.1, 0, up, 22);
+    box(0.16, 0.025, 0.28, ink, 0.24, 1.08, 0, up, 0.01);
+    ball(0.045, P('#ffd23c', 0.3), 0.22, 1.13, 0, up);
+    rod(0.025, 0.02, 0.2, ink, 0.34, 0.68, 0.12, up, 8).rotation.z = -0.5;
+    ball(0.055, P('#c3ced6', 0.3), 0.29, 0.79, 0.12, up);
   } else if (kind === 'amt') {
     // A vest, a cap, a clipboard. He is prepared.
     turned([[0.262, 0.3], [0.268, 0.4], [0.25, 0.56], [0.15, 0.69]], new THREE.MeshStandardMaterial({ color: '#e4ff2a', emissive: '#8aa000', emissiveIntensity: 0.5, side: THREE.DoubleSide }), up, 20);

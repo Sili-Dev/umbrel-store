@@ -5,7 +5,7 @@ import type { NightId } from './nights.ts';
 // The places as text. One sign is one square metre, x to the right and z down.
 // # wall · . kitchen · , dining room · digits crates, in the order of the menu · C counter · B board · S sink · P plates · T bin
 // > v < ^ belt, and where it goes · M its motor · W dish washer · Z fuse box
-// f fryer · o oven · n pot · g grill · a pan · O fire box, for wood · A dragon · D spit · X hot sauce · = hatch · R chute for dirty plates · d door · t table for two · q table for four · K till · E entrance · b gate of the bull
+// f fryer · o oven · n pot · g grill · a pan · e coffee machine · H tap · O fire box, for wood · A dragon · D spit · X hot sauce · = hatch · R chute for dirty plates · d door · t table for two · q table for four · K till · E entrance · b gate of the bull
 
 export interface Place {
   id: MenuId;
@@ -14,7 +14,9 @@ export interface Place {
   rows: string[];
   /** What is said when the rush begins, and how much quicker guests come then. */
   rush: { says: string; quick: number };
-  mishap: 'spit' | 'dough' | 'bull' | 'curve' | 'belt' | 'snow' | 'dragon';
+  mishap: 'spit' | 'dough' | 'bull' | 'curve' | 'belt' | 'snow' | 'dragon' | 'klaus';
+  /** Drinks only: the tables are seats at the counter, guests order across it, and at the door somebody looks at their papers. */
+  bar?: true;
   /** Longer between two guests where a dish is more work. */
   slow: number;
   /** Where another stove goes, once it has been bought. */
@@ -150,6 +152,24 @@ export const PLACES: Place[] = [
       '####################',
     ],
   },
+  {
+    id: 'bar', name: 'Bar „Zur klebrigen Theke“', about: 'Nur Getränke, bestellt wird direkt an der Theke. Rein darf, wer einen echten Ausweis hat. Kalle an der Tür hat seine Lesebrille vergessen.', mishap: 'klaus', bar: true, slow: 1, more: { x: 13, z: 1, sign: 'e' }, fuse: { x: 19, z: 2 },
+    rush: { says: 'Die Karaokebar nebenan ist abgebrannt! Alle kommen her!', quick: 0.75 },
+    tip: [['Ausweise', 'An der Tür prüfen: alt genug, noch gültig, echter Ausweis, richtiges Foto? Ein Fehler kostet 5 € oder einen guten Gast. Wer rein darf, sucht sich selbst einen Platz.'], ['Theke', 'Bestellt und serviert wird von hinten, über die Theke. Leere Gläser holt ihr von vorn, vorher setzt sich da niemand hin.'], ['Klaus', 'Kommt jeden Abend, singt und umarmt alle. Vorn dicht an ihn heran und den grünen Knopf halten, dann bringt Kalle ihn raus.']],
+    rows: [
+      '####################',
+      '#C1234567CeeHCXCPCC#',
+      'S..................#',
+      'S..BCCB....BCCB....T',
+      '#..................#',
+      '#CqCCtCCqCCtCCqCCtd#',
+      '#,,,,,,,,,,,,,,,,,,#',
+      '#,,,,,,,,,,,,,,,,,,R',
+      '#,,,,,,,,,,,,,,,,,,#',
+      'E,,,,,,,,,,,,,,,,,K#',
+      '####################',
+    ],
+  },
 ];
 /** A place with what the crew has bought for it. */
 export function fitted(p: Place, own: ReadonlySet<Perk>, night: NightId | null = null): Place {
@@ -163,11 +183,11 @@ export function fitted(p: Place, own: ReadonlySet<Perk>, night: NightId | null =
   return { ...p, rows: rows.map((r) => r.join('')) };
 }
 
-export type StationKind = 'crate' | 'counter' | 'board' | 'sink' | 'plates' | 'bin' | 'heat' | 'spit' | 'sauce' | 'hatch' | 'chute' | 'table' | 'till' | 'door' | 'belt' | 'motor' | 'washer' | 'fuse' | 'firebox' | 'dragon';
-export interface Spot { kind: StationKind; x: number; z: number; food?: Food; heat?: Heat; /** How many can sit at a table. */ seats?: 2 | 4; /** Where a belt goes from here. */ to?: readonly [number, number] }
-const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', K: 'till', E: 'door', M: 'motor', W: 'washer', Z: 'fuse', O: 'firebox', A: 'dragon' };
+export type StationKind = 'crate' | 'counter' | 'board' | 'sink' | 'plates' | 'bin' | 'heat' | 'spit' | 'sauce' | 'hatch' | 'chute' | 'table' | 'till' | 'door' | 'belt' | 'motor' | 'washer' | 'fuse' | 'firebox' | 'dragon' | 'tap';
+export interface Spot { kind: StationKind; x: number; z: number; food?: Food; heat?: Heat; /** How many can sit at a table. */ seats?: 2 | 4; /** At a counter: all on the near side. */ row?: true; /** Where a belt goes from here. */ to?: readonly [number, number] }
+const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', K: 'till', E: 'door', M: 'motor', W: 'washer', Z: 'fuse', O: 'firebox', A: 'dragon', H: 'tap' };
 const WAYS: Record<string, readonly [number, number]> = { '>': [1, 0], '<': [-1, 0], v: [0, 1], '^': [0, -1] };
-const HEATS: Record<string, Heat> = { f: 'fry', o: 'oven', n: 'pot', g: 'grill', a: 'pan' };
+const HEATS: Record<string, Heat> = { f: 'fry', o: 'oven', n: 'pot', g: 'grill', a: 'pan', e: 'brew' };
 
 export interface Ground {
   w: number;
@@ -190,7 +210,7 @@ export function survey(p: Place, food: Food[]): Ground {
     if (c === 'b') gate = { x, z };
     else if (/\d/.test(c)) spots.push({ kind: 'crate', x, z, food: food[Number(c) - 1]! });
     else if (HEATS[c]) spots.push({ kind: 'heat', x, z, heat: HEATS[c]! });
-    else if (c === 't' || c === 'q') spots.push({ kind: 'table', x, z, seats: c === 'q' ? 4 : 2 });
+    else if (c === 't' || c === 'q') spots.push({ kind: 'table', x, z, seats: c === 'q' ? 4 : 2, ...(p.bar && { row: true as const }) });
     else if (WAYS[c]) spots.push({ kind: 'belt', x, z, to: WAYS[c]! });
     else if (KINDS[c]) spots.push({ kind: KINDS[c]!, x, z });
   }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ball, box, dice, hoop, limb, melt, painted, put, rod, tube, turned, V } from '../kutter/parts.ts';
-import { P, plate, raw } from './food.ts';
+import { glass, P, plate, raw } from './food.ts';
 import type { MenuId } from './menu.ts';
 import type { NightId } from './nights.ts';
 import { dragonModel } from './people.ts';
@@ -11,6 +11,9 @@ export const TOP = 0.72;
 /** Height of a table and of a chair. */
 export const TABLE = 0.56;
 export const CHAIR = 0.3;
+export const STOOL = 0.46;
+/** How high something lies in front of a guest. */
+export const deskOf = (s: { row?: true }) => (s.row ? TOP : TABLE);
 
 interface Style { kitchen: [string, string]; dining: 'wood' | 'tiles' | 'planks'; dine: [string, string]; brick: [string, string]; cap: string; counter: string; top: string; cloth: string; chair: string; ground: string; sky: string; fog: string; sun: string; power: number; soft: number; shade: string }
 export const STYLES: Record<MenuId, Style> = {
@@ -20,6 +23,7 @@ export const STYLES: Record<MenuId, Style> = {
   sushi: { kitchen: ['#eef3ee', '#b9d0c4'], dining: 'planks', dine: ['#d9b98a', '#cda978'], brick: ['#3a4a6b', '#33415f'], cap: '#c8323a', counter: '#4a3a3a', top: '#e8dfd0', cloth: '#c8323a', chair: '#2f3a55', ground: '#6a5a7a', sky: '#2b2450', fog: '#3a2f63', sun: '#ffd9e2', power: 2.2, soft: 1.35, shade: '#8a6aa8' },
   alm: { kitchen: ['#f3ece0', '#c9d6dc'], dining: 'planks', dine: ['#b87a48', '#a56a3b'], brick: ['#a5683a', '#8a5229'], cap: '#f6faff', counter: '#b5483a', top: '#f6e6cc', cloth: '#d8323a', chair: '#8a5a34', ground: '#dbe8f6', sky: '#8fc8f0', fog: '#dcecf9', sun: '#fff2dc', power: 2.5, soft: 1.25, shade: '#9ab4d6' },
   burg: { kitchen: ['#d9d3c6', '#b9b2a4'], dining: 'tiles', dine: ['#b3a896', '#a1957f'], brick: ['#9aa0a6', '#7f868d'], cap: '#6a7178', counter: '#7a5636', top: '#dcc7a0', cloth: '#7a2f8a', chair: '#6b4022', ground: '#7fae5a', sky: '#f2b48a', fog: '#f0cba8', sun: '#ffe0b0', power: 2.6, soft: 1.25, shade: '#8a94a8' },
+  bar: { kitchen: ['#dcd3ea', '#a996c6'], dining: 'planks', dine: ['#8a5340', '#7a4838'], brick: ['#5a4278', '#4d3869'], cap: '#7d5cae', counter: '#8a2f45', top: '#f0c98a', cloth: '#2fc0b2', chair: '#d8324f', ground: '#343a5c', sky: '#1d1b3d', fog: '#2a2752', sun: '#ffe0ee', power: 2.3, soft: 1.4, shade: '#8a6ab8' },
   steak: { kitchen: ['#e8dcc8', '#c9b598'], dining: 'wood', dine: ['#a9713f', '#935d31'], brick: ['#a5683a', '#8d552c'], cap: '#5a3218', counter: '#8a4b2c', top: '#e9c896', cloth: '#d8432f', chair: '#6b4022', ground: '#e8b878', sky: '#8fd6ee', fog: '#ffe6bd', sun: '#fff0cc', power: 2.9, soft: 1.2, shade: '#e0a870' },
 };
 
@@ -101,7 +105,7 @@ export const ROAD = 64;
 /** How deep the ground lies under the floor of the truck. */
 const DROP = 0.95;
 /** Where an item lies on a station. */
-export const lies = (s: Station) => (s.kind === 'heat' ? { fry: TOP + 0.1, oven: TOP + 0.1, pot: TOP + 0.2, grill: TOP + 0.1, pan: TOP + 0.09 }[s.heat!] : s.kind === 'board' ? TOP + 0.05 : TOP + 0.01);
+export const lies = (s: Station) => (s.kind === 'heat' ? { fry: TOP + 0.1, oven: TOP + 0.1, pot: TOP + 0.2, grill: TOP + 0.1, brew: TOP + 0.08, pan: TOP + 0.09 }[s.heat!] : s.kind === 'board' ? TOP + 0.05 : TOP + 0.01);
 
 /** The whole place, melted into a few pieces, and the parts of it that move. */
 export function room(t: Shift) {
@@ -207,7 +211,7 @@ export function room(t: Shift) {
         tube([V(x, TOP, z + back), V(x, TOP + 0.32, z + back), V(x, TOP + 0.34, z + back * 0.45), V(x, TOP + 0.22, z + back * 0.3)], 0.03, steel, still);
         l.stack = Array.from({ length: 4 }, (_, i) => {
           const g = new THREE.Group();
-          plate(g, 0, true);
+          (t.bar ? glass(g, [], 0, true) : plate(g, 0, true));
           melt(g).position.set(x + 0.18, TOP + 0.05 + i * 0.09, z);
           g.rotation.z = 0.35;
           g.scale.setScalar(0.7);
@@ -220,8 +224,14 @@ export function room(t: Shift) {
         counter(x, z);
         l.stack = Array.from({ length: t.dishes }, (_, i) => {
           const g = new THREE.Group();
-          plate(g);
-          melt(g).position.set(x, TOP + i * 0.055, z);
+          if (t.bar) {
+            glass(g);
+            g.scale.setScalar(0.62);
+            melt(g).position.set(x - 0.34 + (i % 4) * 0.225, TOP, z - 0.32 + Math.floor(i / 4) * 0.21);
+          } else {
+            plate(g);
+            melt(g).position.set(x, TOP + i * 0.055, z);
+          }
           group.add(g);
           return g;
         });
@@ -258,6 +268,16 @@ export function room(t: Shift) {
           rod(0.4, 0.4, 0.04, l.glow, x, TOP, z, group, 24);
           turned([[0, 0.03], [0.32, 0.03], [0.4, 0.12], [0.38, 0.13], [0.31, 0.06], [0, 0.06]], ink, still).position.set(x, TOP, z);
           rod(0.03, 0.035, 0.42, wood, x + 0.2, TOP + 0.13, z + face * 0.52, still, 8).rotation.set(PI2 - face * 0.25, 0, -face * 0.35);
+        } else if (s.heat === 'brew') {
+          // It hisses, it steams, and it cost more than the car of the boss.
+          l.glow = glow('#ff5a2a', 0.3);
+          box(0.9, 0.62, 0.36, P('#d8432f', 0.3), x, TOP + 0.31, z - face * 0.28, still, 0.07);
+          box(0.94, 0.07, 0.4, steel, x, TOP + 0.64, z - face * 0.28, still, 0.03);
+          box(0.8, 0.04, 0.5, iron, x, TOP + 0.03, z + face * 0.18, still, 0.02);
+          rod(0.05, 0.07, 0.14, ink, x, TOP + 0.5, z - face * 0.02, still, 12);
+          rod(0.03, 0.03, 0.26, wood, x, TOP + 0.52, z + face * 0.12, still, 8).rotation.x = PI2;
+          for (const k of [-1, 1]) ball(0.05, l.glow, x + k * 0.32, TOP + 0.45, z - face * 0.08, group);
+          for (let i = 0; i < 3; i++) turned([[0, 0], [0.06, 0], [0.09, 0.1], [0.08, 0.1]], P('#ffffff', 0.3), still, 12).position.set(x - 0.28 + i * 0.28, TOP + 0.68, z - face * 0.28);
         } else {
           l.glow = glow('#ff4a1a', 0.5);
           box(0.86, 0.05, 0.86, l.glow, x, TOP + 0.005, z, group, 0.01);
@@ -282,6 +302,18 @@ export function room(t: Shift) {
         }
         ball(0.1, P('#e8392a', 0.35), 0, 1.09, 0, g);
         l.spit = melt(g);
+        break;
+      }
+      case 'tap': {
+        counter(x, z);
+        const gold = P('#e8b83a', 0.25);
+        box(0.8, 0.04, 0.6, iron, x, TOP + 0.01, z + 0.1, still, 0.02);
+        for (const k of [-1, 1]) rod(0.06, 0.08, 0.55, gold, x + k * 0.24, TOP + 0.28, z - 0.26, still, 14);
+        rod(0.09, 0.09, 0.86, gold, x, TOP + 0.58, z - 0.26, still, 16).rotation.z = PI2;
+        for (const k of [-1, 0, 1]) {
+          rod(0.03, 0.03, 0.22, steel, x + k * 0.26, TOP + 0.5, z - 0.1, still, 8).rotation.x = 1.1;
+          rod(0.035, 0.05, 0.34, P(['#d8432f', '#fffaf0', '#2fc0b2'][k + 1]!, 0.3), x + k * 0.26, TOP + 0.84, z - 0.24, still, 10);
+        }
         break;
       }
       case 'belt': {
@@ -377,6 +409,16 @@ export function room(t: Shift) {
       }
       case 'sauce':
         counter(x, z);
+        if (t.menu.sauce === 'schirm') {
+          rod(0.2, 0.16, 0.3, P('#3f7fd0', 0.35), x, TOP + 0.15, z, still, 18);
+          for (const [i, [a, b]] of ([[-0.24, 0.12], [0.22, 0.14], [0, -0.22], [0.02, 0.02]] as const).entries()) {
+            const u = limb(still, x + a, TOP + 0.52 + (i === 3 ? 0.14 : 0), z + b);
+            u.rotation.set(b * 1.3, 0, -a * 1.6);
+            put(new THREE.ConeGeometry(0.2, 0.12, 10), P(['#ff3f8a', '#ffd23c', '#6cc04a', '#ff8a2a'][i]!, 0.6), 0, 0, 0, u);
+            rod(0.012, 0.012, 0.3, wood, 0, -0.15, 0, u, 5);
+          }
+          break;
+        }
         if (t.menu.sauce !== 'scharf') {
           const col = { wasabi: '#9ad64a', curry: '#c8381a', puder: '#ffffff' }[t.menu.sauce as 'curry'];
           turned([[0, 0.02], [0.24, 0.02], [0.32, 0.2], [0.33, 0.3], [0.29, 0.3], [0.27, 0.2]], P({ wasabi: '#2f3a55', curry: '#4b5a63', puder: '#3f7fd0' }[t.menu.sauce as 'curry'], 0.35), still).position.set(x, TOP, z);
@@ -402,13 +444,34 @@ export function room(t: Shift) {
         box(0.72, 0.16, 0.72, steel, x, 1.05, z, still, 0.04);
         box(0.56, 0.05, 0.56, ink, x, 1.13, z, still, 0.02);
         const g = new THREE.Group();
-        plate(g, 0, true);
+        if (t.bar) glass(g, [], -0.2, true);
+        else plate(g, 0, true);
         g.position.set(x, 1.28, z);
         g.rotation.z = 0.9;
         still.add(g);
         break;
       }
       case 'table': {
+        if (s.row) {
+          counter(x, z);
+          for (const c of seatsOf(s)) {
+            const [a, b] = [x + c.x, z + c.z];
+            rod(0.2, 0.18, 0.09, P(st.chair, 0.5), a, STOOL, b, still, 18);
+            rod(0.035, 0.035, STOOL, steel, a, STOOL / 2, b, still, 8);
+            rod(0.15, 0.19, 0.04, steel, a, 0.02, b, still, 16);
+            hoop(0.13, 0.015, steel, a, 0.2, b, still).rotation.x = PI2;
+            // A mat for every glass.
+            rod(0.15, 0.15, 0.012, P(st.cloth), a, TOP + 0.006, z + 0.22, still, 18);
+          }
+          l.stack = seatsOf(s).map((c) => {
+            const g = new THREE.Group();
+            glass(g, [], 0, true);
+            melt(g).position.set(x + c.x, TOP + 0.01, z + 0.22);
+            group.add(g);
+            return g;
+          });
+          break;
+        }
         rod(0.06, 0.06, TABLE, iron, x, TABLE / 2, z, still, 10);
         rod(0.26, 0.3, 0.05, iron, x, 0.03, z, still, 18);
         const cloth = P(st.cloth);
@@ -612,6 +675,74 @@ function surroundings(t: Shift, g: THREE.Group, st: Style, group: THREE.Group, r
     for (const k of [-1, 1]) ball(0.03, P('#17131c'), x + k * 0.08, 1.4, z + 0.19, g);
     rod(0.17, 0.19, 0.24, P('#d8323a'), x, 1.58, z, g, 14);
     for (const k of [0, 0.22]) box(0.12, 1.9, 0.04, P(k ? '#ffd23c' : '#ff5a47', 0.4), w + 0.35 + k, 0.85, 7.6, g, 0.02).rotation.z = k ? 0.1 : -0.1;
+  } else if (t.place.id === 'bar') {
+    const door = t.door();
+    const lit = (c: string) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.5 });
+    const [pink, blue, sun, gold] = [lit('#ff4fa0'), lit('#35d8ff'), lit('#ffd23c'), P('#e8b83a', 0.25)];
+    // The street, still wet, and a pavement.
+    flat(3.4, 60, -3.9, d / 2, P('#262b48', 1), -0.025);
+    for (let i = 0; i < 9; i++) flat(0.14, 1.2, -3.9, -4 + i * 2.6, P('#fff6e0'), -0.02);
+    for (let i = 0; i < 9; i++) flat(0.5 + rnd(), 0.3 + rnd() * 0.4, i % 2 ? -1 - rnd() * 4 : w + 0.6 + rnd() * 2.5, rnd() * d, new THREE.MeshStandardMaterial({ color: i % 3 ? '#6a4a9a' : '#c04a8a', roughness: 0.1 }), -0.012);
+    // Whoever is on the list walks over this.
+    flat(5.2, 0.9, 0.9, door.z, P('#c8243f', 0.9), 0.012);
+    for (const s of [-1, 1]) {
+      for (const x of [-0.9, -1.9, -2.9]) {
+        rod(0.035, 0.035, 0.62, gold, x, 0.31, door.z + s * 0.72, g, 8);
+        ball(0.06, gold, x, 0.65, door.z + s * 0.72, g);
+        rod(0.12, 0.14, 0.04, gold, x, 0.02, door.z + s * 0.72, g, 14);
+      }
+      for (const x of [-0.9, -1.9]) tube([V(x, 0.56, door.z + s * 0.72), V(x - 0.5, 0.36, door.z + s * 0.72), V(x - 1, 0.56, door.z + s * 0.72)], 0.03, P('#c8243f', 0.8), g);
+    }
+    // A shelf along the wall with everything the boss has ever been given.
+    for (const [a, b] of [[1, 8.4], [11, 18.6]] as const) {
+      box(b - a, 0.05, 0.24, P('#7a4a2a'), (a + b) / 2, 1.18, 0.6, g, 0.01);
+      for (let x = a + 0.2; x < b - 0.1; x += 0.24) {
+        const k = rnd();
+        const h = 0.2 + rnd() * 0.12;
+        const m = P(['#35a37a', '#d8432f', '#ffc928', '#4f97ff', '#b086ff', '#f2f6f8'][Math.floor(k * 6)]!, 0.2);
+        rod(0.065, 0.065, h, m, x, 1.2 + h / 2, 0.6, g, 10);
+        rod(0.022, 0.03, 0.12, m, x, 1.26 + h, 0.6, g, 8);
+      }
+    }
+    // The sign: a glass, taller than a man, and it glows.
+    // Leans back, because everybody here looks at it from above.
+    // On football evenings the screen hangs there, and one of them had to go.
+    const neon = limb(t.night === 'fussball' ? new THREE.Group() : g, 9.5, 1.85, -0.1);
+    neon.rotation.x = -0.75;
+    box(4.6, 1.9, 0.08, P('#1d1838', 0.5), 0, 0.98, -0.08, neon, 0.1);
+    for (const s of [-1, 1]) tube([V(-1.35 + s * 0.62, 1.6, 0), V(-1.35 + s * 0.05, 0.9, 0), V(-1.35 + s * 0.05, 0.38, 0), V(-1.35 + s * 0.4, 0.28, 0)], 0.055, pink, neon);
+    rod(0.055, 0.055, 1.24, pink, -1.35, 1.6, 0, neon, 8).rotation.z = PI2;
+    rod(0.05, 0.05, 0.8, blue, -1.35, 1.36, 0, neon, 8).rotation.z = PI2;
+    rod(0.04, 0.04, 1.05, sun, -1.12, 1.5, 0.05, neon, 8).rotation.z = -0.5;
+    hoop(0.17, 0.05, sun, -1.95, 1.62, 0.03, neon);
+    // And so that nobody asks: B, A, R.
+    const stroke = (m: THREE.Material, ...p: [number, number][]) => tube(p.map(([x, y]) => V(x, y, 0)), 0.06, m, neon, false, 40);
+    stroke(blue, [0, 0.35], [0, 0.95], [0, 1.55], [0.42, 1.5], [0.42, 1.05], [0.05, 0.96], [0.5, 0.88], [0.5, 0.4], [0, 0.35]);
+    stroke(sun, [0.8, 0.35], [0.97, 0.95], [1.1, 1.55], [1.23, 0.95], [1.4, 0.35]);
+    rod(0.05, 0.05, 0.38, sun, 1.1, 0.8, 0, neon, 8).rotation.z = PI2;
+    stroke(pink, [1.7, 0.35], [1.7, 0.95], [1.7, 1.55], [2.12, 1.48], [2.12, 1.05], [1.75, 0.95], [2.18, 0.35]);
+    // Nobody has ever danced here before midnight. Klaus has.
+    if (!t.night) for (let i = 0; i < 6; i++) for (let k = 0; k < 2; k++) {
+      const c = ['#ff4fa0', '#35d8ff', '#ffd23c', '#8f6bff'][(i + k * 2) % 4]!;
+      flat(0.92, 0.92, 7 + i, 7.5 + k, new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.18, roughness: 0.25 }), 0.012);
+    }
+    // Rail for tired feet.
+    rod(0.035, 0.035, w - 3, gold, (w - 1) / 2 - 0.4, 0.2, 5.58, g, 8).rotation.z = PI2;
+    for (const [x, z] of [[-1.7, 1.6], [-1.7, 5.4], [w + 0.9, 2.2], [w + 0.9, 8.4]] as const) {
+      rod(0.05, 0.07, 2, P('#1b1d30'), x, 1, z, g, 8);
+      ball(0.2, lit('#ffe6a8'), x, 2.1, z, g);
+    }
+    // The houses across the street are asleep, but for a few.
+    for (let i = 0; i < 9; i++) {
+      const [x, h, c] = [-3 + i * 3.1, 2.4 + rnd() * 2.6, ['#3a3566', '#2f4470', '#4a3566'][i % 3]!];
+      box(2.7, h, 2, P(c, 0.95), x, h / 2 - 0.1, -4.6, g, 0.04);
+      for (let a = 0; a < 3; a++) for (let b = 0; b < Math.floor(h / 0.8); b++) box(0.36, 0.42, 0.05, rnd() < 0.4 ? sun : P('#20264a', 0.3), x - 0.8 + a * 0.8, 0.5 + b * 0.8, -3.58, g, 0.01);
+    }
+    // Waits for somebody who has had enough. Klaus, mostly.
+    box(1.15, 0.5, 2.2, P('#ffd21f', 0.35), -3, 0.4, 4.2, g, 0.16);
+    box(0.95, 0.42, 1.15, P('#22304a', 0.2), -3, 0.8, 4.15, g, 0.14);
+    box(0.4, 0.16, 0.2, sun, -3, 1.08, 4.15, g, 0.03);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) rod(0.21, 0.21, 0.16, P('#17131c'), -3 + a * 0.54, 0.2, 4.2 + b * 0.7, g, 16).rotation.z = PI2;
   } else if (t.place.id === 'burg') {
     const [stone, dark] = [P('#9aa0a6', 0.95), P('#7f868d', 0.95)];
     // A moat, with a bridge for whoever is hungry.

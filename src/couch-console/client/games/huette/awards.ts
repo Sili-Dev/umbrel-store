@@ -1,6 +1,7 @@
+import { inBar } from './bar.ts';
 import { GUESTS } from './guests.ts';
 import type { Group, Player, Shift, Stats } from './sim.ts';
-import { euro } from './menu.ts';
+import { euro, type MenuId } from './menu.ts';
 import type { Award, Review } from './view.ts';
 
 const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
@@ -24,12 +25,15 @@ const PRIZES: { of: (s: Stats) => number; from: number; name: string; why: (v: n
   { of: (s) => s.fed, from: 2, name: 'Feuermeister', why: (v) => `${n(v, 'Mal', 'Mal')} für Hitze gesorgt` },
   { of: (s) => s.dug, from: 1, name: 'Schneepflug', why: (v) => `${n(v, 'Lawine', 'Lawinen')} weggeschaufelt` },
   { of: (s) => s.cakes, from: 1, name: 'Tortentransport', why: () => 'die Torte heil durch alle Kinder getragen' },
+  { of: (s) => s.checks, from: 5, name: 'Adlerauge', why: (v) => `${n(v, 'Ausweis', 'Ausweise')} richtig geprüft` },
+  { of: (s) => s.fooled, from: 1, name: 'Großes Herz', why: (v) => `${n(v, 'Schwindler', 'Schwindler')} hereingelassen` },
+  { of: (s) => s.thrown, from: 1, name: 'Klausflüsterer', why: (v) => `Klaus ${v}-mal nach draußen begleitet` },
   { of: (s) => s.falls, from: 3, name: 'Bodenkontrolle', why: (v) => `${n(v, 'Mal', 'Mal')} hingefallen` },
   { of: (s) => Math.round(s.steps), from: 350, name: 'Marathon mit Schürze', why: (v) => `${n(v, 'Meter', 'Meter')} gelaufen` },
 ];
 
 /** One for everybody, and no two the same: whoever stands out the most chooses first. */
-export function awards(players: Player[]): Map<number, Award> {
+export function awards(players: Player[], place: MenuId = 'doener'): Map<number, Award> {
   const all = players.flatMap((b) => PRIZES.map((p) => {
     const v = p.of(b.stats);
     const rest = Math.max(0, ...players.filter((o) => o !== b).map((o) => p.of(o.stats)));
@@ -40,7 +44,7 @@ export function awards(players: Player[]): Map<number, Award> {
   for (const { b, p, v } of all) {
     if (out.has(b.who.id) || taken.has(p.name)) continue;
     taken.add(p.name);
-    out.set(b.who.id, { name: p.name, why: p.why(v) });
+    out.set(b.who.id, { name: inBar(place, p.name), why: inBar(place, p.why(v)) });
   }
   for (const b of players) if (!out.has(b.who.id)) out.set(b.who.id, { name: 'Dekoration', why: 'stand sehr schön im Raum' });
   return out;
@@ -60,16 +64,25 @@ const NAMES: Record<Group['kind'], string[]> = {
   kind: ['Emil (7)', 'Klasse 1b', 'Mia, fast sieben', 'FinnDerDrache'],
   eltern: ['Mama von Finn', 'Papa von Mia', 'Elternbeirat 1b'],
 };
+/** Whoever had to show papers was in the bar, and has only been drinking. */
+const BAR = {
+  bad: ['Saß im Trockenen. Leider auch mein Glas.', 'Habe so lange gewartet, dass mein Ausweis abgelaufen ist.', 'Das Highlight war der Ausgang.'],
+  slow: ['Lecker, aber zwischendurch bin ich kurz verdurstet.', 'Klaus hat mir sein Leben erzählt. Zweimal.'],
+  good: ['Mein Schirmchen heißt jetzt Dieter und wohnt bei mir.', 'Der Türsteher hat gelächelt. Glaube ich. Ein bisschen.', 'Beste Fassbrause der Stadt. Ich kann wieder nicht schlafen.', 'Ich komme wieder. Das ist keine Drohung.'],
+};
 const pick = <T>(l: readonly T[], g: Group) => l[(g.id * 7 + g.guests[0]!.look) % l.length]!;
 /** What a group writes afterwards. */
 export function review(g: Group): Review {
-  const says = g.log.angry || !g.log.paid
+  const bar = !!g.guests[0]!.pass;
+  const says = bar && (g.log.angry || !g.log.paid) ? BAR.bad
+    : g.log.angry || !g.log.paid
     ? ['Wir sind dann nach Hause gegangen und haben Toast gegessen.', 'Habe so lange gewartet, dass ich jetzt einen Bart habe.', 'Das Highlight war der Ausgang.', 'Mein Magen knurrt noch heute. Das Gericht kenne ich nur vom Hörensagen.']
     : g.log.short ? ['Beim Wechselgeld wurde kreativ gerechnet.', 'Essen gut, Mathe ungenügend.']
     : g.log.level ? ['Mein Steak hatte seine ganz eigene Meinung zum Garpunkt.', 'Blutig, medium, durch: Hier entscheidet das Schicksal.']
     : g.log.refused ? ['Erst kam etwas anderes, das sah aber auch interessiert aus.', 'Ich habe etwas anderes bestellt. Glaube ich.']
     : g.log.nearly ? ['Nicht ganz, was ich wollte. Aber wer weiß das schon.', 'Fast richtig. Wie mein Leben.']
     : g.log.calmed ? ['Der Service hat mir gut zugeredet. Ich fühle mich verstanden.', 'Kam wütend, ging mit Umarmung.']
+    : bar ? BAR[g.mood < 0.55 ? 'slow' : 'good']
     : g.mood < 0.55 ? ['Lecker, aber zwischendurch bin ich kurz gealtert.', 'Gute Küche. Gemütliches Tempo. Sehr gemütlich.']
     : ({
       normal: ['Alles richtig, alles heiß. Verdächtig gut.', 'Bestes Lokal der Straße. Ist auch das einzige.', 'Ich komme wieder. Das ist keine Drohung.'],

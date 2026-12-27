@@ -31,7 +31,8 @@ describe('the career', () => {
     c = e.career;
     expect(c).toMatchObject({ nights: 2, stars: 3, money: 32_345 + 3 * BONUS, at: { doener: { won: 2, best: 2 } } });
     expect(ahead(c)?.id).toBe('steak');
-    expect(ahead({ ...c, stars: 30 })).toBeNull();
+    expect(ahead({ ...c, stars: 30 })?.id).toBe('bar');
+    expect(ahead({ ...c, stars: 38 })).toBeNull();
     expect(rankOf(c)).not.toBe(rankOf(fresh()));
   });
   test('guests come quicker after good evenings, but not after bad ones, and not without end', () => {

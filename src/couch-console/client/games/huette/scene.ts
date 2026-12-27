@@ -17,7 +17,8 @@ import { bullModel, type dragonModel, person, type Person } from './people.ts';
 import { next, shows } from './recipes.ts';
 import { dress, flakes, type Decor } from './decor.ts';
 import type { NightId } from './nights.ts';
-import { CHAIR, lies, ROAD, room, STYLES, styleOf, TABLE, TOP } from './rooms.ts';
+import { CHAIR, deskOf, lies, ROAD, room, STOOL, STYLES, styleOf, TABLE, TOP } from './rooms.ts';
+import { KLAUS } from './bar.ts';
 import { DT, EMBER, KICK, PARTY, seatsOf, SNEEZE, SNOW, THROW, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 const { sin, cos, PI, min, max, abs } = Math;
@@ -42,10 +43,17 @@ export function dispose(o: THREE.Object3D, paint = false) {
 /** How tall children are, compared with others. */
 const SMALL = 0.76;
 /** One hat for each job, so that one sees from the sofa who does what. Stands on 0. */
-function hat(role: Role, color: string) {
+function hat(role: Role, color: string, bar = false) {
   const g = new THREE.Group();
   const [white, own] = [P('#fffaf0', 0.8), P(color, 0.6)];
-  if (role === 'cook') {
+  if (bar && role === 'till') {
+    // Security. It says so on the cap, for those who cannot tell.
+    const ink = P('#1c1c26', 0.6);
+    put(new THREE.SphereGeometry(0.21, 18, 8, 0, PI * 2, 0, PI / 2), ink, 0, 0, 0, g);
+    rod(0.215, 0.215, 0.05, own, 0, 0.02, 0, g, 20);
+    box(0.17, 0.03, 0.26, ink, 0.24, 0.02, 0, g, 0.01);
+    box(0.02, 0.08, 0.2, P('#ffd23c'), 0.2, 0.09, 0, g, 0.01).rotation.z = 0.35;
+  } else if (role === 'cook') {
     rod(0.2, 0.19, 0.16, own, 0, 0.06, 0, g, 20);
     for (const [x, z] of [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1], [0, 0]] as const) ball(0.15, white, x, 0.3, z, g, 1, 1.1, 1);
     rod(0.19, 0.19, 0.16, white, 0, 0.19, 0, g, 20);
@@ -99,6 +107,9 @@ export class Scene {
   /** One for each hand; how many there are never changes, or everything would have to be painted anew. */
   private lamps: THREE.SpotLight[] = [];
   private clerk: Person | null = null;
+  /** At the door of the bar, and the one he is there for. */
+  private kalle: Person | null = null;
+  private klaus: Person | null = null;
   /** Falls all the time, on the mountain. */
   private snow: ReturnType<typeof flakes> | null = null;
   /** Seconds since the last sneeze. */
@@ -177,6 +188,11 @@ export class Scene {
       this.clerk = person('amt', 11);
       this.scene.add(this.clerk.group);
     }
+    if (t.bar) {
+      this.kalle = person('kalle', 1);
+      this.klaus = person('klaus', 0);
+      this.scene.add(this.kalle.group, this.klaus.group);
+    }
     this.scene.add(this.house.group);
     if (t.place.id === 'alm') {
       this.snow = flakes(t, 150, ['#ffffff'], 0.09, 0.09, true);
@@ -221,12 +237,16 @@ export class Scene {
       this.scene.remove(this.clerk.group);
       dispose(this.clerk.group);
     }
+    for (const x of [this.kalle, this.klaus]) if (x) {
+      this.scene.remove(x.group);
+      dispose(x.group);
+    }
     for (const l of this.lamps) {
       this.scene.remove(l, l.target);
       l.dispose();
     }
     this.lamps = [];
-    this.decor = this.clerk = null;
+    this.decor = this.clerk = this.kalle = this.klaus = null;
     this.scene.environmentIntensity = 0.3;
     this.crew.clear();
     this.guests.clear();
@@ -268,7 +288,7 @@ export class Scene {
     if (e.kind === 'burnt') this.burst(x, TOP + 0.3, z, 10, '#3a3634', 1.2, 0.13, -1);
     if (e.kind === 'fire') this.shake = 0.5;
     if (e.kind === 'bin') this.burst(x, TOP + 0.1, z, 6, '#8fce4a', 1.4, 0.05);
-    if (e.kind === 'sauce') this.burst(x, TOP + 0.3, z, 8, this.shift?.menu.sauce === 'puder' ? '#ffffff' : '#e8200f', 1.6, 0.05);
+    if (e.kind === 'sauce') this.burst(x, TOP + 0.3, z, 8, this.shift?.menu.sauce === 'puder' ? '#ffffff' : this.shift?.bar ? '#ff3f8a' : '#e8200f', 1.6, 0.05);
     if (e.kind === 'cash' || e.kind === 'toomuch') {
       this.burst(x, 1.1, z, 14, '#ffc928', 3, 0.07);
       this.word(e, `+${Math.round((e.money ?? 0) / 10) / 10} €`.replace('.', ','), '.money', 1.9);
@@ -301,10 +321,15 @@ export class Scene {
     if (e.kind === 'cake') this.burst(x, 1.1, z, 16, '#ffd3e0', 2.2, 0.08);
     if (e.kind === 'hurra') for (const c of ['#ff5a47', '#ffc928', '#35b8e0', '#6cc04a', '#ff5fb0']) this.burst(x, 1.3, z, 14, c, 3.6, 0.1, 3);
     if (e.kind === 'flop') for (const c of ['#ffffff', '#ff9ab8', '#8a4a26']) this.burst(x, 0.4, z, 14, c, 2.8, 0.12);
+    if (e.kind === 'tap') this.burst(x, TOP + 0.5, z, 9, '#ffe9b0', 1.3, 0.05);
+    if (e.kind === 'pass') this.burst(x, 1.5, z, 8, '#8fd14a', 1.8, 0.07);
+    if (e.kind === 'caught') this.burst(x, 1.4, z, 14, '#ffc928', 2.4, 0.07);
+    if (e.kind === 'fooled') this.burst(x, 1.4, z, 16, '#ff5a47', 2.6, 0.08);
+    if (e.kind === 'hug' || e.kind === 'thrown') this.burst(x, 1.4, z, 12, '#ff5fb0', 1.8, 0.09, -1.5);
     if (e.kind === 'goal') this.shake = 0.6;
     if (e.kind === 'stamp') this.burst(x, 1.2, z, 14, '#8fd14a', 2.4, 0.08);
     if (e.kind === 'fine') this.burst(x, 1.2, z, 14, '#ff5a47', 2.4, 0.08);
-    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam', 'sneeze', 'snatch', 'cold', 'cake', 'hurra', 'flop'].includes(e.kind) ? '.loud' : '', 1.75);
+    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam', 'sneeze', 'snatch', 'cold', 'cake', 'hurra', 'flop', 'fooled', 'klaus'].includes(e.kind) ? '.loud' : '', 1.75);
   }
 
   // ---- Where something is in the picture, 0 to 1
@@ -463,7 +488,7 @@ export class Scene {
         this.gauges.delete(st);
       }
     });
-    for (const { el, s: st } of this.numbers) this.pin(el, st.x, TABLE, st.z + (st.seats === 4 ? 0.8 : 0.55), '-50%, -30%');
+    for (const { el, s: st } of this.numbers) this.pin(el, st.x, st.row ? 0 : TABLE, st.z + (st.row ? 1.45 : st.seats === 4 ? 0.8 : 0.55), '-50%, -30%');
     for (const { el, s: st } of this.crates) {
       this.pin(el, st.x, TOP, st.z + 0.25, '-50%, -50%');
       el.style.opacity = String(this.lit(s, st.x, st.z));
@@ -561,6 +586,7 @@ export class Scene {
   // ---- The crew
 
   private member(p: Player) {
+    const s = this.shift!;
     const night = this.shift?.night ?? null;
     const key = `${night}/${p.who.char}/${p.who.color}/${p.roles[0]}/${p.who.name}`;
     let c = this.crew.get(p.who.id);
@@ -574,7 +600,7 @@ export class Scene {
       f.wear(apron(p.who.char, night));
       const b = new Ragdoll(char);
       b.size = SIZE;
-      const top = hat(p.roles[0]!, pawnHex(p.who.color));
+      const top = hat(p.roles[0]!, pawnHex(p.who.color), s.bar);
       // A lamp on the forehead.
       if (night === 'strom') {
         hoop(0.215, 0.025, P('#22282e'), 0, 0.02, 0, top).rotation.x = PI / 2;
@@ -679,7 +705,7 @@ export class Scene {
         const fidget = face === 0 && g.state !== 'leave' ? sin(t * 21 + i) * 0.05 : 0;
         // Nobody stays seated after a goal.
         const joy = s.match && s.match.cheer > 0 && s.match.side === g.kind && g.state !== 'leave' ? abs(sin(t * 9 + x.look)) * 0.42 : 0;
-        group.position.set(x.x + fidget, (sits ? CHAIR - (g.kind === 'kind' ? 0.08 : 0.2) : 0) + joy, x.z);
+        group.position.set(x.x + fidget, (sits ? (g.table!.row ? STOOL : CHAIR) - (g.kind === 'kind' ? 0.08 : 0.2) : 0) + joy, x.z);
         const turn = Math.atan2(sin(-x.heading - group.rotation.y), cos(-x.heading - group.rotation.y));
         group.rotation.y += turn * min(1, 10 * dt);
         up.position.y = abs(sin(v.walk)) * 0.06 * step + 0.01 * sin(t * 2.4 + x.look);
@@ -697,16 +723,30 @@ export class Scene {
           now.add(x.plate);
           let o = this.plates.get(x.plate);
           if (!o) {
-            o = itemModel({ id: 0, k: 'teller', cut: false, heat: 0, on: x.plate, n: 1 });
-            o.scale.setScalar(0.66);
+            o = itemModel({ id: 0, k: 'teller', cut: false, heat: 0, on: x.plate, n: 1, ...(s.bar && { glass: true as const }) });
+            o.scale.setScalar(s.bar ? 1 : 0.66);
             this.plates.set(x.plate, o);
             this.scene.add(o);
           }
           const c = seatsOf(g.table)[i]!;
-          o.position.set(g.table.x + Math.sign(c.x) * 0.24, TABLE + 0.01, g.table.z + c.z + 0.05);
+          if (g.table.row) o.position.set(g.table.x + c.x, deskOf(g.table) + 0.01, g.table.z + 0.22);
+          else o.position.set(g.table.x + Math.sign(c.x) * 0.24, TABLE + 0.01, g.table.z + c.z + 0.05);
         }
       });
       this.bubble(g, bubbles);
+    }
+    // Sent away, and offended.
+    for (const x of s.outcast) {
+      now.add(x);
+      const v = this.guests.get(x);
+      if (!v) continue;
+      v.walk += dt * 11;
+      v.p.group.position.set(x.x, 0, x.z);
+      v.p.group.rotation.y = -x.heading;
+      v.p.up.position.y = abs(sin(v.walk)) * 0.05;
+      v.p.up.rotation.z = -0.2;
+      v.p.arms.forEach((a, k) => (a.rotation.z = k ? 2.6 + 0.3 * sin(t * 14) : 0.2));
+      v.p.feet.forEach((f, k) => (f.rotation.z = sin(v.walk + k * PI) * 0.7));
     }
     s.party?.kids.forEach((k, i) => {
       now.add(k);
@@ -749,7 +789,7 @@ export class Scene {
       v.p.feet.forEach((f, k) => (f.rotation.z = sin(v.walk + k * PI) * 0.4));
       if (!x.moving && Math.random() < dt * 1.6) this.burst(x.x, 1.4, x.z, 1, '#f0628f', 0.7, 0.13, -2.5);
     });
-    for (const st of s.tables) if (st.dirty && !s.mine(st)) this.sign(st, 'dirty', null, st.x, 1, st.z, bubbles);
+    for (const st of s.tables) if (st.dirty && !s.mine(st)) this.sign(st, s.bar ? 'glas' : 'dirty', null, st.x, 1, st.z, bubbles);
     for (const [k, v] of this.guests) if (!now.has(k)) {
       this.scene.remove(v.p.group);
       dispose(v.p.group);
@@ -766,7 +806,7 @@ export class Scene {
     }
   }
   private bubble(g: Group, live: Set<object>) {
-    const what = ({ queue: 'queue', order: 'order', wait: 'wait', pay: 'pay', read: 'read' } as Partial<Record<Group['state'], Sign>>)[g.state];
+    const what = this.shift?.bar && g.state === 'queue' && g.seen < g.guests.length ? 'pass' : ({ queue: 'queue', order: 'order', wait: 'wait', pay: 'pay', read: 'read' } as Partial<Record<Group['state'], Sign>>)[g.state];
     if (!what || this.lobby) return;
     const a = g.guests[0]!;
     const [x, z] = g.table && g.state !== 'pay' ? [g.table.x, g.table.z] : [a.x, a.z];
@@ -850,6 +890,7 @@ export class Scene {
     }
     if (s.tickle !== null) for (const c of SNEEZE.spots) spots.push({ x: s.hearth!.x, z: s.hearth!.z + c.z, r: c.r * (0.94 + 0.06 * sin(t * 24)) });
     if (s.match?.kick != null) for (const g of s.groups) if (g.kind === s.match.side && g.table && g.state !== 'pay' && g.state !== 'leave') spots.push({ x: g.table.x, z: g.table.z, r: KICK.near * (0.94 + 0.06 * sin(t * 20)) });
+    if (s.klaus && !s.klaus.out && !this.lobby) spots.push({ x: s.klaus.x, z: s.klaus.z, r: KLAUS.hug * (1.05 + 0.1 * sin(t * 6)) });
     // Pink is where one wants to be.
     if (s.bouquet) spots.unshift({ x: s.bouquet.tx, z: s.bouquet.tz, r: THROW.near * (0.9 + 0.1 * sin(t * 12)) });
     // Whoever runs is not to be run into.
@@ -914,6 +955,7 @@ export class Scene {
         l.target.position.set(p.x + cos(p.heading) * 1.7, 0.3, p.z + sin(p.heading) * 1.7);
       });
     }
+    this.showDoor(s, dt);
     const c = s.clerk;
     if (c && this.clerk) {
       const { group, up, arms, feet, eyes } = this.clerk;
@@ -930,6 +972,31 @@ export class Scene {
       arms.forEach((a, i) => (a.rotation.z = 1.2 + (i ? 0.25 * sin(t * 15) : 0)));
       feet.forEach((f, i) => (f.rotation.z = c.moving ? sin(k + i * PI) * 0.6 : 0));
     }
+  }
+
+  private showDoor(s: Shift, dt: number) {
+    const { t } = this;
+    const stroll = (p: Person | null, o: { x: number; z: number; heading: number; moving: boolean } | null, size: number, k: number) => {
+      if (!p) return false;
+      p.group.visible = !!o;
+      if (!o) return false;
+      p.group.position.set(o.x, 0, o.z);
+      p.group.scale.setScalar(size);
+      p.group.rotation.y += Math.atan2(sin(-o.heading - p.group.rotation.y), cos(-o.heading - p.group.rotation.y)) * min(1, 8 * dt);
+      p.up.position.y = o.moving ? abs(sin(t * k)) * 0.05 : 0.01 * sin(t * 2);
+      p.eyes.scale.y = t % 3.7 < 0.1 ? 0.1 : 1;
+      p.feet.forEach((f, i) => (f.rotation.z = o.moving ? sin(t * k + i * PI) * 0.6 : 0));
+      return true;
+    };
+    // Kalle folds his arms. He has never been seen to unfold them.
+    if (stroll(this.kalle, s.bouncer, 1.45, 8)) this.kalle!.arms.forEach((a, i) => (a.rotation.set(0, (i ? 1 : -1) * 0.85, 1.4 + (i ? 0.12 : -0.08)), (a.position.x = 0.1)));
+    const k = this.lobby ? null : s.klaus;
+    if (!stroll(this.klaus, k, 1.2, 7)) return;
+    // He sways, and sings into something that is not plugged in.
+    this.klaus!.up.rotation.x = 0.16 * sin(t * 2.3);
+    this.klaus!.up.rotation.z = 0.1 * sin(t * 1.7);
+    this.klaus!.arms.forEach((a, i) => (a.rotation.z = i ? 1.5 + 0.2 * sin(t * 6) : k!.out ? 2.7 + 0.3 * sin(t * 11) : 1.9 + 0.7 * sin(t * 2.6)));
+    if (!k!.out && Math.random() < dt * 1.5) this.burst(k!.x, 1.6, k!.z, 1, ['#35d8ff', '#ff4fa0', '#ffd23c'][Math.floor(t) % 3]!, 0.7, 0.11, -2.5);
   }
 
   private fly(dt: number) {

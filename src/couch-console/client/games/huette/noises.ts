@@ -108,6 +108,25 @@ const NOISES: Partial<Record<NoiseName, Noise>> = {
   burp: (k) => k.tone({ wave: 'sawtooth', from: 130, to: 62, long: 0.55, vol: 0.8, attack: 0.04, mouth: 480, shake: [24, 18] }),
   grab: (k) => k.noise({ type: 'bandpass', from: 700, to: 2300, long: 0.12, vol: 0.45 }),
   come: (k) => mutter(k, [280, 320], 1300),
+  // In the bar
+  tap: (k) => {
+    k.noise({ type: 'bandpass', from: 900, to: 2400, long: 0.35, vol: 0.4, attack: 0.05 });
+    k.tone({ from: 300, to: 620, long: 0.3, vol: 0.25 });
+  },
+  pass: (k) => [659, 988].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.07, long: 0.12, vol: 0.35 })),
+  caught: (k) => {
+    k.tone({ from: 150, to: 50, long: 0.12, vol: 0.9 });
+    mutter(k, [300, 260, 200], 900);
+  },
+  fooled: (k) => [0, 0.16].forEach((at) => k.tone({ wave: 'square', from: 196, to: 165, at, long: 0.14, vol: 0.28 })),
+  insult: (k) => mutter(k, [340, 360, 300, 380], 1500),
+  klaus: (k) => [262, 330, 392, 330, 523].forEach((from, i) => k.tone({ wave: 'sawtooth', from: from * 0.97, to: from * 1.04, at: i * 0.17, long: i === 4 ? 0.6 : 0.16, vol: 0.45, mouth: 850, shake: [6, 14] })),
+  sing: (k) => [294, 349, 277].forEach((from, i) => k.tone({ wave: 'sawtooth', from, to: from * 0.93, at: i * 0.24, long: 0.26, vol: 0.4, mouth: 800, shake: [7, 16] })),
+  hug: (k) => {
+    k.noise({ from: 500, to: 200, long: 0.25, vol: 0.6, attack: 0.05 });
+    k.tone({ from: 420, to: 640, at: 0.1, long: 0.2, vol: 0.35 });
+  },
+  thrown: (k) => [523, 440, 349, 262].forEach((from, i) => k.tone({ wave: 'triangle', from, at: i * 0.1, long: 0.16, vol: 0.4 })),
   // The special evenings
   troete: (k) => [0, 0.22, 0.44].forEach((at, i) => k.tone({ wave: 'sawtooth', from: 330 + i * 110, to: i === 2 ? 760 : 350 + i * 110, at, long: i === 2 ? 0.7 : 0.18, vol: 0.4, mouth: 1500, shake: [26, 22] })),
   oops: (k) => [880, 1050, 940, 1180].forEach((from, i) => k.tone({ from, to: from * 1.12, at: i * 0.09, long: 0.08, vol: 0.28 })),
@@ -221,6 +240,13 @@ const HOUSES = {
     compBar: 'x..x..x.x..x..x.', lowBar: '1.......5.......', kick: 'x.....x.x.......', snare: '....x.......x.x.', hat: 'x.x.x.x.x.x.x.x.', drone: 'drone', boom: 'x.......x.......',
     a: { chords: 'Dm C Dm Am', tune: 'd5.4 a4.2 d5.2 e5.2 f5.2 e5.4 | c5.4 g4.2 c5.2 d5.2 e5.2 c5.4 | d5.2 f5.2 a5.4 g5.2 f5.2 e5.4 | d5.2 e5.2 c5.4 a4.6 -.2' },
     b: { chords: 'F C Gm Dm', tune: 'a5.4 f5.2 a5.2 c6.4 a5.4 | g5.4 e5.2 g5.2 c5.4 e5.4 | d5.2 g5.2 a#5.4 a5.2 g5.2 f5.4 | e5.2 f5.2 e5.2 c5.2 d5.6 -.2' },
+  },
+  // Late, and nobody wants to go home.
+  bar: {
+    bpm: 108, swing: 0.34, lead: 'organ', second: 'chime', comp: 'guitar', low: 'bass',
+    compBar: '..x...x...x...x.', lowBar: '1...3...5...3...', kick: 'x.......x.......', snare: '....x.......x...', hat: 'x...x.x.x...x.x.',
+    a: { chords: 'Dm G C Am', tune: 'd5.2 f5.2 a5.2 c6.4 a5.2 f5.4 | g5.2 b5.2 a5.2 g5.2 f5.4 d5.4 | e5.2 g5.2 b5.2 g5.4 e5.2 c5.4 | a4.2 c5.2 e5.4 a5.6 -.2' },
+    b: { chords: 'F G Em A', tune: 'a5.4 f5.2 c5.4 a5.2 g5.2 f5.2 | g5.4 d5.2 b4.4 d5.2 g5.4 | b5.2 g5.2 e5.2 g5.2 b5.4 a5.4 | c#5.2 e5.2 g5.2 e5.2 a5.6 -.2' },
   },
   // Everybody knows how it begins; after that they dance.
   hochzeit: {
