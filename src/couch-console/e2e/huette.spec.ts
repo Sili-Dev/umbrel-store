@@ -284,3 +284,90 @@ test('in the bar somebody looks at papers, and orders come across the counter', 
   await host.waitForTimeout(process.env.SHOTS ? 9000 : 0);
   await shot(host, 'huette-bar');
 });
+
+/** Does what the phone says, as somebody would who plays for the first time: walks to the arrow and presses the button that the text names. */
+async function learn(host: Page, p: Page, name: string, seen: (title: string) => Promise<unknown>) {
+  const stick = (await p.locator('.stick').boundingBox())!;
+  const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+  const middle = async (sel: string, text?: string) => {
+    const b = await host.locator(sel, text ? { hasText: text } : {}).first().boundingBox({ timeout: 500 }).catch(() => null);
+    return b && ([b.x + b.width / 2, b.y + b.height] as const);
+  };
+  let [was, stuck, side] = [[0, 0] as readonly [number, number], 0, 1];
+  await expect(async () => {
+    if (await p.locator('.page h1').count()) return;
+    if (await p.locator('.form.order').count()) {
+      await p.getByRole('button', { name: 'Döner', exact: true }).click({ timeout: 2000 }).catch(() => {});
+      await p.getByRole('button', { name: 'An die Küche' }).click({ timeout: 2000 }).catch(() => {});
+    } else if (await p.locator('.form.cash').count()) {
+      for (const c of ['2 €', '50 ct', 'Geben']) await p.getByRole('button', { name: c, exact: true }).click({ timeout: 2000 }).catch(() => {});
+    } else {
+      const how = (await p.locator('.lesson p').textContent({ timeout: 1000 }).catch(() => '')) ?? '';
+      await seen((await p.locator('.lesson h2').textContent({ timeout: 1000 }).catch(() => '')) ?? '');
+      const to = await middle('.arena .point');
+      const me = await middle('.name', name);
+      // Only the button that says what the text says, or the guest is sent away again at the door.
+      const wanted = /„(.+)“/.exec(how)?.[1];
+      let button = '';
+      for (const b of ['.do', '.hop']) if (wanted && (await p.locator(b).textContent({ timeout: 1000 }).catch(() => '')) === wanted) button = b;
+      if (button) {
+        await p.mouse.up();
+        await p.locator(button).dispatchEvent('pointerdown', { pointerId: 7 });
+        if (how.includes('gedrückt')) await p.waitForTimeout(1500);
+        await p.locator(button).dispatchEvent('pointerup', { pointerId: 7 });
+        await p.waitForTimeout(250);
+      } else if (to && me) {
+        const [dx, dy] = [to[0] - me[0], to[1] - me[1]];
+        const far = Math.hypot(dx, dy) || 1;
+        stuck = Math.hypot(me[0] - was[0], me[1] - was[1]) < 1 ? stuck + 1 : Math.max(0, stuck - 1);
+        was = me;
+        if (stuck > 12) [stuck, side] = [6, -side];
+        const k = stuck > 4 ? side * 1.4 : 0;
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + ((dx - dy * k) / far) * 50, y + ((dy + dx * k) / far) * 50);
+      } else await p.mouse.up();
+    }
+    throw new Error('still learning');
+  }).toPass({ timeout: 300_000, intervals: [100] });
+  await p.mouse.up();
+}
+
+test('somebody new learns the service and begins a real shift', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna');
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.locator('.jobs').getByRole('button', { name: /^Service/ }).click();
+  await anna.getByRole('button', { name: /Pizzeria/ }).click();
+  await anna.getByRole('button', { name: 'Übungsabend' }).click();
+  await expect(host.locator('.panel .goal')).toContainText('Übungsabend');
+  await expect(host.locator('.where')).toContainText('Dönerladen');
+  await expect(anna.locator('.places')).toHaveCount(0);
+  await expect(host.locator('.name')).toHaveCount(2);
+  await shot(host, 'huette-practice-lobby'); await shot(anna, 'phone-huette-practice-lobby');
+  await anna.getByRole('button', { name: 'Übung starten' }).click();
+  await expect(anna.locator('.lesson h2')).toHaveText('Gast hinsetzen');
+  await expect(host.locator('.pupils li')).toHaveCount(1);
+  // Out again, but not by accident.
+  await anna.getByRole('button', { name: 'Übung beenden' }).click();
+  await expect(anna.locator('.lesson')).toBeVisible();
+  await anna.getByRole('button', { name: 'Wirklich beenden?' }).click();
+  await expect(host.locator('.panel.lobby')).toBeVisible();
+  await anna.getByRole('button', { name: 'Übung starten' }).click();
+  await expect(anna.locator('.lesson')).toBeVisible();
+  const titles = new Set<string>();
+  await learn(host, anna, 'Anna', async (t) => {
+    if (titles.has(t)) return;
+    titles.add(t);
+    await host.waitForTimeout(process.env.SHOTS ? 700 : 0);
+    await shot(host, `huette-practice-${titles.size}`); await shot(anna, `phone-huette-practice-${titles.size}`);
+  });
+  await expect(host.locator('.verdict h1')).toHaveText('Ihr seid bereit!');
+  await shot(host, 'huette-practice-ready'); await shot(anna, 'phone-huette-practice-ready');
+  await anna.getByRole('button', { name: 'Erste echte Schicht' }).click();
+  await expect(host.locator('.desk')).toContainText('4:00');
+  await expect(anna.locator('.lesson')).toBeHidden();
+  await expect(anna.locator('.news').first()).toBeVisible();
+});

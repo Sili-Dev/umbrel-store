@@ -35,7 +35,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   let sent = '';
   let shown = '';
   let playing = false;
-  let paint: ((v: Play) => void) | null = null;
+  let paint: ((v: Play, leader: boolean) => void) | null = null;
 
   function push(force = false) {
     const s = JSON.stringify(stick);
@@ -130,6 +130,18 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const text = h('p.hint', { 'aria-live': 'polite' });
     const role = h('p.job');
     const list = h('div.feed');
+    // Practising: one thing to do, and how much is done.
+    const task = h('section.lesson', { hidden: true, 'aria-live': 'polite' });
+    let sure = false;
+    const stop = h('button.recipes', { onclick: () => {
+      if (sure) return ctx.send({ t: 'stop' });
+      sure = true;
+      stop.textContent = 'Wirklich beenden?';
+      setTimeout(() => {
+        sure = false;
+        stop.textContent = 'Übung beenden';
+      }, 4000);
+    } }, 'Übung beenden');
     // Reading a recipe: not a matter for the big screen, so only this phone knows about it.
     let reading = false;
     let latest = v;
@@ -150,10 +162,21 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     const recipes = h('button.recipes', { onclick: () => (reading ? shut() : read(null)) }, 'Rezepte');
     const gloves = h('div.gloves.helm', null, left.el, h('div.keys', null, second.el, main.el), text);
     const sheet = h('div.slip', { hidden: true });
-    ctx.root.replaceChildren(h('div.shift', null, h('div.head', null, h('div.who', null, role, recipes), list), gloves, sheet));
-    let [was, had, open] = ['', '', ''];
-    return (v: Play) => {
+    ctx.root.replaceChildren(h('div.shift', null, h('div.head', null, h('div.who', null, role, recipes, stop), task, list), gloves, sheet));
+    let [was, had, open, told] = ['', '', '', ''];
+    return (v: Play, leader: boolean) => {
       latest = v;
+      stop.hidden = !v.lesson || !leader;
+      task.hidden = !v.lesson;
+      const l = v.lesson;
+      const next = JSON.stringify(l);
+      if (l && next !== told) {
+        const more = told && (JSON.parse(told) as typeof l).done < l.done;
+        told = next;
+        task.classList.toggle('wait', l.wait);
+        task.replaceChildren(h('h2', null, l.name), h('p', null, l.how), h('span', { role: 'img', 'aria-label': `${l.done} von ${l.of} geschafft` }, Array.from({ length: l.of }, (_, i) => h('i', { class: i < l.done ? 'on' : '' }))));
+        if (more) navigator.vibrate?.(60);
+      }
       recipes.hidden = !v.news.some((n) => n.k !== 'floor');
       main.set(v.offer.main);
       second.set(v.offer.second);
@@ -219,20 +242,20 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       h('div.crew', { role: 'group', 'aria-label': 'Tier' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, portrait(ctx.me.color, i)))),
       h('h2', null, 'Dein Job'),
       h('div.jobs', { role: 'group', 'aria-label': 'Job' }, SPLITS[v.split].map((j) => h('button', { 'aria-pressed': String(j === v.job), onclick: () => ctx.send({ t: 'job', j }) }, here !== 'bar' ? SIGNS[j]() : j === 'till' || j === 'front' ? signIcon('pass') : j === 'service' ? signIcon('glas') : icon(j === 'prep' ? 'zitrone' : 'shake'), h('b', null, jobs[j].name), h('small', null, [...(j === v.job ? ['du'] : []), ...(v.crew[j] ?? [])].join(', ') || 'noch frei')))),
-      ...(leader ? [h('h2', null, 'Spielart'), h('div.many.modes', { role: 'group', 'aria-label': 'Spielart' }, ([['single', 'Eine Schicht'], ['career', 'Karriere']] as const).map(([n, name]) => h('button', { 'aria-pressed': String((n === 'career') === !!v.career), onclick: () => ctx.send({ t: 'mode', n }) }, name))),
-        h('p.note', null, v.career ? 'Sterne sammeln, neue Lokale eröffnen und mit dem verdienten Geld einkaufen. Der Stand bleibt auf dem Fernseher gespeichert.' : 'Ein Abend in einem Lokal eurer Wahl. In der Karriere verdient ihr euch die Lokale nacheinander.')] : []),
+      ...(leader ? [h('h2', null, 'Spielart'), h('div.many.modes', { role: 'group', 'aria-label': 'Spielart' }, ([['single', 'Eine Schicht'], ['career', 'Karriere'], ['practice', 'Übungsabend']] as const).map(([n, name]) => h('button', { 'aria-pressed': String(n === (v.practice ? 'practice' : v.career ? 'career' : 'single')), onclick: () => ctx.send({ t: 'mode', n }) }, name))),
+        h('p.note', null, v.practice ? 'Zum Lernen, allein oder mit allen zusammen: Jedes Handy sagt Schritt für Schritt, was zu tun ist. Ohne Uhr und ohne Pannen.' : v.career ? 'Sterne sammeln, neue Lokale eröffnen und mit dem verdienten Geld einkaufen. Der Stand bleibt auf dem Fernseher gespeichert.' : 'Ein Abend in einem Lokal eurer Wahl. In der Karriere verdient ihr euch die Lokale nacheinander.')] : []),
       ...(v.career ? [purse(v.career, leader)] : []),
       ...(leader ? [h('h2', null, 'Aufteilung'), h('div.many', { role: 'group', 'aria-label': 'Aufteilung' }, ([2, 4] as const).map((n) => h('button', { 'aria-pressed': String(n === v.split), onclick: () => ctx.send({ t: 'split', n }) }, `${n} Rollen`))),
-        h('p.note', null, here === 'bar' ? (v.split === 2 ? 'Theke und Tür. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Mixen, Gläser und Tür. Jeder hat eine feste Aufgabe.') : v.split === 2 ? 'Küche und Service. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Herd, Service und Kasse. Jeder hat eine feste Aufgabe.'), h('h2', null, 'Lokal'), h('div.maps.places', { role: 'group', 'aria-label': 'Lokal' }, PLACES.map((p, i) => h('button', { 'aria-pressed': String(i === v.place), disabled: !!v.career && !v.career.open[i], onclick: () => ctx.send({ t: 'place', i }) }, h(`div.sign.${p.id}` as 'div', null, icon(FACE[p.id])), h('b', null, p.name)))),
-        ...(v.career ? [] : [h('h2', null, 'Was ist heute los?'), h('div.many.modes', { role: 'group', 'aria-label': 'Was ist heute los?' }, ([[null, 'Normaler Abend'], ['zufall', 'Überraschung'], ...NIGHT_IDS.map((n) => [n, NIGHTS[n].name])] as [Tonight, string][]).map(([n, name]) => h('button', { 'aria-pressed': String(n === v.tonight), onclick: () => ctx.send({ t: 'night', n }) }, name)))]), ...botsRow(v.bots, ctx.send)] : []),
-      h('h2', null, 'Auftrag für heute'), h('p.note', null, v.goal),
+        h('p.note', null, here === 'bar' ? (v.split === 2 ? 'Theke und Tür. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Mixen, Gläser und Tür. Jeder hat eine feste Aufgabe.') : v.split === 2 ? 'Küche und Service. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Herd, Service und Kasse. Jeder hat eine feste Aufgabe.'), ...(v.practice ? [] : [h('h2', null, 'Lokal'), h('div.maps.places', { role: 'group', 'aria-label': 'Lokal' }, PLACES.map((p, i) => h('button', { 'aria-pressed': String(i === v.place), disabled: !!v.career && !v.career.open[i], onclick: () => ctx.send({ t: 'place', i }) }, h(`div.sign.${p.id}` as 'div', null, icon(FACE[p.id])), h('b', null, p.name))))]),
+        ...(v.career || v.practice ? [] : [h('h2', null, 'Was ist heute los?'), h('div.many.modes', { role: 'group', 'aria-label': 'Was ist heute los?' }, ([[null, 'Normaler Abend'], ['zufall', 'Überraschung'], ...NIGHT_IDS.map((n) => [n, NIGHTS[n].name])] as [Tonight, string][]).map(([n, name]) => h('button', { 'aria-pressed': String(n === v.tonight), onclick: () => ctx.send({ t: 'night', n }) }, name)))]), ...botsRow(v.bots, ctx.send)] : []),
+      ...(v.practice ? [] : [h('h2', null, 'Auftrag für heute'), h('p.note', null, v.goal)]),
       ...(v.night ? [h(`section.tonight.${v.night}` as 'section', null, h('h2', null, `Heute: ${NIGHTS[v.night].name}`), h('p', null, NIGHTS[v.night].about), h('ul.combos', null, NIGHTS[v.night].tip.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, inBar(here, k))), h('small', null, inBar(here, what))))))] : []),
       ...(PLACES[v.place]!.tip ? [h('h2', null, `Besonders hier: ${PLACES[v.place]!.name}`), h('ul.combos', null, PLACES[v.place]!.tip!.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what))))] : []),
       h('h2', null, `So geht’s: ${jobs[v.job].name}`),
       h('ul.combos', null, (here === 'bar' ? BAR_JOBS[v.job].how : HOW[v.job]).map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))),
       ...(JOB[v.job].roles.some((r) => r === 'prep' || r === 'cook') ? [h('h2', null, `Rezepte: ${PLACES[v.place]!.name}`), h('div.pages', null, cookbook(PLACES[v.place]!.id).map((r) => card(r, r.note)))] : []),
     );
-    ctx.root.replaceChildren(page, h('div.ready', null, leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, 'Laden auf!') : h('p', null, 'Gleich macht der Laden auf.')));
+    ctx.root.replaceChildren(page, h('div.ready', null, leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, v.practice ? 'Übung starten' : 'Laden auf!') : h('p', null, v.practice ? 'Gleich beginnt die Übung.' : 'Gleich macht der Laden auf.')));
     page.scrollTop = at;
   }
 
@@ -250,6 +273,10 @@ export default function create(ctx: PhoneCtx): PhoneGame {
         else lift = () => {};
         if (v.phase === 'lobby') lobby(v, leader);
         if (v.phase === 'shop') shop(v, leader);
+        if (v.phase === 'ready')
+          ctx.root.replaceChildren(h('div.page', null, portrait(ctx.me.color, v.char, '.medal'), h('h1', null, 'Ausgelernt!'), h('p.big', null, 'Du weißt jetzt, wie der Laden läuft.'),
+            leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, 'Erste echte Schicht') : null,
+            leader ? h('button.slab', { onclick: () => ctx.send({ t: 'again' }) }, 'Zurück zur Auswahl') : h('p', null, 'Gleich geht es weiter.')));
         if (v.phase === 'results')
           ctx.root.replaceChildren(h('div.page', null, portrait(ctx.me.color, v.char, '.medal'), h('h1', null, v.award?.name ?? 'Feierabend'), h('p.big', null, v.award?.why ?? ''), h('p', null, `${v.stars === 1 ? 'Ein Stern' : v.stars ? `${v.stars} Sterne` : 'Kein Stern'} und ${euro(v.money)} in der Kasse.`),
             v.goal ? h('p', null, `Auftrag: ${v.goal.text}. ${v.goal.won ? 'Geschafft!' : 'Diesmal nicht.'}`) : null,
@@ -257,7 +284,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
             leader ? h('button.slab.go', { onclick: () => ctx.send({ t: v.career?.shop ? 'shop' : 'again' }) }, v.career?.shop ? 'Einkaufen gehen' : v.career ? 'Weiter' : 'Noch eine Schicht') : null,
             leader ? h('button.slab', { onclick: () => ctx.send({ t: 'menu' }) }, 'Zurück zum Menü') : h('p', null, 'Gleich geht es weiter.')));
       }
-      if (v.phase === 'play') paint?.(v);
+      if (v.phase === 'play') paint?.(v, leader);
     },
     destroy() {
       clearInterval(fast);

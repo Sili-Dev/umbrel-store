@@ -110,3 +110,20 @@ Only in the bar.
 - Kalle joins in with his fists, unless somebody is just talking. Alone he needs about twelve seconds. Computers who only do security fight; the others talk.
 - Brides, grooms and children never fight, and at a birthday nobody is drunk at all. Never while Klaus is there, and never against somebody with a form open.
 - The job at the door is called Security now, so that it is clear that one of the players is the bouncer; Kalle only helps.
+
+## Practice evening (0.26.0)
+
+For evenings with somebody who has never played. So far everything was explained as text in the lobby, and then the clock ran.
+
+- **Approaches:** an evening of its own to practise (chosen by the user: everybody can wait for each other), or hints in the first real shift (starts at once, but one learns in a hurry, and those who know it see the hints, too).
+- A third way to play next to "Eine Schicht" and "Karriere": "Übungsabend". Always the kebab shop. Alone or with up to eight.
+- No clock, no mishaps, nothing burns, nobody gets angry. Guests come alone, one after the other, and all want a plain Döner.
+- Each phone shows one thing to do now, and what it belongs to. Something counts as learnt only once it was done. Above the place on the big screen is an arrow in the colour of whoever has to go there.
+- Kitchen: fetch, cut, meat from the spit, put it together, hatch, wash up. Service: seat, order, serve, change, clear. With four jobs everybody learns their part of that.
+- Whoever can do something already leaves it to those who cannot. Whoever has to wait reads for what.
+- What is typed in wrongly is said at once and can be put right, change as well; otherwise a wrong order would block the kitchen.
+- Computers take the jobs nobody has, never more, or they would do what people should practise.
+- The big screen shows how far everybody is. When all are done: "Ihr seid bereit!", and the leader begins a real shift. The leader can stop at any time. Career and money are not touched.
+- What is special in the other places stays text in the lobby, and so do stoves.
+
+How: the computers already know what makes sense next. `bots.ts` tells it for people, too, and `lesson.ts` puts it into words. A test follows only these words, with every size of crew.

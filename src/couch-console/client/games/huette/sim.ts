@@ -1,5 +1,6 @@
 import { cleanOrder, FOOD, HEAT, LEVELS, menuOf, partsOf, price, wrong, type Food, type Heat, type Level, type Menu, type Order, type Part } from './menu.ts';
 import type { Perk } from './career.ts';
+import type { Drill } from './lesson.ts';
 import { BAR_JOBS, BRAWL, CAUGHT, CHEERS, dayOf, DOOR, drunkOf, FLIES, HICKS, INSULTED, KLAUS, PEACE, PUNCHES, ROUNDS, STARES, passFor, SINGS, type Day, type Pass } from './bar.ts';
 import { fitted, survey, type Ground, type Place, type Spot } from './places.ts';
 import { CHECK_IDS, CHECKS, GOALS, NIGHTS, PRIZE, type CheckId, type GoalId, type NightId } from './nights.ts';
@@ -143,6 +144,9 @@ export interface Player {
   busy: string | null;
   /** Seconds since the last blow in a fight. */
   punch: number;
+  /** What was done at least once, and whether the form in front of them was just filled in wrongly; for the practice evening. */
+  did: Set<Drill>;
+  slip: boolean;
   stats: Stats;
 }
 export type Mood = 'queue' | 'follow' | 'read' | 'order' | 'wait' | 'eat' | 'pay' | 'leave';
@@ -220,7 +224,7 @@ export function nameOf(i: Item): string {
 export const seatsOf = (t: { seats?: 2 | 4; row?: true }) => t.row ? Array.from({ length: t.seats ?? 2 }, (_, i) => ({ x: (i - ((t.seats ?? 2) - 1) / 2) * 0.66, z: 0.95 })) : Array.from({ length: t.seats ?? 2 }, (_, i) => ({ x: i % 2 ? 0.92 : -0.92, z: t.seats === 4 ? (i < 2 ? -0.36 : 0.36) : 0 }));
 
 /** What the evening is like in a career: things that were bought, and how quickly guests come. */
-export interface Extras { own?: readonly Perk[]; crowd?: number; night?: NightId | null; goal?: GoalId | null; /** For looking at papers. */ today?: Day }
+export interface Extras { own?: readonly Perk[]; crowd?: number; night?: NightId | null; goal?: GoalId | null; /** No clock, no mishaps, and guests with the patience of angels. */ practice?: boolean; /** For looking at papers. */ today?: Day }
 const LOOSE = ['counter', 'board', 'hatch'];
 
 export class Shift {
@@ -259,6 +263,7 @@ export class Shift {
   /** What is special about this evening, and what they want to manage on top. */
   readonly night: NightId | null;
   readonly goal: GoalId | null;
+  readonly practice: boolean;
   /** How many began the shift: the goals go by that. */
   readonly size: number;
   readonly tally = { broken: 0, angry: 0, burnt: 0, wrong: 0, tips: 0, paid: 0, falls: 0, change: 0, critic: 0 };
@@ -306,6 +311,7 @@ export class Shift {
     this.place = place;
     this.night = extras.night ?? null;
     this.goal = extras.goal ?? null;
+    this.practice = !!extras.practice;
     this.size = crew.length;
     this.menu = menuOf(place.id);
     this.bar = !!place.bar;
@@ -326,6 +332,12 @@ export class Shift {
     if (this.bar) this.bouncer = { ...this.post(), heading: 0, moving: false };
     // On a special evening the house itself behaves better.
     this.trouble = (38 + rng() * 12) * (this.night ? 1.7 : 1);
+    if (this.practice) {
+      this.trouble = Infinity;
+      // Something to wash up while the first guest is still on the way.
+      this.dirty = 4;
+      this.clean -= 4;
+    }
     for (const c of crew) this.join(c.who, c.roles, c.bot);
   }
 
@@ -338,7 +350,7 @@ export class Shift {
     const far = (c: { x: number; z: number }) => Math.min(2.5, ...this.players.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
     const at = free.reduce((a, b) => (far(b) > far(a) + 0.01 ? b : a), free[Math.floor(free.length / 2)]!);
     const p: Player = {
-      who, roles, bot, x: at.x, z: at.z, vx: 0, vz: 0, heading: Math.PI / 2, item: null, mode: null, lead: null, down: 0, dash: 0, tired: 0, busy: null, punch: 9,
+      who, roles, bot, x: at.x, z: at.z, vx: 0, vz: 0, heading: Math.PI / 2, item: null, mode: null, lead: null, down: 0, dash: 0, tired: 0, busy: null, punch: 9, did: new Set(), slip: false,
       stats: { cuts: 0, washed: 0, plated: 0, burnt: 0, fires: 0, orders: 0, typos: 0, served: 0, cleared: 0, seated: 0, cashed: 0, calmed: 0, falls: 0, caught: 0, missed: 0, tips: 0, steps: 0, fed: 0, dug: 0, cakes: 0, checks: 0, fooled: 0, thrown: 0, peace: 0, punches: 0 },
     };
     this.players.push(p);
@@ -555,13 +567,16 @@ export class Shift {
       p.item = null;
       s.work = s.caught = 0;
       this.say(s.kind === 'heat' ? 'sizzle' : 'put', s);
-      if (s.kind === 'hatch' && s.item?.on.length) this.say('bell', s);
+      if (s.kind !== 'hatch' || !s.item?.on.length) return;
+      if (inside) p.did.add('hatch');
+      this.say('bell', s);
     });
     if (inside && kitchen) switch (s.kind) {
       case 'crate': {
         if (!this.has(p, 'prep')) return null;
         if (!h) return act(FOOD[s.food!].name, () => {
           p.item = this.make(s.food!);
+          p.did.add('fetch');
           this.say('take', s);
         });
         return h.k === s.food && state(h) === 'raw' ? act('Zurücklegen', () => void (p.item = null)) : null;
@@ -638,6 +653,7 @@ export class Shift {
       }
       if (s.kind === 'chute' && h) return act(h.k === 'dreck' ? (this.bar ? 'Ab in die Spüle' : 'Ab in die Küche') : 'Weg damit', () => {
         this.dirty += h.k === 'dreck' ? h.n : 1;
+        if (h.k === 'dreck') p.did.add('clear');
         p.item = null;
         this.say('clear', s);
       });
@@ -664,6 +680,7 @@ export class Shift {
         Object.assign(g, { table: s, state: 'read', t: 0, mood: Math.min(1, g.mood + 0.15) });
         p.lead = null;
         p.stats.seated++;
+        p.did.add('seat');
         this.say('seat', s);
       });
       // Nowhere to put them: back in the line they go.
@@ -723,10 +740,15 @@ export class Shift {
         p.item = null;
       }
       p.stats.plated++;
+      this.filled(p, isPlate(h) ? h : o);
       this.say('plate', s);
     } };
   }
 
+  /** Is that a whole dish now? */
+  private filled(p: Player, i: Item) {
+    if (isPlate(i) && this.tickets.some((k) => !wrong(i.on, k.parts))) p.did.add('plate');
+  }
   private secondAt(p: Player, s: Station): Act | null {
     const h = p.item;
     const kitchen = this.has(p, 'prep') || this.has(p, 'cook');
@@ -779,6 +801,7 @@ export class Shift {
           return work(FOOD[i.k].cut!, this.own.has('messer') ? 0.75 : 1.3, () => {
             i.cut = true;
             p.stats.cuts++;
+            p.did.add('cut');
             this.say('cut', s);
           }, 'chop', 'chop');
         }
@@ -786,12 +809,15 @@ export class Shift {
           this.dirty--;
           this.clean++;
           p.stats.washed++;
+          p.did.add('wash');
           this.say('washed', s);
         }, 'wash');
       }
       if (this.has(p, 'cook') && s.kind === 'spit' && (!h || (isPlate(h) && !h.on.includes('doener')))) return work('Absäbeln', 0.8, () => {
         if (p.item) p.item.on.push('doener');
         else p.item = this.make('doener');
+        p.did.add('meat');
+        this.filled(p, p.item);
         this.say('slice', s);
       }, 'chop', 'chop');
       if (this.has(p, 'cook') && s.kind === 'tap' && isPlate(h) && !h.on.includes('bier')) return work('Zapfen', 0.9, () => {
@@ -1067,12 +1093,19 @@ export class Shift {
     if (!x || x.got || !g.table) return false;
     const old = this.ticketOf(g, guest);
     const parts = partsOf(this.menu, o);
+    // Otherwise the kitchen would cook it, and nobody would know why it comes back.
+    p.slip = this.practice && wrong(parts, partsOf(this.menu, x.order)) > 0;
+    if (p.slip) {
+      this.say('refuse', x, { text: 'Äh, nein. Etwas anderes!' });
+      return false;
+    }
     if (old) Object.assign(old, { order: o, parts });
     else {
       this.tickets.push({ id: this.ids++, group: g, guest, table: g.table.no, order: o, parts, t: 0 });
       g.mood = Math.min(1, g.mood + 0.12);
     }
     p.stats.orders++;
+    p.did.add('order');
     if (wrong(parts, partsOf(this.menu, x.order))) p.stats.typos++;
     this.say('order', g.table);
     const after = g.guests.findIndex((y, i) => i > guest && !y.got && (g.state === 'wait' || !this.ticketOf(g, i)));
@@ -1097,6 +1130,7 @@ export class Shift {
     if (p) {
       p.item = null;
       p.stats.served++;
+      p.did.add('serve');
     }
     open.x.got = open.bad ? 'nearly' : 'right';
     open.x.plate = plate.on;
@@ -1122,6 +1156,11 @@ export class Shift {
     const g = p.mode.group;
     const right = g.given - g.bill;
     const back = cents as number;
+    p.slip = this.practice && back !== right;
+    if (p.slip) {
+      this.say('short', g.guests[0]!, { text: back < right ? 'Da fehlt doch was!' : 'Das ist zu viel!' });
+      return false;
+    }
     if (back < right) {
       g.mood = Math.max(0.02, g.mood - 0.2);
       g.log.short = true;
@@ -1136,6 +1175,7 @@ export class Shift {
     g.log.paid = true;
     if (back === right) g.mood = Math.min(1, g.mood + 0.1);
     p.stats.cashed++;
+    p.did.add('cash');
     p.stats.tips += tip;
     this.tally.tips += tip;
     this.tally.paid++;
@@ -1178,6 +1218,13 @@ export class Shift {
   private pace() {
     const n = Math.max(1, Math.min(8, this.players.length));
     return (n === 1 ? 55 : n === 2 ? 42 : 78 / (n + 0.4)) * this.place.slow * this.crowd * (this.rush ? this.place.rush.quick : 1);
+  }
+  /** For practising: alone, and a plain dish, so that everybody can look at the same thing. */
+  private pupil() {
+    const { x, z } = this.door();
+    const out = x > this.ground.w / 2 ? 1 : -1;
+    const says = ['Einmal Döner, bitte. Ganz normal.', 'Ein Döner! Mit allem, was dazugehört.', 'Döner, wie immer. Ich bin zum ersten Mal hier.'];
+    this.groups.push({ id: this.ids++, kind: 'normal', state: 'queue', t: 0, mood: 1, guests: [{ x: x + out * 0.6, z, heading: out > 0 ? Math.PI : 0, order: { dish: 0, wish: null, level: null }, text: says[this.ids % says.length]!, got: null, plate: [], look: Math.floor(this.rng() * 1000), moving: true }], table: null, seen: 0, rounds: 0, calm: 0, bill: 0, given: 0, log: { nearly: 0, refused: 0, calmed: 0, short: false, angry: false, paid: false, tip: 0, level: false } });
   }
   private arrive() {
     // The two of them come first; and a critic there is to please has to come at all.
@@ -1237,7 +1284,8 @@ export class Shift {
     const patience = { queue: 62, order: 55, wait: 115, pay: 60 }[g.state as 'queue'] ?? 0;
     // Fewer hands, more patience.
     // Many plates take longer, and they know it.
-    if (patience) g.mood -= dt / (patience * (g.state === 'wait' ? 1 + Math.max(0, g.guests.length - 2) * 0.25 : 1) * k.patience * (this.few() ? 1.6 : 1) * (this.own.has('kissen') ? 1.25 : 1));
+    if (this.practice) g.mood = Math.max(0.8, g.mood);
+    else if (patience) g.mood -= dt / (patience * (g.state === 'wait' ? 1 + Math.max(0, g.guests.length - 2) * 0.25 : 1) * k.patience * (this.few() ? 1.6 : 1) * (this.own.has('kissen') ? 1.25 : 1));
     g.calm = Math.max(0, g.calm - dt);
     if (patience && g.table && g.state !== 'pay' && this.rival(g, g.table)) {
       g.mood -= (dt / patience) * 0.8;
@@ -1292,7 +1340,7 @@ export class Shift {
       if (g.state === 'eat' && g.t > k.eats) {
         g.table.dirty += g.guests.length;
         if (this.bar && this.again(g)) return;
-        Object.assign(g, { state: 'pay', t: 0, table: null, given: think.given(g.bill, g.kind, this.rng) });
+        Object.assign(g, { state: 'pay', t: 0, table: null, given: this.practice ? (Math.floor(g.bill / 1000) + 1) * 1000 : think.given(g.bill, g.kind, this.rng) });
       }
     } else if (g.state === 'pay') {
       const line = this.paying();
@@ -1797,6 +1845,7 @@ export class Shift {
       const h = HEAT[s.heat!];
       const before = s.item.heat;
       s.item.heat += dt * (this.dark() && s.heat !== 'oven' && !this.hearth ? POWER.slow : 1) * this.warmth() * (before >= h.done ? (this.few() ? 0.6 : 1) * (this.own.has('uhr') ? 0.6 : 1) : 1);
+      if (this.practice) s.item.heat = Math.min(s.item.heat, h.black - 0.1);
       const past = (t: number) => before < t && s.item!.heat >= t;
       if (past(h.done)) this.say('done', s);
       if (past(h.black)) {
@@ -1893,6 +1942,16 @@ export class Shift {
     this.washing(dt);
     this.special(dt);
     for (const g of [...this.groups]) this.host(g, dt);
+    if (this.practice) {
+      // One after the other; a few at once only if many want to practise.
+      const inside = this.groups.filter((g) => g.state !== 'leave').length;
+      const most = Math.max(1, Math.min(3, Math.ceil(this.players.filter((p) => !p.bot).length / 2)));
+      if (inside < most && !this.queue().length && (this.next -= dt) < 0) {
+        this.pupil();
+        this.next = 3;
+      }
+      return;
+    }
     for (const t of this.tickets) t.t += dt;
     if (!this.rush && this.time > SHIFT - RUSH) {
       this.rush = true;

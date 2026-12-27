@@ -100,3 +100,15 @@
 
 /* A fire that has to be fed */
 .gauge.glow i { background: #ff8a2a; } .gauge.cold i { background: #6aa8e0; } .gauge.cold b { color: #ff7a6a; animation: throb .4s infinite alternate; } .gauge.glow span, .gauge.cold span { width: 5em; height: .85em; }
+
+/* The practice evening: one step on the phone, everybody's progress and arrows on the big screen */
+.shift .lesson { background: var(--sun); border: 3px solid var(--ink); border-radius: 1.1rem; padding: .55rem .9rem .7rem; display: grid; gap: .25rem; } .shift .lesson[hidden], .recipes[hidden] { display: none; } .shift .lesson.wait { background: var(--paper); }
+.lesson h2 { margin: 0; font: 400 1.15rem/1.1 var(--title); } .lesson p { margin: 0; font-weight: 700; line-height: 1.25; min-height: 2.5em; }
+.lesson span, .pupils span { display: flex; gap: .3em; } .lesson i, .pupils span i { flex: none; width: .8em; height: .8em; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); } .lesson i.on, .pupils span i.on { background: #6fbf3a; }
+.panel .pupils { position: absolute; left: 1em; right: 1em; bottom: .8em; list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: .5em; } .pupils li { flex: 0 1 12.5em; min-width: 0; box-sizing: border-box; display: grid; grid-template-columns: 2.4em 1fr; column-gap: .5em; align-items: center; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-radius: .9em; padding: .25em .6em .35em .3em; } .pupils li.done { background: #a9e06a; }
+.pupils .face { grid-row: 1 / 4; width: 2.4em; height: 2.4em; } .pupils b { font: 400 1.05em/1.1 var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pupils small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: .85em; line-height: 1.2; } .pupils span i { width: .6em; height: .6em; }
+.arena .point { position: absolute; left: 0; top: 0; } .point i { display: block; width: 2.2em; height: 2.2em; background: var(--ink); clip-path: polygon(28% 0, 72% 0, 72% 45%, 100% 45%, 50% 100%, 0 45%, 28% 45%); position: relative; animation: point .5s infinite alternate ease-in-out; } .point i::after { content: ''; position: absolute; inset: .22em .3em .3em; background: var(--pawn); clip-path: inherit; }
+.closet [aria-label=Spielart] button:last-child { grid-column: 1 / -1; }
+@keyframes point { to { transform: translateY(-.7em); } }
+@media (prefers-reduced-motion: reduce) { .point i { animation: none; } }
+@media (orientation: landscape) { .shift .lesson { grid-template-columns: auto 1fr auto; align-items: center; column-gap: .8rem; padding: .3rem .8rem; } .lesson p { min-height: 0; } .closet .modes { grid-template-columns: repeat(3, 1fr); } .closet [aria-label=Spielart] button:last-child { grid-column: auto; } }

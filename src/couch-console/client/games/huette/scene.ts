@@ -163,6 +163,9 @@ export class Scene {
   private sharp = min(devicePixelRatio, 1.75);
   private wide = { w: 0, h: 0 };
   private tmp = V(0, 0, 0);
+  /** Where somebody who is learning has to go, in their colour. */
+  points: { s: Station; color: number }[] = [];
+  private arrows: HTMLElement[] = [];
   /** Everybody lines up and looks at the sofa. */
   lobby = false;
 
@@ -289,6 +292,7 @@ export class Scene {
     this.lumps = [];
     this.bits = [];
     this.over.replaceChildren();
+    this.arrows = [];
   }
 
   // ---- Small things that fly
@@ -523,6 +527,14 @@ export class Scene {
         g.el.remove();
         this.gauges.delete(st);
       }
+    });
+    while (this.arrows.length > this.points.length) this.arrows.pop()!.remove();
+    this.points.forEach(({ s: st, color }, i) => {
+      const el = (this.arrows[i] ??= this.over.appendChild(h('div.point', null, h('i'))));
+      el.style.setProperty('--pawn', pawnHex(color));
+      // Several at the same place stand side by side.
+      const same = this.points.filter((o) => o.s === st);
+      this.pin(el, st.x + (same.indexOf(this.points[i]!) - (same.length - 1) / 2) * 0.55, st.kind === 'spit' ? TOP + 1.2 : TOP + 0.7, st.z);
     });
     for (const { el, s: st } of this.numbers) this.pin(el, st.x, st.row ? 0 : TABLE, st.z + (st.row ? 1.45 : st.seats === 4 ? 0.8 : 0.55), '-50%, -30%');
     for (const { el, s: st } of this.crates) {
