@@ -17,6 +17,8 @@ async function walk(p: Page, dx: number, dy: number, until: () => Promise<unknow
     await p.mouse.up();
   }
 }
+/** For what guests do in their own time: below ten pictures a second the game runs slower than the clock. */
+const GUESTS = 240_000;
 const press = async (p: Page, what: string) => {
   await p.locator(what).dispatchEvent('pointerdown', { pointerId: 7 });
   await p.locator(what).dispatchEvent('pointerup', { pointerId: 7 });
@@ -107,12 +109,12 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   await toTable(host, anna, 'Anna');
   await press(anna, '.hop');
   await expect(anna.locator('.form.order')).toBeVisible();
-  await expect(anna.getByRole('button', { name: 'An die Küche' })).toBeDisabled();
-  await anna.getByRole('button', { name: 'Pommes', exact: true }).click();
-  await anna.getByRole('button', { name: 'mit scharf' }).click();
+  // One tap on the dish is the whole order; what else was said comes along by itself.
+  await expect(anna.locator('.dishes button')).toHaveCount(3);
+  const dish = (await anna.locator('.form mark').first().textContent())!;
   await shot(anna, 'phone-huette-order');
-  await anna.getByRole('button', { name: 'An die Küche' }).click();
-  await expect(host.locator('.bons li').first()).toContainText('mit scharf');
+  await anna.locator('.dishes').getByRole('button', { name: dish, exact: true }).click();
+  await expect(host.locator('.bons li').first()).toBeVisible();
   await shot(host, 'huette-order');
 
   // Without Ben a computer goes on with the work, and nothing breaks.
@@ -130,7 +132,7 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
 });
 
 test('with two jobs a late guest joins, and alone one does everything', async ({ browser }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(400_000);
   const host = await openHost(browser);
   const anna = await join(browser, 'Anna');
   await anna.getByRole('button', { name: 'Volle Hütte' }).click();
@@ -149,7 +151,7 @@ test('with two jobs a late guest joins, and alone one does everything', async ({
   await expect(anna.locator('.stick')).toBeVisible();
   await expect(host.locator('.crate')).toHaveCount(4);
   // The computer takes an order; tapping it tells how this one is made.
-  await anna.getByRole('button', { name: /^Rezept für Tisch/ }).first().click({ timeout: 60_000 });
+  await anna.getByRole('button', { name: /^Rezept für Tisch/ }).first().click({ timeout: GUESTS });
   await expect(anna.locator('.recipe.now')).toContainText('Tisch');
   await shot(anna, 'phone-huette-ticket');
   await anna.getByRole('button', { name: 'Zurück an die Arbeit' }).click();
@@ -256,7 +258,7 @@ test('the leader picks a special evening, and a surprise stays one until the doo
 });
 
 test('in the bar somebody looks at papers, and orders come across the counter', async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(420_000);
   const host = await openHost(browser);
   const anna = await join(browser, 'Anna');
   await anna.getByRole('button', { name: 'Volle Hütte' }).click();
@@ -275,12 +277,12 @@ test('in the bar somebody looks at papers, and orders come across the counter', 
   await expect(anna.locator('.papers .mug')).toHaveCount(2);
   await expect(anna.locator('.rule')).toContainText('Ab 18: geboren bis');
   await shot(anna, 'phone-huette-ausweis');
+  // Everybody may come in. Kalle throws out those with false papers, so go on until somebody sits; the computer behind the counter does the rest.
   await expect(async () => {
     if (await anna.locator('.papers').count()) await anna.getByRole('button', { name: 'Rein!' }).click({ timeout: 1000 });
-    expect(await anna.locator('.papers').count()).toBe(0);
-  }).toPass({ timeout: 20_000 });
-  // The computer behind the counter does the rest.
-  await expect(host.locator('.bons li').first()).toContainText('Platz', { timeout: 90_000 });
+    else if (/^Ausweise? bitte!$/.test((await anna.locator('.do').textContent({ timeout: 1000 })) ?? '')) await press(anna, '.do');
+    expect(await host.locator('.bons li', { hasText: 'Platz' }).count()).toBeGreaterThan(0);
+  }).toPass({ timeout: GUESTS, intervals: [300] });
   await host.waitForTimeout(process.env.SHOTS ? 9000 : 0);
   await shot(host, 'huette-bar');
 });
@@ -298,7 +300,6 @@ async function learn(host: Page, p: Page, name: string, seen: (title: string) =>
     if (await p.locator('.page h1').count()) return;
     if (await p.locator('.form.order').count()) {
       await p.getByRole('button', { name: 'Döner', exact: true }).click({ timeout: 2000 }).catch(() => {});
-      await p.getByRole('button', { name: 'An die Küche' }).click({ timeout: 2000 }).catch(() => {});
     } else if (await p.locator('.form.cash').count()) {
       for (const c of ['2 €', '50 ct', 'Geben']) await p.getByRole('button', { name: c, exact: true }).click({ timeout: 2000 }).catch(() => {});
     } else {
@@ -354,7 +355,8 @@ test('without roles nobody chooses a job, and everybody does everything', async 
   await expect(ben.locator('.jobs [aria-pressed=true]')).toHaveText(/^Service/);
   await anna.getByRole('button', { name: 'Alle machen alles' }).click();
   await expect(ben.locator('.jobs')).toHaveCount(0);
-  await anna.getByRole('button', { name: 'Alle machen alles' }).scrollIntoViewIfNeeded();
+  // The page is drawn anew whenever something changes, also while it scrolls.
+  await expect(() => anna.getByRole('button', { name: 'Alle machen alles' }).scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
   await shot(host, 'huette-all'); await shot(anna, 'phone-huette-all'); await shot(ben, 'phone-huette-all-ben');
   await anna.getByRole('button', { name: 'Laden auf!' }).click();
   const cara = await join(browser, 'Cara');
@@ -405,4 +407,25 @@ test('somebody new learns the service and begins a real shift', async ({ browser
   await expect(host.locator('.desk')).toContainText('4:00');
   await expect(anna.locator('.lesson')).toBeHidden();
   await expect(anna.locator('.news').first()).toBeVisible();
+});
+
+test('in the bar one tap on the drink is the whole order', async ({ browser }) => {
+  test.setTimeout(420_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.getByRole('button', { name: /klebrigen Theke/ }).click();
+  await anna.locator('.jobs').getByRole('button', { name: /^Theke/ }).click();
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(anna.locator('.news.floor')).toContainText('will bestellen', { timeout: GUESTS });
+  await toTable(host, anna, 'Anna');
+  await press(anna, '.hop');
+  await expect(anna.locator('.dishes button')).toHaveCount(6);
+  const drink = (await anna.locator('.form mark').first().textContent())!;
+  await shot(anna, 'phone-huette-bar-order');
+  await anna.setViewportSize({ width: 412, height: 780 });
+  await shot(anna, 'phone-huette-bar-order-portrait');
+  await anna.locator('.dishes').getByRole('button', { name: drink, exact: true }).click();
+  await expect(host.locator('.bons li').first()).toContainText(drink);
 });

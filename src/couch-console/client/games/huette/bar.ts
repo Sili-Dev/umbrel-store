@@ -111,7 +111,7 @@ export function inBar(place: MenuId, text: string) {
 export const seatWord = (place: MenuId) => (place === 'bar' ? 'Platz' : 'Tisch');
 
 interface Text { name: string; about: string; how: [string, string][] }
-const DRINKS: [string, string][] = [['Mixen', 'Glas nehmen, Zutaten hinein. Bier gibt es am Zapfhahn: Glas mitnehmen und den grünen Knopf halten.'], ['Bestellung', 'Direkt an der Theke: Wer winkt, will bestellen. Grüner Knopf, zuhören, eintippen.'], ['Servieren', 'Das volle Glas dem richtigen Gast über die Theke schieben. Die Nummer steht an seinem Platz.']];
+const DRINKS: [string, string][] = [['Mixen', 'Glas nehmen, Zutaten hinein. Bier gibt es am Zapfhahn: Glas mitnehmen und den grünen Knopf halten.'], ['Bestellung', 'Direkt an der Theke: Wer winkt, will bestellen. Grüner Knopf, zuhören, Getränk antippen. Extrawünsche werden von selbst notiert.'], ['Servieren', 'Das volle Glas dem richtigen Gast über die Theke schieben. Die Nummer steht an seinem Platz.']];
 const IDS: [string, string] = ['Ausweise', 'An der Tür den gelben Knopf drücken. Auf dem Handy siehst du den Ausweis und wer davorsteht. Alter, Datum und Foto müssen stimmen.'];
 const OUT: [string, string] = ['Klaus', 'Singt, umarmt alle und vergrault die Gäste. Nah heran, grünen Knopf halten, Kalle bringt ihn raus.'];
 const FIGHT: [string, string] = ['Schlägerei', 'Pöbeln zwei Betrunkene, dann beruhigen: am Platz den grünen Knopf halten. Fliegen schon die Fäuste, mit leeren Händen dicht heran: dazwischengehen (grün), dann bleiben sie als Freunde. Die Security darf auch mitkämpfen (gelb). Kalle hilft, aber wer fliegt, trinkt nichts mehr.'];
@@ -143,9 +143,12 @@ export const PUNCHES = ['ZACK!', 'RUMMS!', 'AUA!', 'PATSCH!', 'Nicht die Brille!
 export const FLIES = ['Und tschüss!', 'Guten Flug!', 'Raus hier!', 'Ab an die frische Luft!'];
 export const PEACE = ['Du bischt mein beschter Freund!', 'Isch hab disch lieb, Mann!', 'Worum ging es eigentlich?'];
 export const CHEERS = ['Noch eine Runde!', 'Eins geht noch!', 'Auf den Barkeeper!', 'Das Glas hat ein Loch!'];
-/** What is left of a sentence. It must still be possible to find out what they want. */
-export function slur(text: string, level: number) {
+/** What is left of a sentence. `clear` is what everybody can still say: what they want. */
+export function slur(text: string, level: number, clear: string[] = []): string {
   if (level < 1) return text;
+  // One sign in the place of each, which no rule below touches.
+  const sign = (i: number) => String.fromCharCode(0xe000 + i);
+  if (clear.length) return clear.reduce((out, w, i) => out.replaceAll(sign(i), w), slur(clear.reduce((out, w, i) => out.replaceAll(w, sign(i)), text), level));
   let out = text;
   if (level > 1) out = out.replace(/\bIch\b/g, 'Isch').replace(/\bich\b/g, 'isch').replace(/st(?=[aeiouäöü])/g, 'scht').replace(/ss|ß/g, 'sch').replace(/z(?=[aeiou])/g, 'ts');
   if (level > 2) out = out.replace(/([aeou])(?=[lnr][a-z])/g, '$1$1');
