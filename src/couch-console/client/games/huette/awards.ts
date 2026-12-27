@@ -50,6 +50,10 @@ const NAMES: Record<Group['kind'], string[]> = {
   eilig: ['Dr. Hektik', 'KeineZeit3000', 'Pendler Peter'],
   kritiker: ['Der stille Löffel', 'Gault & Mürrisch', 'A. Nonym'],
   party: ['DJ Hunger', 'xX_Nachteule_Xx', 'Kevin (ohne Schuhe)'],
+  paar: ['Frau und Herr Neu-Verheiratet', 'Schatzi & Hase'],
+  feier: ['Tante Gisela', 'Onkel Herbert', 'Trauzeuge Tim', 'Cousine Conny'],
+  rot: ['Frikadellen-Fred', 'Ultra_Ute', 'Kurve Rot'],
+  blau: ['Senf-Siggi', 'BlauerBernd', 'Block B'],
 };
 const pick = <T>(l: readonly T[], g: Group) => l[(g.id * 7 + g.guests[0]!.look) % l.length]!;
 /** What a group writes afterwards. */
@@ -69,6 +73,10 @@ export function review(g: Group): Review {
       eilig: ['Rein, Essen, raus. Perfekt. Muss los.', 'Schneller als meine Bahn. Gut, das ist nicht schwer.'],
       kritiker: ['Ein mutiger Teller, der mich an nichts erinnert. Großartig.', 'Ich habe geweint. Es waren die Zwiebeln. Empfehlung.'],
       party: ['ICH LIEBE DIESEN LADEN. WO BIN ICH?', 'Hat mein Leben gerettet. Schuhe sind noch weg.'],
+      paar: ['Wir würden hier jederzeit wieder heiraten.', 'Schöner als die Kirche, und wärmer.'],
+      feier: ['Beim Essen mehr geweint als bei der Trauung.', 'Habe zweimal getanzt und dreimal gegessen.'],
+      rot: ['Auswärtssieg für meinen Magen!', 'Das Essen war ein Volltreffer. Der Schiri nicht.'],
+      blau: ['Ohne Senf ist alles nichts. Hier war alles alles.', 'Zu Hause schmeckt mir das Spiel nie so gut.'],
     } satisfies Record<Group['kind'], string[]>)[g.kind];
   return { name: pick(NAMES[g.kind], g), kind: g.kind, stars: Math.max(1, Math.min(5, Math.round(1 + g.mood * 4.3))), text: pick(says, g) };
 }

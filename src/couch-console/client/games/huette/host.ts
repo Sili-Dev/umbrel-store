@@ -13,6 +13,7 @@ import { ahead, BONUS, buy, cleanCareer, crowd, earn, fresh, isOpen, mayBuy, off
 import { local } from '../../lib/store.ts';
 import { FACE, icon, signIcon } from './icons.ts';
 import { euro } from './menu.ts';
+import { CHECKS, EXTRA, GOAL_IDS, goalOf, goalText, NIGHT_IDS, nightOf, NIGHTS, PRIZE, score, type GoalId, type NightId, type Tonight } from './nights.ts';
 import { form, hands, hint, news, rail } from './news.ts';
 import { Noisemaker, TUNES, type NoiseName } from './noises.ts';
 import { PLACES } from './places.ts';
@@ -36,6 +37,7 @@ const jobs = { 2: new Map<number, Job>(), 4: new Map<number, Job>() };
 let split: Split = 2;
 let bots: Bots = 'auto';
 let where = 0;
+let tonight: Tonight = null;
 /** One evening, or one after the other with everything that was earned. */
 let mode: 'single' | 'career' = 'single';
 const SAVE = 'huette-karriere';
@@ -55,7 +57,21 @@ export default function create(ctx: HostCtx): HostGame {
   let sold = 0;
   let bought: string | null = null;
   const nameOf = (id: string) => PLACES.find((p) => p.id === id)!.name;
-  const extras = () => (mode === 'career' ? { own: career.own, crowd: crowd(career, PLACES[where]!.id) } : {});
+  /** For a single shift: another one each time. */
+  const one = <T>(list: readonly T[], not: T | null) => {
+    const rest = list.filter((x) => x !== not);
+    return rest[Math.floor(Math.random() * rest.length)]!;
+  };
+  let aim: GoalId = one(GOAL_IDS, null);
+  let before: NightId | null = null;
+  const night = (): Tonight => (mode === 'career' ? nightOf(career.nights) : tonight);
+  const goal = () => (mode === 'career' ? goalOf(career.nights) : aim);
+  const extras = () => {
+    const n = night();
+    return { night: n === 'zufall' ? null : n, goal: goal(), ...(mode === 'career' ? { own: career.own, crowd: crowd(career, PLACES[where]!.id) } : {}) };
+  };
+  /** Seconds in which everybody looks at the card and nobody works yet. */
+  let intro = 0;
   let shift = new Shift(PLACES[where]!, []);
   let minds = helpers();
   let lineup = '';
@@ -74,6 +90,8 @@ export default function create(ctx: HostCtx): HostGame {
   const mute = h('button.mute', { onclick: () => sound.toggle(), title: 'Ton an oder aus (M)' });
   const money = h('b');
   const time = h('b');
+  const task = h('span.quest');
+  const exam = h('span.exam', { hidden: true });
   const bons = h('ol.bons');
   const banner = h('p.shout', { 'aria-live': 'polite' });
   ctx.root.append(h('div.huette', null, scene.el, panel), count, mutehint, mute);
@@ -146,12 +164,12 @@ export default function create(ctx: HostCtx): HostGame {
   }
   function showLobby() {
     const t = team();
-    const key = JSON.stringify([where, t, mode, mode === 'career' && career]);
+    const key = JSON.stringify([where, t, night(), goal(), mode, mode === 'career' && career]);
     if (key === lineup) return;
     lineup = key;
     const place = PLACES[where]!;
     const has = mode === 'career' ? career.own : [];
-    if (shift.place !== place || shift.time > 0 || scene.lobby === false || String([...shift.own]) !== String(has)) {
+    if (shift.place !== place || shift.time > 0 || scene.lobby === false || shift.night !== extras().night || String([...shift.own]) !== String(has)) {
       shift = new Shift(place, [], Math.random, extras());
       scene.load(shift);
     }
@@ -165,6 +183,8 @@ export default function create(ctx: HostCtx): HostGame {
       h('h1', null, 'Volle Hütte'),
       ...(mode === 'career' ? [path()] : []),
       h('p.where', null, h('b', null, place.name), place.about),
+      ...(night() ? [night() === 'zufall' ? h('p.tonight.zufall', null, h('b', null, 'Überraschung!'), 'Was heute los ist, seht ihr erst, wenn der Laden aufmacht.') : h(`p.tonight.${night()}` as 'p', null, h('b', null, `Heute: ${NIGHTS[night() as NightId].name}`), NIGHTS[night() as NightId].about)] : []),
+      h('p.goal', null, signIcon('star'), h('b', null, `Auftrag: ${goalText(goal(), t.length)}`), `bringt ${euro(PRIZE)}`),
       h('p.how', null, 'Such dir auf dem Handy ein Tier und einen Job aus.', h('br'), `${boss?.name ?? 'Jemand'} startet.`, h('small', null, computers(botsView().n, 'hilft mit', 'helfen mit'))),
     );
   }
@@ -180,7 +200,10 @@ export default function create(ctx: HostCtx): HostGame {
   }
   function begin() {
     if (!here().length) return;
-    shift = new Shift(PLACES[where]!, team(), Math.random, extras());
+    const now = extras();
+    if (night() === 'zufall') now.night = one(NIGHT_IDS, before);
+    before = now.night;
+    shift = new Shift(PLACES[where]!, team(), Math.random, now);
     minds = helpers();
     pads.clear();
     sent.clear();
@@ -190,11 +213,16 @@ export default function create(ctx: HostCtx): HostGame {
     scene.lobby = false;
     phase = 'play';
     after = 0;
-    band.song(shift.place.id);
+    const special = shift.night;
+    intro = special ? 7 : 0;
+    band.song(special && special !== 'strom' ? special : shift.place.id);
+    if (special) play(EXTRA[special]);
     panel.className = 'panel shift';
     bons.replaceChildren();
     banner.textContent = '';
-    panel.replaceChildren(h('div.desk', null, h('span', null, signIcon('pay'), money), h('span', null, signIcon('wait'), time)), bons, banner);
+    panel.replaceChildren(h('div.desk', null, h('span', null, signIcon('pay'), money), h('span', null, signIcon('wait'), time), task, exam), bons, banner,
+      ...(special ? [h(`div.night.${special}` as 'div', null, h('h1', null, NIGHTS[special].title), h('p', null, NIGHTS[special].about), h('ul', null, NIGHTS[special].tip.map(([k, what]) => h('li', null, h('b', null, k), what))))] : []));
+    task.textContent = '';
     ctx.refresh();
   }
   function close() {
@@ -220,10 +248,12 @@ export default function create(ctx: HostCtx): HostGame {
       keep(e.career);
       opened = e.opened && nameOf(e.opened);
     }
-    const says = ['Das Ordnungsamt hat Fragen.', 'Man kann hier essen. Muss man aber nicht.', 'Richtig guter Laden!', 'Die Leute stehen bis zur Autobahn!'][shift.stars()]!;
+    aim = one(GOAL_IDS, shift.goal);
+    const says = (shift.night ? NIGHTS[shift.night].says : ['Das Ordnungsamt hat Fragen.', 'Man kann hier essen. Muss man aber nicht.', 'Richtig guter Laden!', 'Die Leute stehen bis zur Autobahn!'])[shift.stars()]!;
     panel.className = 'panel results';
     panel.replaceChildren(
       h('div.verdict', null, stars(shift.stars(), 3), h('h1', null, says), h('p', null, `${euro(shift.money)} in der Kasse, ${shift.past.filter((g) => g.log.paid).length} von ${shift.past.length} Gruppen haben bezahlt`),
+        quest(),
         mode === 'career' ? h(`p.${opened ? 'opened' : 'gain'}` as 'p', null, opened ? `Neu eröffnet: ${opened}!` : gain()) : null),
       h('ul.reviews', null, reviews(shift).map((r) => h('li', null, stars(r.stars, 5), h('q', null, r.text), h('cite', null, r.name)))),
       h('ol', null, shift.players.map((b, i) => h('li', { style: { '--pawn': pawnHex(b.who.color), 'animation-delay': `${i * 90}ms` } }, portrait(b.who.color, b.who.char), h('span', null, b.who.name), h('b', null, prizes.get(b.who.id)!.name), h('small', null, prizes.get(b.who.id)!.why)))),
@@ -232,6 +262,10 @@ export default function create(ctx: HostCtx): HostGame {
     ctx.refresh();
   }
 
+  const quest = () => {
+    const s = score(shift);
+    return s && h(`p.goal.${s.state}` as 'p', null, signIcon('star', s.state === 'won' ? '' : 'off'), h('b', null, `Auftrag: ${s.text}`), s.state === 'won' ? `geschafft, ${euro(PRIZE)} extra!` : 'diesmal nicht');
+  };
   const gain = () => {
     const next = ahead(career);
     return `${shift.stars() ? `Dazu ${euro(shift.stars() * BONUS)} für die Sterne. ` : ''}Teamkasse: ${euro(career.money)}. ${next ? `Noch ${next.stars - career.stars} ${next.stars - career.stars === 1 ? 'Stern' : 'Sterne'} bis: ${nameOf(next.id)}` : `Euer Titel: ${rankOf(career)}`}`;
@@ -321,7 +355,11 @@ export default function create(ctx: HostCtx): HostGame {
     for (const e of shift.events.splice(0)) {
       scene.hear(e);
       play(e.kind);
-      if (e.kind === 'rush') band.song('andrang');
+      const { night: n, place } = shift;
+      if (e.kind === 'rush' && n !== 'strom') band.song(n ? `${n}-schnell` : 'andrang');
+      // In the dark it plays another tune.
+      if (e.kind === 'dark') band.song('strom');
+      if (e.kind === 'light') band.song(shift.rush ? 'andrang' : place.id);
       if (e.kind === 'rush' || e.kind === 'last') {
         banner.textContent = e.text ?? '';
         shout = 4.5;
@@ -334,6 +372,18 @@ export default function create(ctx: HostCtx): HostGame {
     const left = SHIFT - shift.time;
     set(time, left > 0 ? clock(Math.ceil(left)) : 'Küche zu');
     time.classList.toggle('hot', left < 20);
+    const s = score(shift);
+    if (s) {
+      set(task, `${s.state === 'won' ? '✓ ' : s.state === 'lost' ? '✗ ' : ''}${s.text}${s.far && s.state === 'open' ? ` (${s.far})` : ''}`);
+      task.className = `quest ${s.state}`;
+    }
+    const c = shift.clerk;
+    exam.hidden = !c?.check;
+    if (c?.check) {
+      const ok = CHECKS[c.check].ok(shift);
+      set(exam, `Prüfung in ${Math.ceil(c.left)}: ${CHECKS[c.check].says}`);
+      exam.classList.toggle('ok', ok);
+    }
     if (shout > 0 && (shout -= dt) <= 0) banner.textContent = '';
     const list = rail(shift);
     const key = JSON.stringify(list);
@@ -360,16 +410,19 @@ export default function create(ctx: HostCtx): HostGame {
 
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
-    const dt = Math.min(0.1, (t - last) / 1000 || 0);
+    // The game may slow down on a weak machine; what is only read or waited for goes by the clock.
+    const real = Math.min(2, (t - last) / 1000 || 0);
+    const dt = Math.min(0.1, real);
     last = t;
     if (phase === 'play') {
-      for (rest += dt; rest >= DT && !shift.over; rest -= DT) step();
+      if (intro > 0 && (intro -= real) <= 0) panel.querySelector('.night')?.remove();
+      if (intro <= 0) for (rest += dt; rest >= DT && !shift.over; rest -= DT) step();
       listen();
       showDesk(dt);
       if (shift.over) close();
     }
-    if (phase === 'closed' && (after += dt) > 3) showResults();
-    if (phase === 'shop') shopping(dt);
+    if (phase === 'closed' && (after += real) > 3) showResults();
+    if (phase === 'shop') shopping(real);
     if (sound.desk) band.tick(sound.desk);
     scene.render(dt);
     if (phase !== 'play') return;
@@ -384,6 +437,10 @@ export default function create(ctx: HostCtx): HostGame {
     }
   }
 
+  const result = () => {
+    const s = score(shift);
+    return s && { text: s.text, won: s.state === 'won' };
+  };
   function viewFor(id: number): HuetteView {
     const p = shift.players.find((x) => x.who.id === id);
     if (phase === 'shop') {
@@ -392,9 +449,9 @@ export default function create(ctx: HostCtx): HostGame {
     }
     if (phase === 'lobby' || !p) {
       const crew = Object.fromEntries(SPLITS[split].map((j) => [j, here().filter((x) => x.id !== id && jobOf(x.id) === j).map((x) => x.name)]));
-      return { phase: 'lobby', char: charOf(id), split, job: jobOf(id), place: where, crew, bots: botsView(), career: mode === 'career' ? journey() : null };
+      return { phase: 'lobby', char: charOf(id), split, job: jobOf(id), place: where, crew, bots: botsView(), night: extras().night, tonight, goal: `${goalText(goal(), team().length)}. Bringt ${euro(PRIZE)}, wenn der Abend mindestens einen Stern schafft.`, career: mode === 'career' ? journey() : null };
     }
-    if (phase === 'results') return { phase, char: p.who.char, stars: shift.stars(), money: shift.money, award: prizes.get(id) ?? null, career: mode === 'career' ? { opened, shop: offers(career).some((p) => mayBuy(career, p)) } : null };
+    if (phase === 'results') return { phase, char: p.who.char, stars: shift.stars(), money: shift.money, award: prizes.get(id) ?? null, goal: result(), career: mode === 'career' ? { opened, shop: offers(career).some((p) => mayBuy(career, p)) } : null };
     return { phase: 'play', char: p.who.char, place: shift.place.id, job: titleOf(split, p.roles), offer: shift.offer(p), hands: hands(p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
   }
 
@@ -415,6 +472,7 @@ export default function create(ctx: HostCtx): HostGame {
         else if (boss && m.t === 'split' && (m.n === 2 || m.n === 4)) split = m.n;
         else if (boss && m.t === 'bots') bots = cleanBots(m.n) ?? bots;
         else if (boss && m.t === 'place' && Number.isInteger(m.i) && PLACES[m.i as number] && (mode === 'single' || isOpen(career, PLACES[m.i as number]!.id))) where = m.i as number;
+        else if (boss && m.t === 'night' && mode === 'single' && (m.n === null || m.n === 'zufall' || NIGHT_IDS.includes(m.n as NightId))) tonight = m.n as Tonight;
         else if (boss && m.t === 'mode' && (m.n === 'single' || m.n === 'career')) {
           mode = m.n;
           // The newest place is the one they want to see.

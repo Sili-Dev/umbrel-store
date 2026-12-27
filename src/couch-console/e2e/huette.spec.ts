@@ -22,6 +22,38 @@ const press = async (p: Page, what: string) => {
   await p.locator(what).dispatchEvent('pointerup', { pointerId: 7 });
 };
 
+/** Walks to a table that wants to order, as a person does: the phone says which, the big screen shows where. However slow the pictures come. */
+async function toTable(host: Page, p: Page, name: string) {
+  const stick = (await p.locator('.stick').boundingBox())!;
+  const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+  const middle = async (what: ReturnType<Page['locator']>) => {
+    const b = (await what.boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2] as const;
+  };
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  let [was, stuck, side] = [[0, 0] as readonly [number, number], 0, 1];
+  try {
+    await expect(async () => {
+      if ((await p.locator('.hop').textContent()) === 'Bestellung') return;
+      const no = await p.locator('.news span', { hasText: 'will bestellen' }).first().locator('b').textContent({ timeout: 1000 });
+      const me = await middle(host.locator('.name', { hasText: name }));
+      const to = await middle(host.locator('.arena .no').getByText(no!.replace(/\D/g, ''), { exact: true }));
+      const [dx, dy] = [to[0] - me[0], to[1] - me[1]];
+      const far = Math.hypot(dx, dy) || 1;
+      // Something is in the way: around it, first on one side, then on the other.
+      stuck = Math.hypot(me[0] - was[0], me[1] - was[1]) < 1 ? stuck + 1 : Math.max(0, stuck - 1);
+      was = me;
+      if (stuck > 12) [stuck, side] = [6, -side];
+      const k = stuck > 4 ? side * 1.4 : 0;
+      await p.mouse.move(x + ((dx - dy * k) / far) * 50, y + ((dy + dx * k) / far) * 50);
+      throw new Error('not there yet');
+    }).toPass({ timeout: 120_000, intervals: [100] });
+  } finally {
+    await p.mouse.up();
+  }
+}
+
 test('two phones choose jobs, take an order and open the kitchen', async ({ browser }) => {
   test.setTimeout(240_000);
   const host = await openHost(browser);
@@ -72,18 +104,9 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   // The computer at the till seats somebody; then a table wants to order, and Anna looks for it.
   await expect(anna.locator('.news')).toContainText('will bestellen', { timeout: 90_000 });
   await shot(host, 'huette-play'); await shot(anna, 'phone-huette-service');
-  const hop = anna.locator('.hop');
-  const found = () => expect(hop).toHaveText('Bestellung', { timeout: 1_800 });
-  await expect(async () => {
-    for (const [dx, dy] of [[-50, 0], [0, -50], [50, 0], [0, 50], [50, 0], [0, -50], [-50, 0], [0, 50]] as const) {
-      const ok = await walk(anna, dx, dy, found).then(() => true, () => false);
-      if (!ok) continue;
-      await press(anna, '.hop');
-      await expect(anna.locator('.form.order')).toBeVisible({ timeout: 3_000 });
-      return;
-    }
-    throw new Error('no table found');
-  }).toPass({ timeout: 90_000 });
+  await toTable(host, anna, 'Anna');
+  await press(anna, '.hop');
+  await expect(anna.locator('.form.order')).toBeVisible();
   await expect(anna.getByRole('button', { name: 'An die Küche' })).toBeDisabled();
   await anna.getByRole('button', { name: 'Pommes', exact: true }).click();
   await anna.getByRole('button', { name: 'mit scharf' }).click();
@@ -164,6 +187,10 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await expect(anna.getByRole('button', { name: /^Steakhouse/ })).toBeDisabled();
   await expect(ben.locator('.closet .purse')).toContainText('900,00');
   await expect(ben.getByRole('button', { name: 'Einkaufen gehen' })).toHaveCount(0);
+  // The third evening is a special one, and everybody knows now.
+  await expect(host.locator('.panel .tonight')).toContainText('Heute: Hochzeit');
+  await expect(ben.locator('.closet .tonight')).toContainText('Brautstrauß');
+  await expect(anna.getByRole('button', { name: 'Überraschung' })).toHaveCount(0);
   await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
   await shot(host, 'huette-career'); await shot(anna, 'phone-huette-career');
   await anna.getByRole('button', { name: 'Einkaufen gehen' }).click();
@@ -186,6 +213,7 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await expect(anna.locator('.closet .purse')).toContainText(name);
   await anna.getByRole('button', { name: 'Laden auf!' }).click();
   await expect(ben.locator('.job')).toBeVisible();
+  await expect(host.locator('.night h1')).toHaveText('Traumhochzeit!');
   // The television remembers it, even after it was switched off.
   expect(await host.evaluate(() => JSON.parse(localStorage.getItem('huette-karriere')!).own.length)).toBe(1);
   await anna.getByRole('button', { name: 'Menü' }).click();
@@ -198,4 +226,31 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await anna.getByRole('button', { name: /^Wirklich/ }).click();
   await expect(anna.locator('.closet .purse')).toContainText('0 Sterne');
   await expect(host.locator('.path .shut')).toHaveCount(4);
+});
+
+test('the leader picks a special evening, and a surprise stays one until the doors open', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna');
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.panel .goal')).toContainText('Auftrag:');
+  await expect(host.locator('.panel .tonight')).toHaveCount(0);
+  for (const [name, tip] of [['Hochzeit', 'Brautstrauß'], ['Stromausfall', 'Sicherung'], ['Fußballabend', 'Elfmeter'], ['Kontrolle vom Ordnungsamt', 'Stempel']] as const) {
+    await anna.getByRole('button', { name, exact: true }).click();
+    await expect(host.locator('.panel .tonight')).toContainText(`Heute: ${name}`);
+    await expect(anna.locator('.closet .tonight')).toContainText(tip);
+    await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
+    await shot(host, `huette-night-${name.slice(0, 5)}`);
+  }
+  await anna.getByRole('button', { name: 'Überraschung' }).click();
+  await expect(host.locator('.panel .tonight')).toContainText('Überraschung!');
+  await expect(anna.locator('.closet .tonight')).toHaveCount(0);
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(host.locator('.night h1')).toBeVisible();
+  await expect(host.locator('.desk .quest')).not.toBeEmpty();
+  // The card goes away by itself, and only then the clock runs.
+  await expect(host.locator('.desk')).toContainText('4:00');
+  await expect(host.locator('.night')).toHaveCount(0, { timeout: 60_000 });
+  await expect(host.locator('.desk')).not.toContainText('4:00', { timeout: 30_000 });
 });

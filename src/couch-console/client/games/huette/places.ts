@@ -1,9 +1,10 @@
 import type { Food, Heat, MenuId } from './menu.ts';
 import type { Perk } from './career.ts';
+import type { NightId } from './nights.ts';
 
 // The places as text. One sign is one square metre, x to the right and z down.
 // # wall · . kitchen · , dining room · digits crates, in the order of the menu · C counter · B board · S sink · P plates · T bin
-// > v < ^ belt, and where it goes · M its motor · W dish washer
+// > v < ^ belt, and where it goes · M its motor · W dish washer · Z fuse box
 // f fryer · o oven · n pot · g grill · D spit · X hot sauce · = hatch · R chute for dirty plates · d door · t table for two · q table for four · K till · E entrance · b gate of the bull
 
 export interface Place {
@@ -18,13 +19,15 @@ export interface Place {
   slow: number;
   /** Where another stove goes, once it has been bought. */
   more: { x: number; z: number; sign: string };
+  /** Where the fuse box hangs in the night without power. */
+  fuse: { x: number; z: number };
   /** What is different here, for the phone. */
   tip?: [string, string][];
 }
 
 export const PLACES: Place[] = [
   {
-    id: 'doener', name: 'Dönerladen „Zum Drehwurm“', about: 'Der Spieß dreht sich, manchmal dreht er durch. Und nachts macht die Disco zu.', mishap: 'spit', slow: 1, more: { x: 3, z: 1, sign: 'f' },
+    id: 'doener', name: 'Dönerladen „Zum Drehwurm“', about: 'Der Spieß dreht sich, manchmal dreht er durch. Und nachts macht die Disco zu.', mishap: 'spit', slow: 1, more: { x: 3, z: 1, sign: 'f' }, fuse: { x: 0, z: 7 },
     rush: { says: 'Die Disco hat zu! Alle haben Hunger!', quick: 0.62 },
     rows: [
       '####################',
@@ -40,7 +43,7 @@ export const PLACES: Place[] = [
     ],
   },
   {
-    id: 'pizza', name: 'Pizzeria „Bella Bruchbuda“', about: 'Hier fliegt der Teig. Wer nicht fängt, kratzt ihn später von der Decke. Oder er kommt von allein.', mishap: 'dough', slow: 1.45, more: { x: 9, z: 1, sign: 'o' },
+    id: 'pizza', name: 'Pizzeria „Bella Bruchbuda“', about: 'Hier fliegt der Teig. Wer nicht fängt, kratzt ihn später von der Decke. Oder er kommt von allein.', mishap: 'dough', slow: 1.45, more: { x: 9, z: 1, sign: 'o' }, fuse: { x: 0, z: 2 },
     rush: { says: 'Ein Reisebus aus Wanne-Eickel ist da!', quick: 0.75 },
     rows: [
       '####################',
@@ -58,7 +61,7 @@ export const PLACES: Place[] = [
     ],
   },
   {
-    id: 'steak', name: 'Steakhouse „Zur flotten Rosi“', about: 'Blutig, medium oder durch. Rosi, der Hausbulle, sieht das alles sehr persönlich.', mishap: 'bull', slow: 1, more: { x: 11, z: 1, sign: 'g' },
+    id: 'steak', name: 'Steakhouse „Zur flotten Rosi“', about: 'Blutig, medium oder durch. Rosi, der Hausbulle, sieht das alles sehr persönlich.', mishap: 'bull', slow: 1, more: { x: 11, z: 1, sign: 'g' }, fuse: { x: 11, z: 8 },
     rush: { says: 'Das Rodeo ist aus! Yee-haw!', quick: 0.72 },
     rows: [
       '####################',
@@ -75,7 +78,7 @@ export const PLACES: Place[] = [
     ],
   },
   {
-    id: 'truck', name: 'Imbisswagen „Zur schiefen Achse“', about: 'Der Wagen hält nie an. In jeder Kurve rutscht, was nicht festgehalten wird. Den Fahrer hat noch niemand gesehen.', mishap: 'curve', slow: 1, more: { x: 15, z: 1, sign: 'f' },
+    id: 'truck', name: 'Imbisswagen „Zur schiefen Achse“', about: 'Der Wagen hält nie an. In jeder Kurve rutscht, was nicht festgehalten wird. Den Fahrer hat noch niemand gesehen.', mishap: 'curve', slow: 1, more: { x: 15, z: 1, sign: 'f' }, fuse: { x: 18, z: 8 },
     rush: { says: 'Das Schützenfest springt auf!', quick: 0.75 },
     tip: [['Kurven', 'Wenn „Kurve!“ dasteht: Essen von den Arbeitsflächen nehmen oder daneben stehen und es mit leeren Händen auffangen.'], ['Herd', 'Was brät, bleibt liegen. Was herumliegt, fliegt.']],
     rows: [
@@ -92,7 +95,7 @@ export const PLACES: Place[] = [
     ],
   },
   {
-    id: 'sushi', name: 'Sushi-Bar „Zum nervösen Lachs“', about: 'Das Essen fährt Karussell, und wer am Band sitzt, greift zu. Manchmal kriegt das Band schlechte Laune.', mishap: 'belt', slow: 1.2, more: { x: 5, z: 1, sign: 'n' },
+    id: 'sushi', name: 'Sushi-Bar „Zum nervösen Lachs“', about: 'Das Essen fährt Karussell, und wer am Band sitzt, greift zu. Manchmal kriegt das Band schlechte Laune.', mishap: 'belt', slow: 1.2, more: { x: 5, z: 1, sign: 'n' }, fuse: { x: 9, z: 2 },
     rush: { says: 'Der Karateverein hat Feierabend!', quick: 0.75 },
     tip: [['Das Band', 'Fertige Teller kommen aufs Band. Wer daran sitzt, nimmt sich seins selbst. Zu den anderen Tischen trägt es der Service.'], ['Band spinnt', 'Am roten Motor in der Küche den grünen Knopf halten, sonst fliegen die Teller aus der Kurve.']],
     rows: [
@@ -111,8 +114,9 @@ export const PLACES: Place[] = [
   },
 ];
 /** A place with what the crew has bought for it. */
-export function fitted(p: Place, own: ReadonlySet<Perk>): Place {
+export function fitted(p: Place, own: ReadonlySet<Perk>, night: NightId | null = null): Place {
   const rows = p.rows.map((r) => [...r]);
+  if (night === 'strom') rows[p.fuse.z]![p.fuse.x] = 'Z';
   if (own.has('herd')) rows[p.more.z]![p.more.x] = p.more.sign;
   if (own.has('spuel')) {
     const r = rows.find((x) => x.includes('S'))!;
@@ -121,9 +125,9 @@ export function fitted(p: Place, own: ReadonlySet<Perk>): Place {
   return { ...p, rows: rows.map((r) => r.join('')) };
 }
 
-export type StationKind = 'crate' | 'counter' | 'board' | 'sink' | 'plates' | 'bin' | 'heat' | 'spit' | 'sauce' | 'hatch' | 'chute' | 'table' | 'till' | 'door' | 'belt' | 'motor' | 'washer';
+export type StationKind = 'crate' | 'counter' | 'board' | 'sink' | 'plates' | 'bin' | 'heat' | 'spit' | 'sauce' | 'hatch' | 'chute' | 'table' | 'till' | 'door' | 'belt' | 'motor' | 'washer' | 'fuse';
 export interface Spot { kind: StationKind; x: number; z: number; food?: Food; heat?: Heat; /** How many can sit at a table. */ seats?: 2 | 4; /** Where a belt goes from here. */ to?: readonly [number, number] }
-const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', K: 'till', E: 'door', M: 'motor', W: 'washer' };
+const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', K: 'till', E: 'door', M: 'motor', W: 'washer', Z: 'fuse' };
 const WAYS: Record<string, readonly [number, number]> = { '>': [1, 0], '<': [-1, 0], v: [0, 1], '^': [0, -1] };
 const HEATS: Record<string, Heat> = { f: 'fry', o: 'oven', n: 'pot', g: 'grill' };
 
