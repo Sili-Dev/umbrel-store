@@ -333,6 +333,41 @@ async function learn(host: Page, p: Page, name: string, seen: (title: string) =>
   await p.mouse.up();
 }
 
+test('without roles nobody chooses a job, and everybody does everything', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna');
+  const ben = await join(browser, 'Ben');
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await ben.locator('.jobs').getByRole('button', { name: /^Service/ }).click();
+  await anna.getByRole('button', { name: 'Alle machen alles' }).click();
+  for (const p of [anna, ben]) {
+    await expect(p.locator('.jobs')).toHaveCount(0);
+    await expect(p.locator('.me')).toContainText('Alles.');
+  }
+  await expect(host.locator('.panel.lobby')).toContainText('Alle machen alles.');
+  await expect(host.locator('.panel.lobby')).toContainText('Ohne Computer.');
+  await expect(host.locator('.name')).toHaveCount(2);
+  // Back to two and again: what Ben had chosen is still there.
+  await anna.getByRole('button', { name: '2 Rollen' }).click();
+  await expect(ben.locator('.jobs [aria-pressed=true]')).toHaveText(/^Service/);
+  await anna.getByRole('button', { name: 'Alle machen alles' }).click();
+  await expect(ben.locator('.jobs')).toHaveCount(0);
+  await anna.getByRole('button', { name: 'Alle machen alles' }).scrollIntoViewIfNeeded();
+  await shot(host, 'huette-all'); await shot(anna, 'phone-huette-all'); await shot(ben, 'phone-huette-all-ben');
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  const cara = await join(browser, 'Cara');
+  for (const p of [anna, ben, cara]) {
+    await expect(p.locator('.job')).toHaveText('Alles');
+    // What to fetch, what to cook, and what the guests are up to.
+    await expect(p.locator('.news')).toHaveCount(3);
+    await expect(p.getByRole('button', { name: 'Rezepte' })).toBeVisible();
+  }
+  await expect(host.locator('.name')).toHaveCount(3);
+  await shot(host, 'huette-all-play'); await shot(anna, 'phone-huette-all-play');
+});
+
 test('somebody new learns the service and begins a real shift', async ({ browser }) => {
   test.setTimeout(400_000);
   const host = await openHost(browser);

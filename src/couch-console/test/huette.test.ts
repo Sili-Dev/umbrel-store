@@ -106,6 +106,18 @@ describe('jobs', () => {
     const solo = shift(0, assign(['cook']));
     expect(solo.both(solo.players[0]!)).toBe(true);
   });
+  test('where everybody does everything, all of them fetch, take orders and go through the door', () => {
+    const t = shift(0, staff(1, ['all', 'all', 'all']));
+    while (!t.groups[0]?.t || t.groups[0].state !== 'queue') run(t, 0.5);
+    for (const p of t.players) {
+      expect(t.both(p)).toBe(true);
+      stand(t, p, find(t, 'crate'));
+      expect(t.offer(p).main).toBe('Brot');
+      stand(t, p, t.door());
+      expect(t.offer(p).main).toMatch(/itnehmen/);
+      stand(t, p, find(t, 'crate'));
+    }
+  });
   test('the stove does not chop and the waiter does not touch the till', () => {
     const t = shift();
     const [prep, cook, waiter] = t.players as [Player, Player, Player, Player];
@@ -385,11 +397,13 @@ describe('two jobs', () => {
     expect(staff(2, ['kitchen', 'front', 'kitchen'])).toEqual([KITCHEN, FRONT, KITCHEN]);
     expect(staff(2, ['kitchen'])).toEqual([[...KITCHEN!, ...FRONT!]]);
     expect(staff(2, ['front', 'front'])).toEqual([[...FRONT!, ...KITCHEN!], [...FRONT!, ...KITCHEN!]]);
+    expect(staff(1, ['all', 'all'])).toEqual([[...KITCHEN!, ...FRONT!], [...KITCHEN!, ...FRONT!]]);
     expect(staff(4, ['prep', 'service'])).toEqual(assign(['prep', 'service']));
   });
   test('the phone calls them by the names from the lobby', () => {
     expect(titleOf(2, ['cook', 'prep'])).toBe('Küche');
     expect(titleOf(2, ['service', 'till', 'cook', 'prep'])).toBe('Küche + Service');
+    expect(titleOf(1, staff(1, ['all'])[0]!)).toBe('Alles');
     expect(titleOf(4, ['cook', 'prep'])).toBe('Herd + Vorbereitung');
   });
 });

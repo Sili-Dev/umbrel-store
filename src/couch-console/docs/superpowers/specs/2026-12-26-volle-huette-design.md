@@ -127,3 +127,12 @@ For evenings with somebody who has never played. So far everything was explained
 - What is special in the other places stays text in the lobby, and so do stoves.
 
 How: the computers already know what makes sense next. `bots.ts` tells it for people, too, and `lesson.ts` puts it into words. A test follows only these words, with every size of crew.
+
+## Without roles (0.27.0)
+
+Asked for by the user: nobody should have to choose a role, everybody can do everything during the game.
+
+- A third way to divide the work, next to "2 Rollen" and "4 Rollen": "Alle machen alles". The leader chooses it, two stay the default. The phones then have no jobs to choose from.
+- Everybody has all four roles, may use the door and sees all three lines on the phone. The rules did not have to change: whoever plays alone without computers has always worked like that.
+- No job is left over, so "Auto" means no computers. Whoever wants some chooses how many, and they share the work among themselves.
+- Everybody wears the cook's hat, as it does not tell anything here.

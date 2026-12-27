@@ -50,12 +50,12 @@ describe('practice evening', () => {
     expect(drillsOf(school(2, ['front']).players[0]!)).toEqual(['seat', 'order', 'fetch', 'cut', 'meat', 'plate', 'serve', 'cash', 'clear', 'wash']);
   });
   // Every crew from one to eight, and the jobs nobody wants done by computers or by the people.
-  for (const split of [2, 4] as const) for (let n = 1; n <= 8; n++) test(`${n} people with ${split} jobs get through it by doing what they read`, () => {
+  for (const split of [1, 2, 4] as const) for (let n = 1; n <= 8; n++) test(`${n} people with ${split} jobs get through it by doing what they read`, () => {
     const want = Array.from({ length: n }, (_, i) => SPLITS[split][i % split]!);
     const t = learn(school(split, want, SPLITS[split].filter((j) => !want.includes(j))));
     expect(t.players.filter((p) => !p.bot).map((p) => drillsOf(p).filter((d) => !p.did.has(d)))).toEqual(want.map(() => []));
   });
-  for (const split of [2, 4] as const) for (const job of SPLITS[split]) test(`alone as ${job} of ${split}, with computers and without`, () => {
+  for (const split of [1, 2, 4] as const) for (const job of SPLITS[split]) test(`alone as ${job} of ${split}, with computers and without`, () => {
     expect(finished(learn(school(split, [job], SPLITS[split].filter((j) => j !== job))))).toBe(true);
     expect(finished(learn(school(split, [job]), 900))).toBe(true);
   });
