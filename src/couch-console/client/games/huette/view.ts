@@ -1,5 +1,6 @@
 import type { BotsView } from '../bots.ts';
 import type { GuestKind } from './guests.ts';
+import type { Pass } from './bar.ts';
 import type { Food, MenuId, Part } from './menu.ts';
 import type { Job, Offer, Split } from './sim.ts';
 import type { NightId, Tonight } from './nights.ts';
@@ -14,7 +15,8 @@ export type News =
   | { k: 'floor'; list: { table: number | null; what: string; hot: boolean }[] };
 export type Form =
   | { k: 'order'; key: string; place: MenuId; table: number; who: string; text: string }
-  | { k: 'cash'; key: string; who: string; text: string; due: number; given: number };
+  | { k: 'cash'; key: string; who: string; text: string; due: number; given: number }
+  | { k: 'check'; key: string; who: string; text: string; card: Pick<Pass, 'title' | 'name' | 'photo'> & { born: string; until: string | null }; face: Pass['face']; rule: string; today: string };
 /** How far the crew has come. `open` says for each place whether it may be chosen; `need` is what the next one costs. */
 export interface Journey { nights: number; stars: number; money: number; rank: string; own: Perk[]; open: boolean[]; best: number[]; need: { stars: number; place: string } | null; more: boolean }
 /** What a phone shows. */

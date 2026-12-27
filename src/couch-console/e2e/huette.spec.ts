@@ -83,7 +83,7 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   // Two computers do the two jobs that are left.
   await expect(host.locator('.panel.lobby')).toContainText('2 Computer helfen mit.');
   await expect(host.locator('.name')).toHaveCount(4);
-  for (const place of ['Imbisswagen', 'Sushi-Bar', 'Steakhouse', 'Pizzeria', 'Dönerladen']) {
+  for (const place of ['klebrigen Theke', 'Berghütte', 'Burgschänke', 'Imbisswagen', 'Sushi-Bar', 'Steakhouse', 'Pizzeria', 'Dönerladen']) {
     await anna.getByRole('button', { name: new RegExp(place) }).click();
     await expect(host.locator('.where')).toContainText(place);
     await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
@@ -181,8 +181,8 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await expect(anna.locator('.closet .purse')).toHaveCount(0);
   await anna.getByRole('button', { name: 'Karriere' }).click();
-  await expect(host.locator('.path li')).toHaveCount(5);
-  await expect(host.locator('.path .shut')).toHaveCount(3);
+  await expect(host.locator('.path li')).toHaveCount(8);
+  await expect(host.locator('.path .shut')).toHaveCount(6);
   await expect(host.locator('.where')).toContainText('Pizzeria');
   await expect(anna.getByRole('button', { name: /^Steakhouse/ })).toBeDisabled();
   await expect(ben.locator('.closet .purse')).toContainText('900,00');
@@ -225,7 +225,7 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await expect(anna.locator('.closet .purse')).toContainText(name);
   await anna.getByRole('button', { name: /^Wirklich/ }).click();
   await expect(anna.locator('.closet .purse')).toContainText('0 Sterne');
-  await expect(host.locator('.path .shut')).toHaveCount(4);
+  await expect(host.locator('.path .shut')).toHaveCount(7);
 });
 
 test('the leader picks a special evening, and a surprise stays one until the doors open', async ({ browser }) => {
@@ -236,7 +236,7 @@ test('the leader picks a special evening, and a surprise stays one until the doo
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await expect(host.locator('.panel .goal')).toContainText('Auftrag:');
   await expect(host.locator('.panel .tonight')).toHaveCount(0);
-  for (const [name, tip] of [['Hochzeit', 'Brautstrauß'], ['Stromausfall', 'Sicherung'], ['Fußballabend', 'Elfmeter'], ['Kontrolle vom Ordnungsamt', 'Stempel']] as const) {
+  for (const [name, tip] of [['Hochzeit', 'Brautstrauß'], ['Stromausfall', 'Sicherung'], ['Fußballabend', 'Elfmeter'], ['Kontrolle vom Ordnungsamt', 'Stempel'], ['Kindergeburtstag', 'Torte']] as const) {
     await anna.getByRole('button', { name, exact: true }).click();
     await expect(host.locator('.panel .tonight')).toContainText(`Heute: ${name}`);
     await expect(anna.locator('.closet .tonight')).toContainText(tip);
@@ -253,4 +253,34 @@ test('the leader picks a special evening, and a surprise stays one until the doo
   await expect(host.locator('.desk')).toContainText('4:00');
   await expect(host.locator('.night')).toHaveCount(0, { timeout: 60_000 });
   await expect(host.locator('.desk')).not.toContainText('4:00', { timeout: 30_000 });
+});
+
+test('in the bar somebody looks at papers, and orders come across the counter', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna');
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.getByRole('button', { name: /klebrigen Theke/ }).click();
+  await anna.locator('.jobs').getByRole('button', { name: /^Security und Gläser/ }).click();
+  await expect(anna.locator('.closet')).toContainText('Klaus');
+  await shot(anna, 'phone-huette-bar-lobby');
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(anna.locator('.job')).toHaveText('Security und Gläser');
+  await expect(anna.locator('.news')).toContainText('Ausweise prüfen', { timeout: 60_000 });
+  // The entrance is at the bottom left: first down, then along the wall.
+  await walk(anna, 0, 50, () => anna.waitForTimeout(2500));
+  await walk(anna, -50, 0, () => expect(anna.locator('.do')).toHaveText(/^Ausweise? bitte!$/, { timeout: 60_000 }));
+  await press(anna, '.do');
+  await expect(anna.locator('.papers .mug')).toHaveCount(2);
+  await expect(anna.locator('.rule')).toContainText('Ab 18: geboren bis');
+  await shot(anna, 'phone-huette-ausweis');
+  await expect(async () => {
+    if (await anna.locator('.papers').count()) await anna.getByRole('button', { name: 'Rein!' }).click({ timeout: 1000 });
+    expect(await anna.locator('.papers').count()).toBe(0);
+  }).toPass({ timeout: 20_000 });
+  // The computer behind the counter does the rest.
+  await expect(host.locator('.bons li').first()).toContainText('Platz', { timeout: 90_000 });
+  await host.waitForTimeout(process.env.SHOTS ? 9000 : 0);
+  await shot(host, 'huette-bar');
 });

@@ -1,11 +1,12 @@
-import { FOOD, HEAT, partsOf, SOURCE, wrong, type Food, type Part } from './menu.ts';
+import { BRAWL } from './bar.ts';
+import { FOOD, HEAT, isDrawn, partsOf, SOURCE, wrong, type Food, type Part } from './menu.ts';
 import { DT, isPlate, partOf, ready, REST, state, type Group, type Input, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 /** What a computer does in one step: buttons and stick like a phone, and what a phone sends from its forms. */
-export interface Deed { input: Input; form?: { t: 'order'; d: unknown } | { t: 'change'; cents: number } }
+export interface Deed { input: Input; form?: { t: 'order'; d: unknown } | { t: 'change'; cents: number } | { t: 'check'; ok: boolean } }
 /** Go there, then press. */
-interface Plan { at: Station; press: 'main' | 'second'; hold?: boolean }
-interface Memory { wait: number; think: number; stuck: number; x: number; z: number; dodge: number }
+interface Plan { at: Station; press: 'main' | 'second'; hold?: boolean; /** From behind the counter. */ inside?: boolean }
+interface Memory { wait: number; think: number; stuck: number; x: number; z: number; dodge: number; side: number }
 
 const TOPS: Part[] = ['tomate', 'kaese', 'salami', 'pilze', 'ananas'];
 const missing = (want: readonly Part[], has: readonly Part[]) => want.filter((p) => !has.includes(p));
@@ -38,13 +39,13 @@ export function helpers(rng: () => number = Math.random) {
     return best;
   };
   /** The nearest place to stand next to a station. */
-  function reach(t: Shift, p: Player, s: Station) {
+  function reach(t: Shift, p: Player, s: Station, inside = false) {
     let [best, to] = [1e9, { x: s.x, z: s.z }];
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const [x, z] = [s.x + a, s.z + b];
       if (!t.mayStand(p, x, z) || t.floorAt(x, z) === 3) continue;
       // From the right side of the wall.
-      const outside = ['chute', 'table', 'till', 'door'].includes(s.kind) || ((s.kind === 'hatch' || s.kind === 'belt') && t.has(p, 'service') && !p.item);
+      const outside = !inside && ['chute', 'table', 'till', 'door'].includes(s.kind) || (!inside && (s.kind === 'hatch' || s.kind === 'belt') && t.has(p, 'service') && !p.item);
       if ((t.floorAt(x, z) === 2) !== outside) continue;
       const way = t.way(p, x, z, false);
       if (way.left < best) [best, to] = [way.left, { x, z }];
@@ -78,7 +79,7 @@ export function helpers(rng: () => number = Math.random) {
     const out: Food[] = [];
     for (const k of open(t)) for (const part of k.parts) {
       const f = SOURCE(part);
-      if (!f || f === 'doener') continue;
+      if (!f || isDrawn(f)) continue;
       const i = stock.indexOf(part.startsWith('steak') ? 'steak' : part);
       if (i >= 0) stock.splice(i, 1);
       else out.push(f);
@@ -90,8 +91,24 @@ export function helpers(rng: () => number = Math.random) {
   const go = (s: Station | null, press: Plan['press'], hold = false): Plan | null => s && { at: s, press, hold };
   const trouble = (t: Shift, p: Player) => (p.item && !isPlate(p.item) ? null : go(at(t, p, (s) => s.fire || s.mad > 0), 'second', true));
 
+  /** Wood for the stove, or something for the dragon, before it gets cold. Never too much. */
+  function stoke(t: Shift, p: Player): Plan | null {
+    const [fire, h] = [t.hearth, p.item];
+    if (!fire) return null;
+    const wood = fire.kind === 'firebox';
+    const fuel = (i: Item | null) => !!i && (wood ? i.k === 'holz' : !isPlate(i) && i.k !== 'dreck' && (state(i) === 'raw' || state(i) === 'black'));
+    if (h) {
+      if (wood) return h.k !== 'holz' ? null : t.ember < 0.85 ? go(fire, 'main') : go(free(t, p), 'main') ?? go(bin(t, p), 'main');
+      return fuel(h) && t.tickle === null && t.ember < (state(h) === 'black' ? 0.5 : 0.4) ? go(fire, 'main') : null;
+    }
+    if (t.ember > 0.4 || !does(t, p, 'prep') || t.players.some((x) => x !== p && x.bot && fuel(x.item))) return null;
+    return go(at(t, p, (s) => (s.kind === 'crate' ? (wood ? s.food === 'holz' : !!FOOD[s.food!].cut) : s.kind === 'counter' && fuel(s.item))), 'main');
+  }
+
   function prep(t: Shift, p: Player): Plan | null {
     const h = p.item;
+    const stove = stoke(t, p);
+    if (stove) return stove;
     const turn = t.players.filter((x) => does(t, x, 'prep') && !x.item).indexOf(p);
     if (h) {
       if (h.k === 'teller' || h.k === 'dreck') return null;
@@ -103,7 +120,7 @@ export function helpers(rng: () => number = Math.random) {
     // Somebody else may stand at the board already.
     const taken = (s: Station) => t.players.some((x) => x !== p && does(t, x, 'prep') && !x.item && Math.hypot(x.x - s.x, x.z - s.z) < 1.15 && Math.hypot(p.x - s.x, p.z - s.z) > 1.15);
     const raw = at(t, p, (s) => s.kind === 'board' && !!s.item && s.item.k !== 'teller' && s.item.k !== 'dreck' && !!FOOD[s.item.k].cut && !s.item.cut && !taken(s));
-    if (raw) return go(raw, 'second', raw.item!.k !== 'teig');
+    if (raw) return go(raw, 'second', !FOOD[raw.item!.k as Food].toss);
     const sink = t.dirty ? at(t, p, (s) => s.kind === 'sink') : null;
     if (sink && t.clean < 2) return go(sink, 'second', true);
     const list = shopping(t);
@@ -125,7 +142,7 @@ export function helpers(rng: () => number = Math.random) {
     // What belongs on a pizza goes there before it is baked, not on the plate.
     const pie = want.includes('teig');
     // First the pasta or the rice, then what goes on it: a sauce alone only takes the tomato away from a pizza.
-    const bare = (['nudeln', 'reis'] as const).find((x) => want.includes(x) && !holds(base).includes(x));
+    const bare = (['nudeln', 'reis', 'spaetzle'] as const).find((x) => want.includes(x) && !holds(base).includes(x));
     const lack = missing(want, holds(base)).filter((x) => !bare || x === bare).filter((x) => (base.k === 'teig' ? TOPS.includes(x) : !pie || !TOPS.includes(x)));
     const s = at(t, p, (x) => !!x.item && !x.fire && x.toss === null && !away(x) && !isPlate(x.item) && !!partOf(x.item) && lack.includes(partOf(x.item)!) && x.item.on.every((y) => want.includes(y))
       // A pizza that is baked must be the right one.
@@ -133,12 +150,28 @@ export function helpers(rng: () => number = Math.random) {
     if (s) return go(s, 'main');
     if (base.k === 'teig') return null;
     if (lack.includes('doener')) return go(at(t, p, (x) => x.kind === 'spit' && x.mad <= 0), 'second', true);
+    if (lack.includes('bier')) return go(at(t, p, (x) => x.kind === 'tap'), 'second', true);
     if (lack.length === 1 && lack[0] === t.menu.sauce) return go(at(t, p, (x) => x.kind === 'sauce'), 'main');
     return null;
   }
 
+  /** Across the counter: hand it over, or ask what it should be. */
+  function counter(t: Shift, p: Player): Plan | null {
+    if (!t.bar) return null;
+    const h = p.item;
+    const k = isPlate(h) && h.on.length ? t.tickets.find((x) => x.parts.length === h.on.length && fits(x.parts, h.on)) : null;
+    if (k) return { at: k.group.table!, press: 'main', inside: true };
+    if (h) return null;
+    const near = (s: Station) => t.players.some((x) => x !== p && x.bot && !x.item && t.inKitchen(x) && Math.hypot(x.x - s.x, x.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) - 0.4);
+    const calls = t.tables.filter((s) => t.mine(s)?.state === 'order' && !(t.brawl && t.brawl.t >= 0 && t.fights(t.mine(s)!)) && !t.players.some((x) => x.mode?.group.table === s) && !near(s)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+    return calls[0] ? { at: calls[0], press: 'second', inside: true } : null;
+  }
   function cook(t: Shift, p: Player): Plan | null {
     const h = p.item;
+    const across = counter(t, p);
+    if (across) return across;
+    const stove = stoke(t, p);
+    if (stove) return stove;
     const orders = open(t);
     const inHands = (i: Item) => t.players.some((x) => x !== p && x.item === i);
     // Which ticket a plate or a pizza is meant for: the first it fits.
@@ -241,6 +274,7 @@ export function helpers(rng: () => number = Math.random) {
 
   function service(t: Shift, p: Player): Plan | null {
     const h = p.item;
+    if (t.bar && isPlate(h)) return null;
     const wants = (i: Item) => t.tickets.find((k) => k.parts.length === i.on.length && fits(k.parts, i.on));
     const chute = () => go(at(t, p, (s) => s.kind === 'chute'), 'main');
     if (isPlate(h)) {
@@ -257,23 +291,37 @@ export function helpers(rng: () => number = Math.random) {
       const carry = (i: Item) => !t.tickets.some((k) => k.group.table && t.byBelt(k.group.table) && !wrong(i.on, k.parts));
       const food = at(t, p, (s) => !!s.item && !near(s) && (s.kind === 'hatch' || (s.kind === 'belt' && carry(s.item))));
       if (food) return go(food, 'main');
-      const ask = at(t, p, (s) => s.kind === 'table' && t.mine(s)?.state === 'order' && !t.players.some((x) => x !== p && x.mode?.group.table === s) && !near(s));
+      const ask = !t.bar && at(t, p, (s) => s.kind === 'table' && t.mine(s)?.state === 'order' && !t.players.some((x) => x !== p && x.mode?.group.table === s) && !near(s));
       if (ask) return go(ask, 'second');
     }
     if (!h || (h.k === 'dreck' && h.n < 3)) {
       const plates = at(t, p, (s) => s.kind === 'table' && s.dirty > 0 && !near(s));
       if (plates) return go(plates, 'main');
     }
-    return h ? chute() : null;
+    if (h) return chute();
+    const row = quiet(t);
+    if (row) return row;
+    return t.bar && t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash') ? go(t.desk(), 'main') : dig(t);
   }
+  /** The entrance is full of snow. */
+  const dig = (t: Shift) => (t.door().mad > 0 ? go(t.door(), 'second', true) : null);
+
+  /** Two are staring at each other; a word in time saves a chair. */
+  const quiet = (t: Shift) => (t.brawl && t.brawl.t < 0 ? go(t.brawl.sides[0].table, 'second', true) : null);
 
   function till(t: Shift, p: Player): Plan | null {
     if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && s.seats === t.tableFor(p.lead!)?.seats && t.rival(p.lead!, s) === t.rival(p.lead!, t.tableFor(p.lead!)!) && !s.dirty && !t.mine(s)), 'main') ?? go(t.door(), 'main');
     if (p.item) return null;
+    if (quiet(t)) return quiet(t);
     if (t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash')) return go(t.desk(), 'main');
+    if (t.door().mad > 0) return dig(t);
+    if (t.bar) {
+      if (t.queue().some((g) => g.t > 0 && g.seen < g.guests.length && !t.players.some((x) => x.mode?.group === g))) return go(t.door(), 'main');
+    } else {
     const led = t.players.flatMap((x) => (x.lead ? [x.lead.guests.length] : []));
     const room = (g: Group) => t.tables.filter((s) => !s.dirty && !t.mine(s) && s.seats! >= g.guests.length).length > led.length;
     if (t.queue().some((g) => g.t > 0 && room(g))) return go(t.door(), 'main');
+    }
     const sad = (g: ReturnType<Shift['mine']>) => !!g && g.calm <= 0 && g.mood < 0.55 && (g.state === 'wait' || g.state === 'order');
     return go(at(t, p, (s) => s.kind === 'table' && sad(t.mine(s))), 'second', true);
   }
@@ -281,9 +329,28 @@ export function helpers(rng: () => number = Math.random) {
   // The end of the chain first, so that nothing piles up.
   const RANK: Role[] = ['till', 'service', 'cook', 'prep'];
 
+  /** Where to go with the cake, or to get it. People may try first; there is only one. */
+  function bake(t: Shift, p: Player): { x: number; z: number } | null {
+    const y = t.party;
+    if (t.carries(p)) return y;
+    const c = y?.cake;
+    const can = (x: Player) => !x.item && !x.lead && !x.mode && x.down <= 0 && x.roles.some((r) => r === 'service' || r === 'till');
+    if (!c || c.by || !can(p) || (c.t < 20 && t.players.some((x) => !x.bot && x.roles.some((r) => r === 'service' || r === 'till')))) return null;
+    const far = (x: Player) => t.way(x, c.x, c.z, false).left;
+    return t.players.some((x) => x !== p && x.bot && can(x) && far(x) < far(p)) ? null : c;
+  }
+  /** Klaus wants to be led out, or fists fly; the nearest one does it. */
+  function bounce(t: Shift, p: Player) {
+    const b = t.brawl && t.brawl.t >= 0 ? t.brawl : null;
+    const k = b ?? t.klaus;
+    const can = (x: Player) => !x.item && !x.lead && !x.mode && x.down <= 0 && x.roles.some((r) => r === 'service' || r === 'till');
+    if (!k || ('out' in k && k.out) || k.t < (b ? 1 : 2.5) || t.floorAt(k.x, k.z) !== 2 || !can(p)) return null;
+    const far = (x: Player) => t.way(x, k.x, k.z, false).left;
+    return t.players.some((x) => x !== p && x.bot && can(x) && far(x) < far(p)) ? null : k;
+  }
   function deed(t: Shift, p: Player): Deed {
     let m = minds.get(p.who.id);
-    if (!m) minds.set(p.who.id, (m = { wait: 0, think: 0, stuck: 0, x: p.x, z: p.z, dodge: 0 }));
+    if (!m) minds.set(p.who.id, (m = { wait: 0, think: 0, stuck: 0, x: p.x, z: p.z, dodge: 0, side: 1 }));
     m.wait -= DT;
     if (p.down > 0) return { input: REST };
     if (p.mode) {
@@ -291,6 +358,8 @@ export function helpers(rng: () => number = Math.random) {
       if (m.think < (p.mode.k === 'order' ? 1.6 : 2)) return { input: REST };
       m.think = 0;
       const g = p.mode.group;
+      // Even a computer is charmed now and then.
+      if (p.mode.k === 'check') return { input: REST, form: { t: 'check', ok: !g.guests[g.seen]!.pass!.fake || rng() < 0.05 } };
       return p.mode.k === 'order' ? { input: REST, form: { t: 'order', d: g.guests[p.mode.guest]!.order } } : { input: REST, form: { t: 'change', cents: g.given - g.bill } };
     }
     m.think = 0;
@@ -301,21 +370,48 @@ export function helpers(rng: () => number = Math.random) {
     for (const r of RANK) if (!plan && does(t, p, r) && allowed(p, r)) plan = JOBS[r](t, p);
     // Took over with something in the hands that is not its share: that has to go first.
     if (!plan && (p.item || p.lead)) for (const r of RANK) if (!plan && t.has(p, r) && allowed(p, r)) plan = JOBS[r](t, p);
+    const out = t.floorAt(p.x, p.z) === 2;
+    /** Is a child about to run into them on the way there? Then they wait until it has turned around. */
+    const child = (x: number, z: number) => out && !!t.party && !t.party.end && t.party.kids.some((k) => {
+      const [dx, dz] = [k.x - p.x, k.z - p.z];
+      return k.moving && Math.hypot(dx, dz) < 1.15 && dx * x + dz * z > -0.1;
+    });
+    const cake = bake(t, p);
+    if (cake) {
+      const w = t.way(p, cake.x, cake.z, t.carries(p));
+      if (Math.hypot(cake.x - p.x, cake.z - p.z) < 0.5) {
+        if (m.wait > 0) return { input: REST };
+        m.wait = 0.35;
+        return { input: { ...REST, mainTap: true } };
+      }
+      return child(w.x, w.z) ? { input: REST } : { input: { ...REST, x: w.x * 0.92, z: w.z * 0.92 } };
+    }
+    const guest = bounce(t, p);
+    if (guest) {
+      if (t.floorAt(p.x, p.z) === 2 && Math.hypot(guest.x - p.x, guest.z - p.z) < (guest === t.brawl ? BRAWL.reach - 0.15 : 1.3)) {
+        // Whoever has nothing but the door to look after rolls up the sleeves; the others prefer to talk.
+        const fists = guest === t.brawl && t.has(p, 'till') && !t.has(p, 'service') && !t.brawl.work;
+        return { input: { ...REST, second: !fists, mainTap: fists && p.punch > 0.4 } };
+      }
+      const w = t.way(p, guest.x, guest.z, false);
+      return { input: { ...REST, x: w.x * 0.92, z: w.z * 0.92 } };
+    }
     if (!plan) return { input: REST };
     const s = plan.at;
-    const to = reach(t, p, s);
+    const to = reach(t, p, s, plan.inside);
     if (to.left > 900) return { input: REST };
     if (Math.hypot(to.x - p.x, to.z - p.z) > 0.2) {
       const act = t.acts(p)[plan.press];
       // Close enough already?
       if (act?.at !== s) {
         const w = t.way(p, to.x, to.z, false);
-        // Two who want to pass each other step aside.
+        if (child(w.x, w.z)) return { input: REST };
+        // Two who want to pass each other step aside. To which side is a matter of luck, or they do it at the same time forever.
         m.stuck = Math.hypot(p.x - m.x, p.z - m.z) < 0.008 ? m.stuck + DT : Math.max(0, m.stuck - DT);
         [m.x, m.z] = [p.x, p.z];
-        if (m.stuck > 0.4) [m.dodge, m.stuck] = [0.35, 0];
+        if (m.stuck > 0.4) [m.dodge, m.stuck, m.side] = [0.35, 0, rng() < 0.5 ? 1 : -1];
         m.dodge -= DT;
-        const k = m.dodge > 0 ? (p.who.id % 2 ? 1 : -1) : 0;
+        const k = m.dodge > 0 ? m.side : 0;
         return { input: { ...REST, x: (w.x - w.z * k) * 0.92, z: (w.z + w.x * k) * 0.92 } };
       }
     }
@@ -350,5 +446,6 @@ export function helpers(rng: () => number = Math.random) {
 /** Does what a computer or a phone has decided. */
 export function obey(t: Shift, p: Player, form: Deed['form']) {
   if (form?.t === 'order') t.type(p, form.d);
+  if (form?.t === 'check') t.check(p, form.ok);
   if (form?.t === 'change') t.change(p, form.cents);
 }

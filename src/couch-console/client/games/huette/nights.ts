@@ -3,7 +3,7 @@ import type { Shift } from './sim.ts';
 
 // Evenings that are not like the others, and what the crew sets out to do. No DOM in here.
 
-export type NightId = 'hochzeit' | 'strom' | 'fussball' | 'amt';
+export type NightId = 'hochzeit' | 'strom' | 'fussball' | 'amt' | 'geburtstag';
 export interface Night {
   name: string;
   /** On the big card at the beginning. */
@@ -40,9 +40,15 @@ export const NIGHTS: Record<NightId, Night> = {
     tip: [['Prüfung', 'Auf dem Fernseher steht, was gleich geprüft wird. Bis die Zeit um ist, muss es stimmen.'], ['Stempel', 'Bestanden gibt 5 €, durchgefallen kostet 5 €. Am Ende zählt auch, wie oft ihr bestanden habt.']],
     says: ['Laden versiegelt. Und die Tür auch.', 'Mit Auflagen. Vielen Auflagen.', 'Herr Paragraf hat genickt!', 'Er hat gelächelt! Das gab es seit 1987 nicht mehr!'],
   },
+  geburtstag: {
+    name: 'Kindergeburtstag', title: 'Kindergeburtstag!', about: 'Emil wird sieben und hat die ganze Klasse eingeladen. Die Eltern bleiben leider auch.',
+    rush: 'Die Hüpfburg ist geplatzt! Jetzt kommen alle rein!',
+    tip: [['Rennende Kinder', 'Wer in eins hineinläuft, fliegt hin. Kurz stehen bleiben hilft: Dann drehen sie ab.'], ['Doch lieber …', 'Kinder bestellen dauernd um. Der Zettel ändert sich von selbst und blinkt. Was fertig ist, wird auch gegessen.'], ['Torte', 'Gegen Ende steht sie im Lokal. Heil zum rosa Kreis tragen: 20 €, gute Laune für alle und bessere Sterne.']],
+    says: ['Emil feiert nächstes Jahr beim Zahnarzt.', 'Drei Kinder fehlen noch. Schaut mal unter die Tische.', 'Nur ein Kind hat geweint, und das war der Vater!', 'Der beste Geburtstag der Welt! Sagt Emil, und der ist jetzt sieben!'],
+  },
 };
 /** What is heard first. */
-export const EXTRA = { hochzeit: 'glocken', strom: 'dark', fussball: 'goal', amt: 'stempel' } as const;
+export const EXTRA = { hochzeit: 'glocken', strom: 'dark', fussball: 'goal', amt: 'stempel', geburtstag: 'troete' } as const;
 export const NIGHT_IDS = Object.keys(NIGHTS) as NightId[];
 
 // ---- The clerk
@@ -91,5 +97,5 @@ export function score(t: Shift) {
 }
 
 /** Every third evening of a career is a special one; it is known only once it is next. */
-export const nightOf = (nights: number): NightId | null => (nights < 2 || (nights - 2) % 3 ? null : (['hochzeit', 'strom', 'fussball', 'amt'] as const)[((nights - 2) / 3) % 4]!);
+export const nightOf = (nights: number): NightId | null => (nights < 2 || (nights - 2) % 3 ? null : (['hochzeit', 'strom', 'fussball', 'amt', 'geburtstag'] as const)[((nights - 2) / 3) % 5]!);
 export const goalOf = (nights: number): GoalId => (['ruhe', 'gruppen', 'teller', 'kritiker', 'kohle', 'trinkgeld', 'genau', 'beine', 'kasse'] as const)[nights % 9]!;

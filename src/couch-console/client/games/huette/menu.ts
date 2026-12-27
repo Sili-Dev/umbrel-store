@@ -1,18 +1,21 @@
 // What there is to eat, and how people ask for it. No DOM in here.
 
 export type Food = 'brot' | 'salat' | 'zwiebel' | 'tomate' | 'kartoffel' | 'teig' | 'kaese' | 'salami' | 'pilze' | 'ananas' | 'nudeln' | 'fleisch' | 'doener'
-  | 'reis' | 'lachs' | 'nori' | 'gurke' | 'avocado' | 'garnele' | 'wurst' | 'hack';
-export type Heat = 'fry' | 'oven' | 'pot' | 'grill';
+  | 'reis' | 'lachs' | 'nori' | 'gurke' | 'avocado' | 'garnele' | 'wurst' | 'hack'
+  | 'spaetzle' | 'roesti' | 'speck' | 'fondue' | 'schmarrn' | 'keule' | 'ruebe' | 'fladen' | /** To drink. */ 'shake' | 'eis' | 'zitrone' | 'beere' | 'kaffee' | 'sahne' | 'bier' | /** Not to eat. */ 'holz';
+export type Heat = 'fry' | 'oven' | 'pot' | 'grill' | 'pan' | 'brew';
 export type Level = 'rare' | 'medium' | 'well';
 /** Out of a bottle or a jar, straight onto the plate. */
-export type Sauce = 'scharf' | 'wasabi' | 'curry';
+export type Sauce = 'scharf' | 'wasabi' | 'curry' | 'puder' | 'schirm';
 /** What lies on a plate. */
-export type Part = Exclude<Food, 'kartoffel' | 'fleisch'> | 'pommes' | Sauce | `steak-${Level}`;
+export type Part = Exclude<Food, 'kartoffel' | 'fleisch' | 'holz'> | 'pommes' | Sauce | `steak-${Level}`;
 
 export interface Kind {
   name: string;
   /** What the board does to it; without it nothing needs doing. */
   cut?: string;
+  /** It is thrown up and caught instead. */
+  toss?: true;
   heat?: Heat;
 }
 export const FOOD: Record<Food, Kind> = {
@@ -21,7 +24,7 @@ export const FOOD: Record<Food, Kind> = {
   zwiebel: { name: 'Zwiebel', cut: 'Heulend schneiden' },
   tomate: { name: 'Tomate', cut: 'Schneiden' },
   kartoffel: { name: 'Kartoffel', cut: 'Schneiden', heat: 'fry' },
-  teig: { name: 'Teig', cut: 'Hochwerfen', heat: 'oven' },
+  teig: { name: 'Teig', cut: 'Hochwerfen', toss: true, heat: 'oven' },
   kaese: { name: 'Käse', cut: 'Reiben' },
   salami: { name: 'Salami', cut: 'Schneiden' },
   pilze: { name: 'Pilze', cut: 'Schneiden' },
@@ -37,6 +40,22 @@ export const FOOD: Record<Food, Kind> = {
   garnele: { name: 'Garnele', cut: 'Pulen', heat: 'fry' },
   wurst: { name: 'Wurst', heat: 'grill' },
   hack: { name: 'Hack', cut: 'Platt hauen', heat: 'grill' },
+  spaetzle: { name: 'Spätzle', heat: 'pot' },
+  roesti: { name: 'Rösti', cut: 'Raspeln', heat: 'pan' },
+  speck: { name: 'Speck', cut: 'Schneiden' },
+  fondue: { name: 'Fondue', heat: 'pot' },
+  schmarrn: { name: 'Schmarrn', heat: 'pan' },
+  keule: { name: 'Keule', heat: 'grill' },
+  ruebe: { name: 'Rübe', cut: 'Schneiden', heat: 'pot' },
+  fladen: { name: 'Fladen', cut: 'Flach hauen', heat: 'grill' },
+  shake: { name: 'Shaker', cut: 'Hochwerfen', toss: true },
+  eis: { name: 'Eis', cut: 'Zerhacken' },
+  zitrone: { name: 'Zitrone', cut: 'Schneiden' },
+  beere: { name: 'Beeren', cut: 'Zermatschen' },
+  kaffee: { name: 'Kaffee', heat: 'brew' },
+  sahne: { name: 'Sahne' },
+  bier: { name: 'Bier' },
+  holz: { name: 'Holz' },
 };
 /** Seconds until it is done, and until it is black. */
 export const HEAT: Record<Heat, { name: string; done: number; black: number }> = {
@@ -44,6 +63,8 @@ export const HEAT: Record<Heat, { name: string; done: number; black: number }> =
   oven: { name: 'Ofen', done: 8, black: 18 },
   pot: { name: 'Topf', done: 7, black: 18 },
   grill: { name: 'Grill', done: 5, black: 19 },
+  pan: { name: 'Pfanne', done: 6, black: 17 },
+  brew: { name: 'Kaffeemaschine', done: 5, black: 17 },
 };
 /** From when on a steak is what. */
 export const LEVELS: { id: Level; name: string; from: number; says: string[] }[] = [
@@ -54,10 +75,14 @@ export const LEVELS: { id: Level; name: string; from: number; says: string[] }[]
 export const PARTS: Record<Part, string> = {
   brot: 'Brot', salat: 'Salat', zwiebel: 'Zwiebeln', tomate: 'Tomate', teig: 'Pizzaboden', kaese: 'Käse', salami: 'Salami', pilze: 'Pilze', ananas: 'Ananas',
   nudeln: 'Nudeln', doener: 'Fleisch', pommes: 'Pommes', scharf: 'Scharfe Soße', wasabi: 'Wasabi', curry: 'Currysoße',
-  reis: 'Reis', lachs: 'Lachs', nori: 'Alge', gurke: 'Gurke', avocado: 'Avocado', garnele: 'Garnelen', wurst: 'Wurst', hack: 'Frikadelle', 'steak-rare': 'Steak blutig', 'steak-medium': 'Steak medium', 'steak-well': 'Steak durch',
+  reis: 'Reis', lachs: 'Lachs', nori: 'Alge', gurke: 'Gurke', avocado: 'Avocado', garnele: 'Garnelen', wurst: 'Wurst', hack: 'Frikadelle',
+  spaetzle: 'Spätzle', roesti: 'Rösti', speck: 'Speck', fondue: 'Fondue', schmarrn: 'Schmarrn', puder: 'Puderzucker', keule: 'Keule', ruebe: 'Rüben', fladen: 'Fladenbrot',
+  shake: 'Shaker', eis: 'Eis', zitrone: 'Zitrone', beere: 'Beeren', kaffee: 'Kaffee', sahne: 'Sahne', bier: 'Bier', schirm: 'Schirmchen', 'steak-rare': 'Steak blutig', 'steak-medium': 'Steak medium', 'steak-well': 'Steak durch',
 };
 /** Where a part comes from. */
-export const isSauce = (p: Part): p is Sauce => p === 'scharf' || p === 'wasabi' || p === 'curry';
+export const isSauce = (p: Part): p is Sauce => p === 'scharf' || p === 'wasabi' || p === 'curry' || p === 'puder' || p === 'schirm';
+/** Comes out of a machine and not out of a crate. */
+export const isDrawn = (f: Food | Part) => f === 'doener' || f === 'bier';
 export const SOURCE = (p: Part): Food | null => (isSauce(p) ? null : p === 'pommes' ? 'kartoffel' : p.startsWith('steak') ? 'fleisch' : (p as Food));
 
 export interface Wish { id: string; name: string; add?: Part; drop?: Part; price: number; says: string[] }
@@ -77,10 +102,19 @@ export const WISHES = {
   mehrgurke: { id: 'mehrgurke', name: 'mit Gurke', add: 'gurke', price: 50, says: ['Mit Gurke. Knacken muss es.', 'Und Gurke dazu, ich bin selber eine.'] },
   curry: { id: 'curry', name: 'mit Currysoße', add: 'curry', price: 50, says: ['Mit der roten Soße vom Curry. Alles voll machen.', 'Und Currysoße drüber, bis der Teller schwimmt.'] },
   mehrsalat: { id: 'mehrsalat', name: 'mit Salat', add: 'salat', price: 50, says: ['Mit Salat. Ich habe es meinem Arzt versprochen.', 'Und was Grünes dazu, fürs Foto.'] },
+  mehrspeck: { id: 'mehrspeck', name: 'mit Speck', add: 'speck', price: 100, says: ['Mit Speck. Ich bin heute schon fast gewandert.', 'Und Speck dazu, der Berg war steil. Vom Lift aus.'] },
+  ohnespeck: { id: 'ohnespeck', name: 'ohne Speck', drop: 'speck', price: 0, says: ['Ohne Speck, den habe ich selber dabei.', 'Aber den Speck lassen Sie weg, das Schwein ist ein Bekannter.'] },
+  ohnezucker: { id: 'ohnezucker', name: 'ohne Zucker', drop: 'puder', price: 0, says: ['Ohne das Weiße, davon liegt draußen genug.', 'Ohne Puderzucker, ich muss sonst immer niesen.'] },
+  ohnepilze: { id: 'ohnepilze', name: 'ohne Pilze', drop: 'pilze', price: 0, says: ['Ohne Pilze. Der letzte Koch wollte an mein Erbe.', 'Die Pilze lasst weg, die flüstern immer.'] },
+  schirm: { id: 'schirm', name: 'mit Schirmchen', add: 'schirm', price: 50, says: ['Mit Schirmchen, es soll nachher regnen.', 'Und ein Schirmchen. Ich sammle die. Es sind 412.', 'Ohne Schirmchen trinke ich das nicht, ich bin doch kein Tier.'] },
+  mehreis: { id: 'mehreis', name: 'mit Eis', add: 'eis', price: 50, says: ['Mit Eis. Mir ist heiß, das liegt an mir.', 'Und Eis hinein, damit es länger dauert.'] },
+  ohneeis: { id: 'ohneeis', name: 'ohne Eis', drop: 'eis', price: 0, says: ['Ohne Eis, ich habe empfindliche Zähne. Drei davon sogar eigene.', 'Aber kein Eis. Das hat schon mein erstes Schiff versenkt.'] },
+  mehrzitrone: { id: 'mehrzitrone', name: 'mit Zitrone', add: 'zitrone', price: 50, says: ['Mit Zitrone. Sauer bin ich eh schon.', 'Und Zitrone dazu, das zählt als Obsttag.'] },
+  ohnesahne: { id: 'ohnesahne', name: 'ohne Sahne', drop: 'sahne', price: 0, says: ['Ohne Sahne, die hängt mir sonst im Bart.', 'Die Sahne lasst weg, ich habe morgen Strand.'] },
 } satisfies Record<string, Wish>;
 export type WishId = keyof typeof WISHES;
 
-export interface Dish { name: string; price: number; parts: (Part | 'steak')[]; wishes: WishId[]; says: string[] }
+export interface Dish { name: string; price: number; parts: (Part | 'steak')[]; wishes: WishId[]; says: string[]; /** How drunk it makes; and what children get in a bar. */ alk?: number; kids?: true }
 export interface Order { dish: number; wish: WishId | null; level: Level | null }
 export interface Menu { food: Food[]; dishes: Dish[]; /** Said by those who want nothing special. */ plain: string[]; sauce?: Sauce }
 
@@ -132,6 +166,38 @@ export const MENUS = {
       { name: 'Garnele auf Reis', price: 950, parts: ['garnele', 'reis'], wishes: ['wasabi', 'mehrgurke'], says: ['Garnele auf Reis. Frittiert, sonst guckt sie noch.', 'Das knusprige Meerestier auf Reis.'] },
     ],
     plain: ['Und eine Gabel. Zwei Stöcke sind mir zu viel Verantwortung.', 'Wasabi? Nie wieder. Nie, nie wieder.', 'Sonst nichts. Hauptsache, es fährt Karussell.'],
+  },
+  alm: {
+    food: ['spaetzle', 'kaese', 'zwiebel', 'roesti', 'speck', 'fondue', 'brot', 'schmarrn', 'holz'], sauce: 'puder',
+    dishes: [
+      { name: 'Käsespätzle', price: 1150, parts: ['spaetzle', 'kaese'], wishes: ['mehrzwiebel', 'mehrspeck'], says: ['Einmal Käsespätzle. Danach rollt ihr mich ins Tal.', 'Die kleinen Nudeln, die im Käse wohnen.'] },
+      { name: 'Rösti', price: 1050, parts: ['roesti', 'speck'], wishes: ['mehrkaese', 'mehrzwiebel', 'ohnespeck'], says: ['Ein Rösti. Oder eine? Egal, her damit.', 'Kartoffel, platt und knusprig, wie ich nach der Piste.'] },
+      { name: 'Käsefondue', price: 1450, parts: ['fondue', 'brot'], wishes: ['mehrspeck', 'mehrzwiebel'], says: ['Ein Fondue. Wer sein Brot verliert, muss jodeln.', 'Heißer Käse mit Brot zum Reinfallen lassen.'] },
+      { name: 'Kaiserschmarrn', price: 950, parts: ['schmarrn', 'puder'], wishes: ['ohnezucker', 'mehrspeck'], says: ['Kaiserschmarrn. Ich bin zwar kein Kaiser, aber Schmarrn kann ich.', 'Den kaputten Pfannkuchen, bitte.'] },
+    ],
+    plain: ['Sonst nichts. Nur einen Schnaps gegen die Aussicht.', 'Ganz normal, ich spüre meine Zunge sowieso noch nicht.', 'Mehr nicht, die Skihose ist schon zu.'],
+  },
+  burg: {
+    food: ['keule', 'fladen', 'ruebe', 'pilze', 'kaese', 'zwiebel'], sauce: 'scharf',
+    dishes: [
+      { name: 'Ritterkeule', price: 1550, parts: ['keule', 'fladen'], wishes: ['scharf', 'mehrzwiebel'], says: ['Eine Ritterkeule! Besteck ist für Knappen.', 'Das Bein mit Brot. Von wem das Bein ist, will ich nicht wissen.'] },
+      { name: 'Keule mit Rüben', price: 1450, parts: ['keule', 'ruebe'], wishes: ['scharf', 'mehrpilze'], says: ['Keule mit Rüben, das Burgfräulein will, dass ich Gemüse esse.', 'Die Keule. Und Rüben, für die Rüstung.'] },
+      { name: 'Hexeneintopf', price: 850, parts: ['ruebe', 'pilze'], wishes: ['mehrzwiebel', 'scharf', 'ohnepilze'], says: ['Den Hexeneintopf. Quakt der noch?', 'Das Blubbernde aus dem Kessel, bitte.'] },
+      { name: 'Burgfladen', price: 900, parts: ['fladen', 'kaese'], wishes: ['mehrzwiebel', 'mehrpilze', 'ohnekaese'], says: ['Einen Burgfladen. Mit der Zugbrücke geplättet?', 'Den Fladen, den kann man notfalls auch als Schild nehmen.'] },
+    ],
+    plain: ['Sonst nichts, holder Mundschenk.', 'Mehr nicht. Das Visier geht nur einen Spalt auf.', 'Ganz schlicht, ich bin von niederem Adel.'],
+  },
+  bar: {
+    food: ['shake', 'ananas', 'eis', 'zitrone', 'beere', 'kaffee', 'sahne'], sauce: 'schirm',
+    dishes: [
+      { name: 'Helles', price: 450, alk: 1, parts: ['bier'], wishes: ['schirm', 'mehreis', 'mehrzitrone'], says: ['Ein Helles. Das Dunkle ist ja schon draußen.', 'Einmal vom Fass, ich hatte einen langen Tag.', 'Ein Bier. Für die Schilddrüse.'] },
+      { name: 'Tropensturm', price: 1050, alk: 1.5, parts: ['shake', 'ananas', 'eis'], wishes: ['schirm', 'ohneeis', 'mehrzitrone'], says: ['Einen Tropensturm. Mit viel Rum und wenig Sturm.', 'Das Gelbe, nach dem man Palmen sieht. Tropensturm.'] },
+      { name: 'Rosa Nilpferd', price: 950, alk: 1.5, parts: ['shake', 'beere', 'sahne'], wishes: ['schirm', 'mehreis', 'ohnesahne'], says: ['Ein Rosa Nilpferd. Nein, das ist kein Kosename.', 'Das Pinke mit dem Wodka. Rosa Nilpferd.'] },
+      { name: 'Wachmacher', price: 600, parts: ['kaffee', 'sahne'], wishes: ['mehreis', 'ohnesahne'], says: ['Einen Wachmacher. Ich muss morgen um sechs raus.', 'Kaffee mit Haube, sonst schlafe ich auf der Theke ein.'] },
+      { name: 'Limo Mimose', price: 500, kids: true, parts: ['zitrone', 'eis'], wishes: ['schirm', 'ohneeis'], says: ['Eine Limo Mimose. Ich muss noch fahren.', 'Die Limo. Ohne alles, was lustig macht.'] },
+      { name: 'Beerenwolke', price: 550, kids: true, parts: ['beere', 'sahne'], wishes: ['schirm', 'mehreis', 'ohnesahne'], says: ['Eine Beerenwolke, ganz ohne Alkohol.', 'Die Wolke mit Beeren. Ich bin heute vernünftig.'] },
+    ],
+    plain: ['Sonst nichts. Hören Sie mir einfach nur zu.', 'Ganz normal, wie immer. Ich war noch nie hier.', 'Mehr nicht. Meine Frau denkt, ich gehe joggen.', 'Und schreiben Sie es auf den Deckel von dem da.'],
   },
 } satisfies Record<string, Menu>;
 export type MenuId = keyof typeof MENUS;

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.21.0"
+version: "0.25.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -29,8 +29,8 @@ description: >-
   players, all together): a crew of sea birds hauls an old fishing cutter on wheels across a
   dune, with anchor winch, planks and a lot of pushing. Volle Hütte (1 to 8
   players, all together): run a restaurant, from the chopping board to the till,
-  in a kebab shop, a pizzeria, a steakhouse, a snack truck or a sushi bar, for
-  one shift or as a career.
+  in a kebab shop, a pizzeria, a steakhouse, a snack truck, a sushi bar, a
+  mountain hut, a castle or a bar, for one shift or as a career.
 
 
   In every game but Stille Kritzelpost you choose whether computers play along,
@@ -41,6 +41,42 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Volle Hütte: the bar gets rowdy. The menu now has drinks with and without
+  alcohol, and guests who have had a few order another round, slur their orders,
+  sway and tip better. Sooner or later two of them start a brawl. Calm them down
+  in time, step in and make friends of them, or, if you do security at the door,
+  join the fight and throw both out. Kalle helps with his fists. Children only
+  get lemonade, and nobody fights at their birthday party.
+
+
+  New in 0.24.0:
+  Volle Hütte has an eighth place: a bar. There are only drinks, and guests order
+  directly at the counter from whoever mixes behind it. At the door somebody
+  checks papers on the phone: old enough, still valid, the right picture? Whoever
+  is let in with false papers costs money, and whoever is sent away with good ones
+  is insulted. Kalle, the bouncer, helps with throwing people out. Klaus, a regular,
+  sings and hugs everybody until somebody leads him outside. For a single shift
+  and in the career, with a menu, music and noises of its own.
+
+
+  New in 0.23.0:
+  Volle Hütte has a fifth special evening: a children's birthday party. Children
+  run about between the tables, and whoever runs into one falls over. They
+  change their orders while they wait; the ticket changes by itself and blinks.
+  Towards the end the cake has to be carried across the room in one piece. It
+  works in all seven places, in the career and in a single shift.
+
+
+  New in 0.22.0:
+  Two new places in Volle Hütte, for a single shift and in the career. In the
+  mountain hut the stove eats wood: let it go out, and nothing gets done. Now and
+  then an avalanche buries the entrance, until somebody shovels it free and all who
+  waited outside come in. In the castle a dragon heats the kitchen. Hungry he is
+  lukewarm, and fed too much he sneezes fire at whoever stands in front of him.
+  Burnt food is what he likes best. Both have their own menu, music and noises.
+
+
+  New in 0.21.0:
   Volle Hütte has special evenings now, and they look and sound like it. At a wedding
   bride and groom come first, dance and throw the bouquet; in a power cut everybody
   works by the light of a lamp until someone finds the fuse box; on derby night the

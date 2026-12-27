@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { awards, reviews } from '../client/games/huette/awards.ts';
-import { cleanOrder, FOOD, isSauce, isSteak, LEVELS, MENUS, menuOf, partsOf, price, SOURCE, wrong, type Order } from '../client/games/huette/menu.ts';
+import { cleanOrder, FOOD, isDrawn, isSauce, isSteak, LEVELS, MENUS, menuOf, partsOf, price, SOURCE, wrong, type Order } from '../client/games/huette/menu.ts';
 import { PLACES, survey } from '../client/games/huette/places.ts';
 import { order as think } from '../client/games/huette/guests.ts';
 import { DISHES, assign, cleanStick, DT, partOf, REST, ROLES, Shift, SHIFT, state, type Input, type Player, type Role, type Station, staff, titleOf } from '../client/games/huette/sim.ts';
@@ -53,10 +53,10 @@ describe('the places', () => {
       if (out) expect(near(s, 2, waiter), `${s.kind} ${s.x},${s.z}`).toBe(true);
       // Of the belt some parts are in this room and some in that one, and one turns inside.
       if (s.kind === 'belt') continue;
-      if (!out || s.kind === 'hatch') expect(near(s, 1, cook), `${s.kind} ${s.x},${s.z}`).toBe(true);
+      if (!out || s.kind === 'hatch' || (p.bar && s.kind === 'table')) expect(near(s, 1, cook), `${s.kind} ${s.x},${s.z}`).toBe(true);
     }
     for (const room of [1, 2] as const) if (t.belt.length) expect(t.belt.filter((s) => near(s, room, room === 1 ? cook : waiter)).length).toBeGreaterThan(5);
-    for (const k of ['crate', 'counter', 'board', 'sink', 'plates', 'bin', 'heat', p.id === 'sushi' ? 'belt' : 'hatch', 'chute', 'table', 'till', 'door'] as const) expect(t.stations.some((s) => s.kind === k), k).toBe(true);
+    for (const k of ['crate', 'counter', 'board', 'sink', 'plates', 'bin', 'heat', p.id === 'sushi' ? 'belt' : p.bar ? 'tap' : 'hatch', 'chute', 'table', 'till', 'door'] as const) expect(t.stations.some((s) => s.kind === k), k).toBe(true);
   });
   test('every order can be made with what is there', () => {
     for (const p of PLACES) {
@@ -73,6 +73,7 @@ describe('the places', () => {
           const f = SOURCE(x);
           if (isSauce(x)) expect([!!find(t, 'sauce'), m.sauce]).toEqual([true, x]);
           else if (f === 'doener') expect(find(t, 'spit')).toBeTruthy();
+          else if (isDrawn(f!)) expect(find(t, 'tap')).toBeTruthy();
           else {
             expect(m.food).toContain(f);
             if (FOOD[f!].heat) expect(find(t, 'heat', (s) => s.heat === FOOD[f!].heat)).toBeTruthy();

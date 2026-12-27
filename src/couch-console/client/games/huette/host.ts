@@ -11,6 +11,7 @@ import { awards, reviews } from './awards.ts';
 import { helpers, obey } from './bots.ts';
 import { ahead, BONUS, buy, cleanCareer, crowd, earn, fresh, isOpen, mayBuy, offers, PATH, rankOf, SHOP, tally, type Vote } from './career.ts';
 import { local } from '../../lib/store.ts';
+import { inBar, seatWord } from './bar.ts';
 import { FACE, icon, signIcon } from './icons.ts';
 import { euro } from './menu.ts';
 import { CHECKS, EXTRA, GOAL_IDS, goalOf, goalText, NIGHT_IDS, nightOf, NIGHTS, PRIZE, score, type GoalId, type NightId, type Tonight } from './nights.ts';
@@ -184,7 +185,7 @@ export default function create(ctx: HostCtx): HostGame {
       ...(mode === 'career' ? [path()] : []),
       h('p.where', null, h('b', null, place.name), place.about),
       ...(night() ? [night() === 'zufall' ? h('p.tonight.zufall', null, h('b', null, 'Überraschung!'), 'Was heute los ist, seht ihr erst, wenn der Laden aufmacht.') : h(`p.tonight.${night()}` as 'p', null, h('b', null, `Heute: ${NIGHTS[night() as NightId].name}`), NIGHTS[night() as NightId].about)] : []),
-      h('p.goal', null, signIcon('star'), h('b', null, `Auftrag: ${goalText(goal(), t.length)}`), `bringt ${euro(PRIZE)}`),
+      h('p.goal', null, signIcon('star'), h('b', null, `Auftrag: ${inBar(place.id, goalText(goal(), t.length))}`), `bringt ${euro(PRIZE)}`),
       h('p.how', null, 'Such dir auf dem Handy ein Tier und einen Job aus.', h('br'), `${boss?.name ?? 'Jemand'} startet.`, h('small', null, computers(botsView().n, 'hilft mit', 'helfen mit'))),
     );
   }
@@ -221,7 +222,7 @@ export default function create(ctx: HostCtx): HostGame {
     bons.replaceChildren();
     banner.textContent = '';
     panel.replaceChildren(h('div.desk', null, h('span', null, signIcon('pay'), money), h('span', null, signIcon('wait'), time), task, exam), bons, banner,
-      ...(special ? [h(`div.night.${special}` as 'div', null, h('h1', null, NIGHTS[special].title), h('p', null, NIGHTS[special].about), h('ul', null, NIGHTS[special].tip.map(([k, what]) => h('li', null, h('b', null, k), what))))] : []));
+      ...(special ? [h(`div.night.${special}` as 'div', null, h('h1', null, NIGHTS[special].title), h('p', null, NIGHTS[special].about), h('ul', null, NIGHTS[special].tip.map(([k, what]) => h('li', null, h('b', null, inBar(shift.place.id, k)), inBar(shift.place.id, what)))))] : []));
     task.textContent = '';
     ctx.refresh();
   }
@@ -241,7 +242,7 @@ export default function create(ctx: HostCtx): HostGame {
     count.textContent = '';
     count.classList.remove('long');
     band.song('pause');
-    prizes = awards(shift.players);
+    prizes = awards(shift.players, shift.place.id);
     opened = null;
     if (mode === 'career') {
       const e = earn(career, shift.place.id, shift.stars(), shift.money);
@@ -249,7 +250,7 @@ export default function create(ctx: HostCtx): HostGame {
       opened = e.opened && nameOf(e.opened);
     }
     aim = one(GOAL_IDS, shift.goal);
-    const says = (shift.night ? NIGHTS[shift.night].says : ['Das Ordnungsamt hat Fragen.', 'Man kann hier essen. Muss man aber nicht.', 'Richtig guter Laden!', 'Die Leute stehen bis zur Autobahn!'])[shift.stars()]!;
+    const says = (shift.night ? NIGHTS[shift.night].says : ['Das Ordnungsamt hat Fragen.', `Man kann hier ${shift.bar ? 'trinken' : 'essen'}. Muss man aber nicht.`, 'Richtig guter Laden!', 'Die Leute stehen bis zur Autobahn!'])[shift.stars()]!;
     panel.className = 'panel results';
     panel.replaceChildren(
       h('div.verdict', null, stars(shift.stars(), 3), h('h1', null, says), h('p', null, `${euro(shift.money)} in der Kasse, ${shift.past.filter((g) => g.log.paid).length} von ${shift.past.length} Gruppen haben bezahlt`),
@@ -264,7 +265,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   const quest = () => {
     const s = score(shift);
-    return s && h(`p.goal.${s.state}` as 'p', null, signIcon('star', s.state === 'won' ? '' : 'off'), h('b', null, `Auftrag: ${s.text}`), s.state === 'won' ? `geschafft, ${euro(PRIZE)} extra!` : 'diesmal nicht');
+    return s && h(`p.goal.${s.state}` as 'p', null, signIcon('star', s.state === 'won' ? '' : 'off'), h('b', null, `Auftrag: ${inBar(shift.place.id, s.text)}`), s.state === 'won' ? `geschafft, ${euro(PRIZE)} extra!` : 'diesmal nicht');
   };
   const gain = () => {
     const next = ahead(career);
@@ -370,18 +371,18 @@ export default function create(ctx: HostCtx): HostGame {
   function showDesk(dt: number) {
     set(money, euro(shift.money));
     const left = SHIFT - shift.time;
-    set(time, left > 0 ? clock(Math.ceil(left)) : 'Küche zu');
+    set(time, left > 0 ? clock(Math.ceil(left)) : shift.bar ? 'Letzte Runde' : 'Küche zu');
     time.classList.toggle('hot', left < 20);
     const s = score(shift);
     if (s) {
-      set(task, `${s.state === 'won' ? '✓ ' : s.state === 'lost' ? '✗ ' : ''}${s.text}${s.far && s.state === 'open' ? ` (${s.far})` : ''}`);
+      set(task, `${s.state === 'won' ? '✓ ' : s.state === 'lost' ? '✗ ' : ''}${inBar(shift.place.id, s.text)}${s.far && s.state === 'open' ? ` (${s.far})` : ''}`);
       task.className = `quest ${s.state}`;
     }
     const c = shift.clerk;
     exam.hidden = !c?.check;
     if (c?.check) {
       const ok = CHECKS[c.check].ok(shift);
-      set(exam, `Prüfung in ${Math.ceil(c.left)}: ${CHECKS[c.check].says}`);
+      set(exam, `Prüfung in ${Math.ceil(c.left)}: ${inBar(shift.place.id, CHECKS[c.check].says)}`);
       exam.classList.toggle('ok', ok);
     }
     if (shout > 0 && (shout -= dt) <= 0) banner.textContent = '';
@@ -398,12 +399,13 @@ export default function create(ctx: HostCtx): HostGame {
       const look = JSON.stringify([b.parts, b.wish, b.dish]);
       let el = old.get(String(b.id));
       if (!el || el.dataset.look !== look) {
-        const fresh = h('li', { 'data-id': String(b.id), 'data-look': look }, h('b', null, `Tisch ${b.table}`), h('em', null, b.dish), h('div', null, b.parts.map((p) => icon(p, p === b.add ? 'extra' : ''))), b.wish ? h('small', null, b.wish) : null);
+        const fresh = h('li', { 'data-id': String(b.id), 'data-look': look }, h('b', null, `${seatWord(shift.place.id)} ${b.table}`), h('em', null, b.dish), h('div', null, b.parts.map((p) => icon(p, p === b.add ? 'extra' : ''))), b.wish ? h('small', null, b.wish) : null);
         if (el) fresh.classList.add('changed');
         el = fresh;
       }
       el.classList.toggle('late', b.late === 1);
       el.classList.toggle('hot', b.late === 2);
+      el.classList.toggle('fresh', b.fresh);
       return el;
     }), ...(more > 0 ? [h('li.more', null, h('b', null, `+${more}`))] : []));
   }
@@ -439,7 +441,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   const result = () => {
     const s = score(shift);
-    return s && { text: s.text, won: s.state === 'won' };
+    return s && { text: inBar(shift.place.id, s.text), won: s.state === 'won' };
   };
   function viewFor(id: number): HuetteView {
     const p = shift.players.find((x) => x.who.id === id);
@@ -449,10 +451,10 @@ export default function create(ctx: HostCtx): HostGame {
     }
     if (phase === 'lobby' || !p) {
       const crew = Object.fromEntries(SPLITS[split].map((j) => [j, here().filter((x) => x.id !== id && jobOf(x.id) === j).map((x) => x.name)]));
-      return { phase: 'lobby', char: charOf(id), split, job: jobOf(id), place: where, crew, bots: botsView(), night: extras().night, tonight, goal: `${goalText(goal(), team().length)}. Bringt ${euro(PRIZE)}, wenn der Abend mindestens einen Stern schafft.`, career: mode === 'career' ? journey() : null };
+      return { phase: 'lobby', char: charOf(id), split, job: jobOf(id), place: where, crew, bots: botsView(), night: extras().night, tonight, goal: `${inBar(PLACES[where]!.id, goalText(goal(), team().length))}. Bringt ${euro(PRIZE)}, wenn der Abend mindestens einen Stern schafft.`, career: mode === 'career' ? journey() : null };
     }
     if (phase === 'results') return { phase, char: p.who.char, stars: shift.stars(), money: shift.money, award: prizes.get(id) ?? null, goal: result(), career: mode === 'career' ? { opened, shop: offers(career).some((p) => mayBuy(career, p)) } : null };
-    return { phase: 'play', char: p.who.char, place: shift.place.id, job: titleOf(split, p.roles), offer: shift.offer(p), hands: hands(p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
+    return { phase: 'play', char: p.who.char, place: shift.place.id, job: titleOf(split, p.roles, shift.bar), offer: shift.offer(p), hands: hands(shift, p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
   }
 
   toLobby();
@@ -463,7 +465,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown; j?: unknown; c?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown; j?: unknown; c?: unknown; ok?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
@@ -507,6 +509,7 @@ export default function create(ctx: HostCtx): HostGame {
       if (phase !== 'play' || !w || w.bot) return;
       if (m.t === 'order') shift.type(w, d);
       if (m.t === 'change') shift.change(w, m.c);
+      if (m.t === 'check') shift.check(w, m.ok);
       if (m.t === 'cancel') shift.cancel(w);
       let p = pads.get(id);
       if (!p) pads.set(id, (p = { x: 0, z: 0, second: false, mainTaps: 0, secondTaps: 0 }));

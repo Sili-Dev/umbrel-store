@@ -6,7 +6,8 @@ import { botsRow } from '../bots.ts';
 import type { PhoneCtx, PhoneGame } from '../types.ts';
 import { CHARS } from '../wrestle/chars.ts';
 import { portrait } from '../wrestle/faces.ts';
-import { FACE, icon, signIcon } from './icons.ts';
+import { BAR_JOBS, inBar, seatWord } from './bar.ts';
+import { FACE, icon, mugshot, signIcon } from './icons.ts';
 import { SHOP } from './career.ts';
 import { euro, FOOD, isSteak, LEVELS, menuOf, WISHES, type Level, type WishId } from './menu.ts';
 import { NIGHT_IDS, NIGHTS, type Tonight } from './nights.ts';
@@ -60,35 +61,36 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   /** All recipes; the order that was tapped comes first, with everything the guest wants. */
   function book(v: Play, ticket: Ticket | null, close: () => void) {
     return h('div.form.book', null,
-      h('div.pages', null, ticket ? card(recipe(`Tisch ${ticket.table}: ${ticket.dish}${ticket.wish ? ` ${ticket.wish}` : ''}`, ticket.parts, v.place), '', '.now') : null,
+      h('div.pages', null, ticket ? card(recipe(`${seatWord(v.place)} ${ticket.table}: ${ticket.dish}${ticket.wish ? ` ${ticket.wish}` : ''}`, ticket.parts, v.place), '', '.now') : null,
       cookbook(v.place).filter((r) => r.dish !== ticket?.dish).map((r) => card(r, r.note))),
       h('div.send', null, h('button.slab.go', { onclick: close }, 'Zurück an die Arbeit')));
   }
 
-  function line(n: News, tap: (x: Ticket) => void) {
-    if (n.k === 'buy') return h('div.news.buy', null, n.list.length ? [h('b', null, 'Gebraucht'), ...n.list.map((x) => h('span', null, icon(x.food), x.n > 1 ? `${x.n}× ${FOOD[x.food].name}` : FOOD[x.food].name))] : h('b', null, 'Alles da. Teller spülen?'));
-    if (n.k === 'cook') return h('div.news.cook', null, n.list.length ? n.list.map((x) => h('button', { class: x.late ? 'hot' : '', 'aria-label': `Rezept für Tisch ${x.table}`, onclick: () => tap(x) }, h('b', null, `Tisch ${x.table}`), h('em', null, x.parts.map((p) => icon(p))), x.wish ? h('small', null, x.wish) : null)) : h('b', null, 'Noch keine Bestellung.'));
-    return h('div.news.floor', null, n.list.length ? n.list.map((x) => h('span', { class: x.hot ? 'hot' : '' }, x.table ? h('b', null, `Tisch ${x.table}`) : null, x.what)) : h('b', null, 'Gerade ist alles gut.'));
+  function line(n: News, place: Play['place'], tap: (x: Ticket) => void) {
+    const seat = seatWord(place);
+    if (n.k === 'buy') return h('div.news.buy', null, n.list.length ? [h('b', null, 'Gebraucht'), ...n.list.map((x) => h('span', null, icon(x.food), x.n > 1 ? `${x.n}× ${FOOD[x.food].name}` : FOOD[x.food].name))] : h('b', null, inBar(place, 'Alles da. Teller spülen?')));
+    if (n.k === 'cook') return h('div.news.cook', null, n.list.length ? n.list.map((x) => h('button', { class: x.late ? 'hot' : '', 'aria-label': `Rezept für ${seat} ${x.table}`, onclick: () => tap(x) }, h('b', null, `${seat} ${x.table}`), h('em', null, x.parts.map((p) => icon(p))), x.wish ? h('small', null, x.wish) : null)) : h('b', null, 'Noch keine Bestellung.'));
+    return h('div.news.floor', null, n.list.length ? n.list.map((x) => h('span', { class: x.hot ? 'hot' : '' }, x.table ? h('b', null, `${seat} ${x.table}`) : null, x.what)) : h('b', null, 'Gerade ist alles gut.'));
   }
 
   function order(f: Extract<Form, { k: 'order' }>) {
     const menu = menuOf(f.place);
     let [dish, wish, level]: [number | null, WishId | null, Level | null] = [null, null, null];
-    const go = h('button.slab.go', { onclick: () => ctx.send({ t: 'order', dish, wish, level }) }, 'An die Küche');
+    const go = h('button.slab.go', { onclick: () => ctx.send({ t: 'order', dish, wish, level }) }, f.place === 'bar' ? 'Mixen wir!' : 'An die Küche');
     const box = h('div.options');
     const pick = (label: string, on: boolean, tap: () => void) => h('button', { 'aria-pressed': String(on), onclick: () => (tap(), draw()) }, label);
     const row = (name: string, list: HTMLElement[]) => h('div.opts', { role: 'group', 'aria-label': name }, list);
     function draw() {
       const d = dish === null ? null : menu.dishes[dish]!;
       box.replaceChildren(
-        row('Gericht', menu.dishes.map((x, i) => pick(x.name, dish === i, () => ([dish, wish, level] = [i, null, isSteak(x) ? level : null])))),
+        row(f.place === 'bar' ? 'Getränk' : 'Gericht', menu.dishes.map((x, i) => pick(x.name, dish === i, () => ([dish, wish, level] = [i, null, isSteak(x) ? level : null])))),
         ...(d && isSteak(d) ? [row('Garstufe', LEVELS.map((l) => pick(l.name, level === l.id, () => (level = l.id))))] : []),
         ...(d ? [row('Extrawunsch', [pick('ganz normal', wish === null, () => (wish = null)), ...d.wishes.map((w) => pick(WISHES[w].name, wish === w, () => (wish = w)))])] : []),
       );
       go.disabled = !d || (isSteak(d) && !level);
     }
     draw();
-    return h('div.form.order', null, h('section', null, h('small', null, `Tisch ${f.table} · ${f.who}`), h('q', null, f.text)), box, h('div.send', null, h('button.slab', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier'), go));
+    return h('div.form.order', null, h('section', null, h('small', null, `${seatWord(f.place)} ${f.table} · ${f.who}`), h('q', null, f.text)), box, h('div.send', null, h('button.slab', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier'), go));
   }
   function cash(f: Extract<Form, { k: 'cash' }>) {
     let sum = 0;
@@ -101,6 +103,19 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       h('section', null, h('small', null, f.who), h('q', null, f.text), h('dl', null, h('dt', null, 'Rechnung'), h('dd', null, euro(f.due)), h('dt', null, 'Gibt dir'), h('dd', null, euro(f.given)), h('dt', null, 'Zurück'), h('dd', null, total))),
       h('div.coins', { role: 'group', 'aria-label': 'Wechselgeld' }, COINS.map((c) => h(`button.${c >= 500 ? 'bill' : 'coin'}` as 'button', { onclick: () => add(c) }, c >= 100 ? `${c / 100} €` : `${c} ct`))),
       h('div.send', null, h('button.slab', { onclick: () => add(0) }, 'Noch mal'), h('button.slab', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier'), h('button.slab.go', { onclick: () => ctx.send({ t: 'change', c: sum }) }, 'Geben')));
+  }
+
+  /** The card on one side, whoever holds it on the other; the rest is up to the eye. */
+  function check(f: Extract<Form, { k: 'check' }>) {
+    const say = (ok: boolean) => () => ctx.send({ t: 'check', ok });
+    return h('div.form.check', null,
+      h('section', null, h('small', null, `Tür · ${f.who}`), h('q', null, f.text)),
+      h('div.papers', null,
+        h('figure.id', null, h('figcaption', null, f.card.title), mugshot(f.card.photo), h('dl', null, h('dt', null, 'Name'), h('dd', null, f.card.name), h('dt', null, 'Geboren'), h('dd', null, f.card.born), h('dt', null, 'Gültig bis'), h('dd', null, f.card.until ?? 'für immer'))),
+        h('figure.there', null, h('figcaption', null, 'Steht vor dir'), mugshot(f.face))),
+      h('p.rule', null, h('b', null, `Heute ist der ${f.today}.`), h('br'), f.rule),
+      h('div.send', null, h('button.slab.out', { onclick: say(false) }, 'Raus!'), h('button.slab.in', { onclick: say(true) }, 'Rein!')),
+      h('button.away', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier'));
   }
 
   function controls(v: Play) {
@@ -149,7 +164,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       const now = JSON.stringify(v.news);
       if (now !== had) {
         had = now;
-        list.replaceChildren(...v.news.map((n) => line(n, read)));
+        list.replaceChildren(...v.news.map((n) => line(n, v.place, read)));
       }
       if (text.textContent !== v.hint) text.textContent = v.hint;
       text.classList.toggle('loud', v.loud);
@@ -164,7 +179,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       reading = false;
       gloves.hidden = !!f;
       sheet.hidden = !f;
-      sheet.replaceChildren(...(f ? [f.k === 'order' ? order(f) : cash(f)] : []));
+      sheet.replaceChildren(...(f ? [f.k === 'order' ? order(f) : f.k === 'check' ? check(f) : cash(f)] : []));
     };
   }
 
@@ -197,22 +212,24 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   function lobby(v: Lobby, leader: boolean) {
     const at = ctx.root.querySelector('.closet')?.scrollTop ?? 0;
     const c = CHARS[v.char]!;
+    const here = PLACES[v.place]!.id;
+    const jobs = here === 'bar' ? BAR_JOBS : JOB;
     const page = h('div.closet', null,
-      h('section.me', null, portrait(ctx.me.color, v.char, '.large'), h('div', null, h('h1', null, c.name), h('p', null, h('b', null, `${JOB[v.job].name}. `), JOB[v.job].about))),
+      h('section.me', null, portrait(ctx.me.color, v.char, '.large'), h('div', null, h('h1', null, c.name), h('p', null, h('b', null, `${jobs[v.job].name}. `), jobs[v.job].about))),
       h('div.crew', { role: 'group', 'aria-label': 'Tier' }, CHARS.map((x, i) => h('button', { 'aria-pressed': String(i === v.char), 'aria-label': x.name, onclick: () => ctx.send({ t: 'char', i }) }, portrait(ctx.me.color, i)))),
       h('h2', null, 'Dein Job'),
-      h('div.jobs', { role: 'group', 'aria-label': 'Job' }, SPLITS[v.split].map((j) => h('button', { 'aria-pressed': String(j === v.job), onclick: () => ctx.send({ t: 'job', j }) }, SIGNS[j](), h('b', null, JOB[j].name), h('small', null, [...(j === v.job ? ['du'] : []), ...(v.crew[j] ?? [])].join(', ') || 'noch frei')))),
+      h('div.jobs', { role: 'group', 'aria-label': 'Job' }, SPLITS[v.split].map((j) => h('button', { 'aria-pressed': String(j === v.job), onclick: () => ctx.send({ t: 'job', j }) }, here !== 'bar' ? SIGNS[j]() : j === 'till' || j === 'front' ? signIcon('pass') : j === 'service' ? signIcon('glas') : icon(j === 'prep' ? 'zitrone' : 'shake'), h('b', null, jobs[j].name), h('small', null, [...(j === v.job ? ['du'] : []), ...(v.crew[j] ?? [])].join(', ') || 'noch frei')))),
       ...(leader ? [h('h2', null, 'Spielart'), h('div.many.modes', { role: 'group', 'aria-label': 'Spielart' }, ([['single', 'Eine Schicht'], ['career', 'Karriere']] as const).map(([n, name]) => h('button', { 'aria-pressed': String((n === 'career') === !!v.career), onclick: () => ctx.send({ t: 'mode', n }) }, name))),
         h('p.note', null, v.career ? 'Sterne sammeln, neue Lokale eröffnen und mit dem verdienten Geld einkaufen. Der Stand bleibt auf dem Fernseher gespeichert.' : 'Ein Abend in einem Lokal eurer Wahl. In der Karriere verdient ihr euch die Lokale nacheinander.')] : []),
       ...(v.career ? [purse(v.career, leader)] : []),
       ...(leader ? [h('h2', null, 'Aufteilung'), h('div.many', { role: 'group', 'aria-label': 'Aufteilung' }, ([2, 4] as const).map((n) => h('button', { 'aria-pressed': String(n === v.split), onclick: () => ctx.send({ t: 'split', n }) }, `${n} Rollen`))),
-        h('p.note', null, v.split === 2 ? 'Küche und Service. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Herd, Service und Kasse. Jeder hat eine feste Aufgabe.'), h('h2', null, 'Lokal'), h('div.maps.places', { role: 'group', 'aria-label': 'Lokal' }, PLACES.map((p, i) => h('button', { 'aria-pressed': String(i === v.place), disabled: !!v.career && !v.career.open[i], onclick: () => ctx.send({ t: 'place', i }) }, h(`div.sign.${p.id}` as 'div', null, icon(FACE[p.id])), h('b', null, p.name)))),
+        h('p.note', null, here === 'bar' ? (v.split === 2 ? 'Theke und Tür. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Mixen, Gläser und Tür. Jeder hat eine feste Aufgabe.') : v.split === 2 ? 'Küche und Service. Jeder macht auf seiner Seite alles.' : 'Vorbereitung, Herd, Service und Kasse. Jeder hat eine feste Aufgabe.'), h('h2', null, 'Lokal'), h('div.maps.places', { role: 'group', 'aria-label': 'Lokal' }, PLACES.map((p, i) => h('button', { 'aria-pressed': String(i === v.place), disabled: !!v.career && !v.career.open[i], onclick: () => ctx.send({ t: 'place', i }) }, h(`div.sign.${p.id}` as 'div', null, icon(FACE[p.id])), h('b', null, p.name)))),
         ...(v.career ? [] : [h('h2', null, 'Was ist heute los?'), h('div.many.modes', { role: 'group', 'aria-label': 'Was ist heute los?' }, ([[null, 'Normaler Abend'], ['zufall', 'Überraschung'], ...NIGHT_IDS.map((n) => [n, NIGHTS[n].name])] as [Tonight, string][]).map(([n, name]) => h('button', { 'aria-pressed': String(n === v.tonight), onclick: () => ctx.send({ t: 'night', n }) }, name)))]), ...botsRow(v.bots, ctx.send)] : []),
       h('h2', null, 'Auftrag für heute'), h('p.note', null, v.goal),
-      ...(v.night ? [h(`section.tonight.${v.night}` as 'section', null, h('h2', null, `Heute: ${NIGHTS[v.night].name}`), h('p', null, NIGHTS[v.night].about), h('ul.combos', null, NIGHTS[v.night].tip.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))))] : []),
+      ...(v.night ? [h(`section.tonight.${v.night}` as 'section', null, h('h2', null, `Heute: ${NIGHTS[v.night].name}`), h('p', null, NIGHTS[v.night].about), h('ul.combos', null, NIGHTS[v.night].tip.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, inBar(here, k))), h('small', null, inBar(here, what))))))] : []),
       ...(PLACES[v.place]!.tip ? [h('h2', null, `Besonders hier: ${PLACES[v.place]!.name}`), h('ul.combos', null, PLACES[v.place]!.tip!.map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what))))] : []),
-      h('h2', null, `So geht’s: ${JOB[v.job].name}`),
-      h('ul.combos', null, HOW[v.job].map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))),
+      h('h2', null, `So geht’s: ${jobs[v.job].name}`),
+      h('ul.combos', null, (here === 'bar' ? BAR_JOBS[v.job].how : HOW[v.job]).map(([k, what]) => h('li', null, h('span', null, h('kbd', null, k)), h('small', null, what)))),
       ...(JOB[v.job].roles.some((r) => r === 'prep' || r === 'cook') ? [h('h2', null, `Rezepte: ${PLACES[v.place]!.name}`), h('div.pages', null, cookbook(PLACES[v.place]!.id).map((r) => card(r, r.note)))] : []),
     );
     ctx.root.replaceChildren(page, h('div.ready', null, leader ? h('button.slab.go', { onclick: () => ctx.send({ t: 'start' }) }, 'Laden auf!') : h('p', null, 'Gleich macht der Laden auf.')));
