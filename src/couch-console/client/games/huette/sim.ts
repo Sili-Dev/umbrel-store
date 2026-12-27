@@ -1,6 +1,7 @@
 import { cleanOrder, FOOD, HEAT, LEVELS, menuOf, partsOf, price, wrong, type Food, type Heat, type Level, type Menu, type Order, type Part } from './menu.ts';
 import type { Perk } from './career.ts';
 import { fitted, survey, type Ground, type Place, type Spot } from './places.ts';
+import { CHECK_IDS, CHECKS, GOALS, NIGHTS, PRIZE, type CheckId, type GoalId, type NightId } from './nights.ts';
 import { order as think, type GuestKind, GUESTS } from './guests.ts';
 
 // All rules of Volle Hütte. No DOM and no picture: scene.ts only looks at this.
@@ -21,6 +22,14 @@ const BELT = { calm: 0.8, mad: 0.17 };
 /** A bend of the road: how long one is warned, when everything slides, and when it is over. */
 const BEND = { warn: 3, slides: [3.3, 4.1, 4.9], end: 5.4, push: 2.1 };
 const BENDS = [{ dx: 0, dz: 1, says: 'Linkskurve! Alles festhalten!' }, { dx: 0, dz: -1, says: 'Rechtskurve! Alles festhalten!' }, { dx: 1, dz: 0, says: 'Vollbremsung! Eine Ente!' }] as const;
+
+/** Seconds of the bouquet in the air, and how near one has to be. */
+export const THROW = { long: 2.8, near: 0.95 };
+/** From the whistle to the shot, and how long they jump afterwards; whoever is so near goes down. */
+export const KICK = { warn: 3.2, cheer: 2.6, near: 1.45 };
+/** How long the light lasts, and how slowly everything cooks without it. */
+const POWER = { first: 24, on: [30, 14], slow: 0.45 };
+export const EXAM = { first: 26, long: 15, gap: 13, money: 500, weight: 3 };
 
 export const ROLES = ['prep', 'cook', 'service', 'till'] as const;
 export type Role = (typeof ROLES)[number];
@@ -140,7 +149,7 @@ export interface Group {
   log: { nearly: number; refused: number; calmed: number; short: boolean; angry: boolean; paid: boolean; tip: number; level: boolean };
 }
 export interface Ticket { id: number; group: Group; guest: number; table: number; order: Order; parts: Part[]; t: number }
-export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come' | 'curve' | 'burp' | 'grab';
+export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come' | 'curve' | 'burp' | 'grab' | 'dark' | 'light' | 'throw' | 'bouquet' | 'missed' | 'whistle' | 'goal' | 'wide' | 'heckle' | 'exam' | 'stamp' | 'fine';
 export interface Event { kind: Happening; x: number; z: number; text?: string; char?: number; money?: number; to?: { x: number; z: number } }
 
 export interface Act { label: string; at: Station | null; tap?: () => void; hold?: (dt: number) => void; busy?: string; /** Only if nothing else is within reach. */ weak?: boolean }
@@ -187,7 +196,7 @@ export function nameOf(i: Item): string {
 export const seatsOf = (t: { seats?: 2 | 4 }) => Array.from({ length: t.seats ?? 2 }, (_, i) => ({ x: i % 2 ? 0.92 : -0.92, z: t.seats === 4 ? (i < 2 ? -0.36 : 0.36) : 0 }));
 
 /** What the evening is like in a career: things that were bought, and how quickly guests come. */
-export interface Extras { own?: readonly Perk[]; crowd?: number }
+export interface Extras { own?: readonly Perk[]; crowd?: number; night?: NightId | null; goal?: GoalId | null }
 const LOOSE = ['counter', 'board', 'hatch'];
 
 export class Shift {
@@ -223,6 +232,23 @@ export class Shift {
   bull: { x: number; z: number; dir: 1 | -1; t: number; run: boolean } | null = null;
   /** Meat in the air. */
   meat: { x: number; z: number; tx: number; tz: number; t: number }[] = [];
+  /** What is special about this evening, and what they want to manage on top. */
+  readonly night: NightId | null;
+  readonly goal: GoalId | null;
+  /** How many began the shift: the goals go by that. */
+  readonly size: number;
+  readonly tally = { broken: 0, angry: 0, burnt: 0, wrong: 0, tips: 0, paid: 0, falls: 0, change: 0, critic: 0 };
+  /** The dish of the wedding. */
+  readonly feast: number | null;
+  /** The two of them once they have eaten: they dance until the end. */
+  dance: { guests: Guest[]; x: number; z: number; t: number } | null = null;
+  bouquet: { x: number; z: number; tx: number; tz: number; t: number } | null = null;
+  match: { rot: number; blau: number; side: 'rot' | 'blau'; /** Seconds since the whistle, or null. */ kick: number | null; cheer: number; next: number } | null = null;
+  clerk: { x: number; z: number; heading: number; moving: boolean; to: { x: number; z: number }; check: CheckId | null; left: number; good: number; all: number; ran: boolean } | null = null;
+  readonly fuse: Station | null;
+  private power = POWER.first;
+  private tossed = 0;
+  private critic = false;
   private rng: () => number;
   private ids = 1;
   private next = 1.5;
@@ -236,14 +262,23 @@ export class Shift {
     this.crowd = extras.crowd ?? 1;
     this.clean = this.dishes = DISHES + (this.own.has('teller') ? 4 : 0);
     this.place = place;
+    this.night = extras.night ?? null;
+    this.goal = extras.goal ?? null;
+    this.size = crew.length;
     this.menu = menuOf(place.id);
-    this.ground = survey(fitted(place, this.own), this.menu.food);
+    this.ground = survey(fitted(place, this.own, this.night), this.menu.food);
     this.rng = rng;
     let no = 0;
     this.stations = this.ground.spots.map((s, i) => ({ ...s, i, item: null, work: 0, toss: null, caught: 0, fire: false, mad: 0, dirty: 0, no: s.kind === 'table' ? ++no : 0 }));
     this.tables = this.stations.filter((s) => s.kind === 'table');
     for (let s = this.stations.find((x) => x.kind === 'belt'); s && !this.belt.includes(s); s = this.stations.find((x) => x.kind === 'belt' && x.x === s!.x + s!.to![0] && x.z === s!.z + s!.to![1])) this.belt.push(s);
-    this.trouble = 38 + rng() * 12;
+    this.fuse = this.stations.find((s) => s.kind === 'fuse') ?? null;
+    // Known before the shift begins, so that the lobby and the shift agree.
+    this.feast = this.night === 'hochzeit' ? place.id.length % this.menu.dishes.length : null;
+    if (this.night === 'fussball') this.match = { rot: 0, blau: 0, side: 'rot', kick: null, cheer: 0, next: 30 };
+    if (this.night === 'amt') this.clerk = { ...this.door(), heading: 0, moving: false, to: this.spot(), check: null, left: EXAM.first, good: 0, all: 0, ran: false };
+    // On a special evening the house itself behaves better.
+    this.trouble = (38 + rng() * 12) * (this.night ? 1.7 : 1);
     for (const c of crew) this.join(c.who, c.roles, c.bot);
   }
 
@@ -267,6 +302,12 @@ export class Shift {
     if (!p) return;
     this.lose(p);
     this.players = this.players.filter((x) => x !== p);
+  }
+  /** Anywhere one can walk; in one room only, if that is said. */
+  private spot(room = 0) {
+    const all = [...this.ground.floor].flatMap((f, i) => (f && f !== 3 && (!room || f === room) ? [i] : []));
+    const i = all[Math.floor(this.rng() * all.length)]!;
+    return { x: i % this.ground.w, z: Math.floor(i / this.ground.w) };
   }
   has = (p: Player, r: Role) => p.roles.includes(r);
   inKitchen = (p: Player) => this.floorAt(p.x, p.z) === 1;
@@ -347,6 +388,7 @@ export class Shift {
   /** Something falls down; its plate is found again in the sink. */
   private drop(i: Item, at: { x: number; z: number }) {
     if (i.k === 'teller') this.dirty++;
+    if (i.k === 'teller' || i.k === 'dreck') this.tally.broken += i.n;
     if (i.k === 'dreck') this.dirty += i.n;
     this.say(i.k === 'teller' || i.k === 'dreck' ? 'smash' : 'splat', at);
   }
@@ -366,6 +408,7 @@ export class Shift {
     this.lose(p);
     p.down = long * (this.own.has('matten') ? 0.55 : 1);
     p.stats.falls++;
+    this.tally.falls++;
     if (from) {
       const l = Math.hypot(p.x - from.x, p.z - from.z) || 1;
       p.vx = ((p.x - from.x) / l) * 5;
@@ -377,7 +420,9 @@ export class Shift {
   byBelt = (t: Station) => this.belt.some((s) => Math.abs(s.x - t.x) <= 1 && Math.abs(s.z - t.z) <= 1);
   mine = (s: Station) => this.groups.find((g) => g.table === s) ?? null;
   /** The smallest table that is free and clean and large enough. */
-  tableFor = (g: Group) => this.tables.filter((s) => !s.dirty && !this.mine(s) && s.seats! >= g.guests.length).sort((a, b) => a.seats! - b.seats!)[0] ?? null;
+  tableFor = (g: Group) => this.tables.filter((s) => !s.dirty && !this.mine(s) && s.seats! >= g.guests.length).sort((a, b) => a.seats! - b.seats! || +this.rival(g, a) - +this.rival(g, b))[0] ?? null;
+  /** Would sit next to the fans of the other club here. */
+  rival = (g: Group, s: Station) => (g.kind === 'rot' || g.kind === 'blau') && this.groups.some((o) => o.table && o.table !== s && o.kind === (g.kind === 'rot' ? 'blau' : 'rot') && Math.hypot(o.table.x - s.x, o.table.z - s.z) < 3.1);
   queue = () => this.groups.filter((g) => g.state === 'queue');
   paying = () => this.groups.filter((g) => g.state === 'pay');
   desk = () => this.stations.find((s) => s.kind === 'till')!;
@@ -615,6 +660,11 @@ export class Shift {
         p.stats.fires++;
         this.say('out', s);
       }, 'spray');
+      if (s.kind === 'fuse') return s.mad > 0 ? work('Sicherung rein!', 1.8, () => {
+        s.mad = 0;
+        this.power = POWER.on[0]! + this.rng() * POWER.on[1]!;
+        this.say('light', s, { text: 'Es werde Licht!' });
+      }, 'hold') : null;
       if (s.mad > 0) return work('Festhalten!', 1.6, () => {
         s.mad = 0;
         this.say('tame', s);
@@ -723,6 +773,7 @@ export class Shift {
     if (open.bad > 1) {
       g.mood = Math.max(0.02, g.mood - 0.12);
       g.log.refused++;
+      this.tally.wrong++;
       this.say('refuse', open.x, { text: 'Das habe ich nicht bestellt!' });
       return;
     }
@@ -736,6 +787,7 @@ export class Shift {
     g.bill += price(this.menu, open.x.order);
     if (open.bad) {
       g.log.nearly++;
+      this.tally.wrong++;
       if (partsOf(this.menu, open.x.order).some((a) => a.startsWith('steak') && !plate.on.includes(a))) g.log.level = true;
       g.mood = Math.max(0.05, g.mood - 0.2);
       this.say('nearly', open.x, { text: 'Naja. Fast.' });
@@ -756,6 +808,7 @@ export class Shift {
     if (back < right) {
       g.mood = Math.max(0.02, g.mood - 0.2);
       g.log.short = true;
+      this.tally.change++;
       this.say('short', g.guests[0]!, { text: 'Da fehlt doch was!' });
       return true;
     }
@@ -767,6 +820,9 @@ export class Shift {
     if (back === right) g.mood = Math.min(1, g.mood + 0.1);
     p.stats.cashed++;
     p.stats.tips += tip;
+    this.tally.tips += tip;
+    this.tally.paid++;
+    if (back > right) this.tally.change++;
     p.mode = null;
     this.say(back > right ? 'toomuch' : 'cash', this.desk(), { money: got });
     this.go(g);
@@ -781,8 +837,15 @@ export class Shift {
       if (p.lead === g) p.lead = null;
     }
     this.past.push(g);
+    if (g.kind === 'kritiker' && !g.log.angry && g.mood >= 0.75) this.tally.critic++;
+    if (g.kind === 'paar' && !g.log.angry) {
+      // They have no intention of going home.
+      this.groups = this.groups.filter((x) => x !== g);
+      this.dance = { guests: g.guests, ...this.stage(), t: 0 };
+    }
   }
   private storm(g: Group) {
+    this.tally.angry++;
     g.log.angry = true;
     g.mood = 0;
     if (g.table) g.table.dirty += g.guests.filter((x) => x.got).length;
@@ -800,18 +863,22 @@ export class Shift {
     return (n === 1 ? 55 : n === 2 ? 42 : 78 / (n + 0.4)) * this.place.slow * this.crowd * (this.rush ? this.place.rush.quick : 1);
   }
   private arrive() {
-    const kind = think.kind(this.place.id, this.rush, this.lastKind, this.rng);
+    // The two of them come first; and a critic there is to please has to come at all.
+    const couple = this.night === 'hochzeit' && !this.lastKind;
+    const judge = this.goal === 'kritiker' && !this.critic && this.time > 45;
+    if (judge) this.critic = true;
+    const kind = couple ? 'paar' : judge ? 'kritiker' : think.kind(this.place.id, this.rush, this.lastKind, this.rng, this.night);
     this.lastKind = kind;
     const solo = this.few() && this.time < 60;
     // Never more large groups than large tables: if there is no room for them, somebody has put a small one there.
     const large = this.tables.filter((s) => s.seats === 4).length > this.groups.filter((g) => g.guests.length > 2 && g.state !== 'pay' && g.state !== 'leave').length;
     const most = !large || this.players.length < 2 ? 2 : this.few() ? 3 : 4;
     const r = this.rng();
-    const size = GUESTS[kind].alone || solo ? 1 : Math.min(most, r < 0.2 ? 1 : r < 0.5 ? 2 : r < 0.75 ? 3 : 4);
+    const size = couple ? 2 : GUESTS[kind].alone || solo ? 1 : Math.min(most, r < (kind === 'feier' ? 0.08 : 0.2) ? 1 : r < 0.5 ? 2 : r < 0.75 ? 3 : 4);
     const { x, z } = this.door();
     const out = x > this.ground.w / 2 ? 1 : -1;
     const guests = Array.from({ length: size }, (_, i): Guest => {
-      const o = think.order(this.menu, this.rng);
+      const o = think.order(this.menu, this.rng, this.feast);
       return { x: x + out * (0.6 + i * 0.8), z, heading: out > 0 ? Math.PI : 0, ...o, got: null, plate: [], look: Math.floor(this.rng() * 1000), moving: true };
     });
     this.groups.push({ id: this.ids++, kind, state: 'queue', t: 0, mood: 1, guests, table: null, calm: 0, bill: 0, given: 0, log: { nearly: 0, refused: 0, calmed: 0, short: false, angry: false, paid: false, tip: 0, level: false } });
@@ -838,6 +905,10 @@ export class Shift {
     // Many plates take longer, and they know it.
     if (patience) g.mood -= dt / (patience * (g.state === 'wait' ? 1 + Math.max(0, g.guests.length - 2) * 0.25 : 1) * k.patience * (this.few() ? 1.6 : 1) * (this.own.has('kissen') ? 1.25 : 1));
     g.calm = Math.max(0, g.calm - dt);
+    if (patience && g.table && g.state !== 'pay' && this.rival(g, g.table)) {
+      g.mood -= (dt / patience) * 0.8;
+      if (this.rng() < dt / 9) this.say('heckle', g.guests[0]!, { text: g.kind === 'rot' ? 'Senf gehört aufs Brot!' : 'Frikadelle, geh nach Hause!' });
+    }
     if (g.mood <= 0 && patience) return this.storm(g);
     if (g.state === 'queue') {
       const line = this.queue();
@@ -891,12 +962,128 @@ export class Shift {
     }
   }
 
+  // ---- Special evenings
+
+  /** Where there is the most room to dance. */
+  private stage() {
+    const { w, floor } = this.ground;
+    const far = (i: number) => Math.min(...[...this.tables, this.desk(), this.door()].map((s) => Math.hypot(s.x - (i % w), s.z - Math.floor(i / w))));
+    const best = [...floor].flatMap((f, i) => (f === 2 ? [i] : [])).reduce((a, b) => (far(b) > far(a) ? b : a));
+    return { x: best % w, z: Math.floor(best / w) };
+  }
+  private special(dt: number) {
+    if (this.fuse && !this.fuse.mad && (this.power -= dt) < 0) {
+      this.fuse.mad = 1e9;
+      this.fuse.work = 0;
+      this.say('dark', this.fuse, { text: 'Klack!' });
+    }
+    if (this.night === 'hochzeit') this.wedding(dt);
+    if (this.match) this.derby(this.match, dt);
+    if (this.clerk) this.inspect(this.clerk, dt);
+  }
+  private wedding(dt: number) {
+    const d = this.dance;
+    const pair = this.groups.find((g) => g.kind === 'paar');
+    if (d) {
+      const there = d.guests.map((x, i) => (d.t > 0 ? true : this.walk(x, d.x + (i ? 0.3 : -0.3), d.z, dt))).every(Boolean);
+      if (there) {
+        d.t += dt;
+        d.guests.forEach((x, i) => {
+          const a = d.t * 1.5 + i * Math.PI;
+          Object.assign(x, { x: d.x + Math.cos(a) * 0.3, z: d.z + Math.sin(a) * 0.3, heading: a + Math.PI, moving: false });
+        });
+      }
+    }
+    // Once at the table, and then again and again.
+    const by = !this.bouquet && this.time < SHIFT - 5 && (pair?.state === 'eat' && pair.t > 5 && !this.tossed ? pair.guests[0]! : d && d.t > (this.tossed || 1) * 26 - 14 ? d.guests[0]! : null);
+    if (by) {
+      this.tossed++;
+      const near = this.players.filter((p) => this.floorAt(p.x, p.z) === 2);
+      const p = near[Math.floor(this.rng() * near.length)];
+      let to = this.spot(2);
+      // Far enough to have to run, near enough to get there.
+      for (let i = 0; p && i < 30 && Math.abs(Math.hypot(to.x - p.x, to.z - p.z) - 3) > 1.5; i++) to = this.spot(2);
+      this.bouquet = { x: by.x, z: by.z, tx: to.x, tz: to.z, t: 0 };
+      this.say('throw', by, { text: 'Achtung, der Strauß!' });
+    }
+    const b = this.bouquet;
+    if (!b || (b.t += dt / THROW.long) < 1) return;
+    this.bouquet = null;
+    const at = { x: b.tx, z: b.tz };
+    const p = this.players.filter((x) => !x.item && x.down <= 0 && Math.hypot(x.x - b.tx, x.z - b.tz) < THROW.near)[0];
+    if (!p) return this.say('missed', at, { text: 'Tante Gisela hat ihn!' });
+    p.stats.caught++;
+    this.money += 1000;
+    for (const g of this.groups) if (g.state !== 'leave') g.mood = Math.min(1, g.mood + 0.25);
+    this.say('bouquet', p, { text: 'Gefangen! 10 € vom Brautvater' });
+  }
+  private derby(m: NonNullable<Shift['match']>, dt: number) {
+    m.cheer = Math.max(0, m.cheer - dt);
+    if (m.kick === null) {
+      if ((m.next -= dt) > 0 || this.time > SHIFT) return;
+      // Most often those who are here.
+      const here = (['rot', 'blau'] as const).filter((k) => this.groups.some((g) => g.kind === k && g.table));
+      m.side = here.length === 1 ? here[0]! : this.rng() < 0.5 ? 'rot' : 'blau';
+      m.kick = 0;
+      return this.say('whistle', this.desk(), { text: `Elfmeter für ${m.side === 'rot' ? 'Rot' : 'Blau'}!` });
+    }
+    if ((m.kick += dt) < KICK.warn) return;
+    m.kick = null;
+    m.next = 27 + this.rng() * 12;
+    if (this.rng() < 0.25) return this.say('wide', this.desk(), { text: 'Daneben! Drüber! Vorbei!' });
+    m[m.side]++;
+    m.cheer = KICK.cheer;
+    this.say('goal', this.desk(), { text: 'TOOOOR!' });
+    for (const g of this.groups) {
+      if (g.state === 'leave' || (g.kind !== 'rot' && g.kind !== 'blau')) continue;
+      g.mood = g.kind === m.side ? Math.min(1, g.mood + 0.3) : Math.max(0.05, g.mood - 0.07);
+      if (g.kind === m.side && g.table) for (const p of this.players) if (Math.hypot(p.x - g.table.x, p.z - g.table.z) < KICK.near) this.fall(p, 0.9, g.table);
+    }
+  }
+  private inspect(c: NonNullable<Shift['clerk']>, dt: number) {
+    const way = this.way(c, c.to.x, c.to.z, false);
+    c.moving = way.left > 0.1;
+    if (c.moving) {
+      const s = Math.min(1.5 * dt, Math.hypot(c.to.x - c.x, c.to.z - c.z));
+      c.x += way.x * s;
+      c.z += way.z * s;
+      c.heading = Math.atan2(way.z, way.x);
+    } else if (this.rng() < dt / 2.5) c.to = this.spot();
+    if (c.check && this.players.some((p) => p.dash > 0)) c.ran = true;
+    if (this.time > SHIFT && !c.check) return;
+    if ((c.left -= dt) > 0) return;
+    if (!c.check) {
+      const list = CHECK_IDS.filter((x) => x !== this.lastCheck);
+      c.check = this.lastCheck = list[Math.floor(this.rng() * list.length)]!;
+      c.left = EXAM.long;
+      c.ran = false;
+      return this.say('exam', c, { text: `Ich prüfe: ${CHECKS[c.check].says}!` });
+    }
+    const ok = CHECKS[c.check].ok(this);
+    c.check = null;
+    c.left = EXAM.gap;
+    c.all++;
+    if (ok) c.good++;
+    this.money = Math.max(0, this.money + (ok ? EXAM.money : -EXAM.money));
+    this.say(ok ? 'stamp' : 'fine', c, { text: ok ? 'In Ordnung. Leider. +5 €' : 'Das kostet! −5 €' });
+  }
+  private lastCheck: CheckId | null = null;
+  dark = () => !!this.fuse && this.fuse.mad > 0;
+  /** How it stands: spoilt is final, but `most` is only reached at the end, and only by those who did some work. */
+  aim() {
+    if (!this.goal) return null;
+    const g = GOALS[this.goal];
+    const now = g.count(this);
+    const of = (g.most ?? g.least!)(this.size);
+    return { id: this.goal, now, of, state: g.most !== undefined ? (now > of ? 'lost' : !this.over ? 'open' : this.stars() ? 'won' : 'lost') : now >= of ? 'won' : this.over ? 'lost' : 'open' } as const;
+  }
+
   // ---- Mishaps
 
   private mishap(dt: number) {
     this.trouble -= dt;
     if (this.place.mishap === 'spit') {
-      for (const s of this.stations) if (s.mad > 0) {
+      for (const s of this.stations) if (s.kind === 'spit' && s.mad > 0) {
         const before = Math.floor(s.mad / 0.8);
         s.mad -= dt;
         if (s.mad <= 0) s.work = 0;
@@ -913,7 +1100,7 @@ export class Shift {
         const s = all[Math.floor(this.rng() * all.length)]!;
         s.mad = 13;
         s.work = 0;
-        this.trouble = 48 + this.rng() * 18;
+        this.trouble = (48 + this.rng() * 18) * (this.night ? 1.6 : 1);
         this.say('mad', s);
       }
     }
@@ -954,7 +1141,7 @@ export class Shift {
           for (const p of this.players) if (Math.hypot(p.x - b.x, p.z - b.z) < 0.85) this.fall(p, 1.7, { x: b.x - b.dir * 0.3, z: b.z });
           if (b.dir < 0 && b.x < gate.x) {
             this.bull = null;
-            this.trouble = 40 + this.rng() * 20;
+            this.trouble = (40 + this.rng() * 20) * (this.night ? 1.6 : 1);
           }
         }
       }
@@ -963,12 +1150,13 @@ export class Shift {
 
   /** Plates ride past the guests, and whoever sees theirs takes it. */
   private ride(dt: number) {
-    if (!this.belt.length) return;
+    // Without power it stands still.
+    if (!this.belt.length || this.dark()) return;
     const motor = this.stations.find((s) => s.kind === 'motor')!;
     if (this.trouble < 0) {
       motor.mad = 14;
       motor.work = 0;
-      this.trouble = 50 + this.rng() * 18;
+      this.trouble = (50 + this.rng() * 18) * (this.night ? 1.6 : 1);
       this.say('mad', motor);
     }
     const mad = motor.mad > 0;
@@ -1021,7 +1209,7 @@ export class Shift {
     if (!this.own.has('matten')) for (const at of BEND.slides) if (was < at && b.t >= at) this.slide(b.dx, b.dz);
     if (b.t > BEND.end) {
       this.bend = null;
-      this.trouble = 26 + this.rng() * 14;
+      this.trouble = (26 + this.rng() * 14) * (this.night ? 1.6 : 1);
     }
   }
   /** Everything loose goes one square that way: onto what is next to it, into somebody's hands, or down. */
@@ -1049,6 +1237,7 @@ export class Shift {
     }
   }
   private washing(dt: number) {
+    if (this.dark()) return;
     for (const s of this.stations) if (s.kind === 'washer') {
       if (!this.dirty) s.work = 0;
       else if ((s.work += dt / 5) >= 1) {
@@ -1084,11 +1273,12 @@ export class Shift {
       if (s.kind !== 'heat' || !s.item || s.fire) continue;
       const h = HEAT[s.heat!];
       const before = s.item.heat;
-      s.item.heat += dt * (before >= h.done ? (this.few() ? 0.6 : 1) * (this.own.has('uhr') ? 0.6 : 1) : 1);
+      s.item.heat += dt * (this.dark() && s.heat !== 'oven' ? POWER.slow : 1) * (before >= h.done ? (this.few() ? 0.6 : 1) * (this.own.has('uhr') ? 0.6 : 1) : 1);
       const past = (t: number) => before < t && s.item!.heat >= t;
       if (past(h.done)) this.say('done', s);
       if (past(h.black)) {
         this.say('burnt', s);
+        this.tally.burnt++;
         for (const p of this.players) if (this.has(p, 'cook')) p.stats.burnt++;
       }
       if (past(h.black + (this.place.mishap === 'bull' ? 3 : 6))) {
@@ -1174,12 +1364,13 @@ export class Shift {
     this.ride(dt);
     this.steer(dt);
     this.washing(dt);
+    this.special(dt);
     for (const g of [...this.groups]) this.host(g, dt);
     for (const t of this.tickets) t.t += dt;
     if (!this.rush && this.time > SHIFT - RUSH) {
       this.rush = true;
       this.next = Math.min(this.next, 1);
-      this.say('rush', this.door(), { text: this.place.rush.says });
+      this.say('rush', this.door(), { text: this.night ? NIGHTS[this.night].rush : this.place.rush.says });
     }
     if (this.time < SHIFT) {
       this.next -= dt;
@@ -1199,6 +1390,7 @@ export class Shift {
         this.past.push(g);
       }
       this.over = true;
+      if (this.aim()?.state === 'won') this.money += PRIZE;
       this.say('close', this.door());
     }
   }
@@ -1210,6 +1402,10 @@ export class Shift {
       const w = GUESTS[g.kind].weight;
       sum += w * g.mood;
       all += w;
+    }
+    if (this.clerk?.all) {
+      sum += EXAM.weight * (this.clerk.good / this.clerk.all);
+      all += EXAM.weight;
     }
     return all ? sum / all : 0;
   }

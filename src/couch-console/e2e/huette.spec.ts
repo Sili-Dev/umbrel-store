@@ -164,6 +164,10 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await expect(anna.getByRole('button', { name: /^Steakhouse/ })).toBeDisabled();
   await expect(ben.locator('.closet .purse')).toContainText('900,00');
   await expect(ben.getByRole('button', { name: 'Einkaufen gehen' })).toHaveCount(0);
+  // The third evening is a special one, and everybody knows now.
+  await expect(host.locator('.panel .tonight')).toContainText('Heute: Hochzeit');
+  await expect(ben.locator('.closet .tonight')).toContainText('Brautstrauß');
+  await expect(anna.getByRole('button', { name: 'Überraschung' })).toHaveCount(0);
   await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
   await shot(host, 'huette-career'); await shot(anna, 'phone-huette-career');
   await anna.getByRole('button', { name: 'Einkaufen gehen' }).click();
@@ -186,6 +190,7 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await expect(anna.locator('.closet .purse')).toContainText(name);
   await anna.getByRole('button', { name: 'Laden auf!' }).click();
   await expect(ben.locator('.job')).toBeVisible();
+  await expect(host.locator('.night h1')).toHaveText('Traumhochzeit!');
   // The television remembers it, even after it was switched off.
   expect(await host.evaluate(() => JSON.parse(localStorage.getItem('huette-karriere')!).own.length)).toBe(1);
   await anna.getByRole('button', { name: 'Menü' }).click();
@@ -198,4 +203,31 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await anna.getByRole('button', { name: /^Wirklich/ }).click();
   await expect(anna.locator('.closet .purse')).toContainText('0 Sterne');
   await expect(host.locator('.path .shut')).toHaveCount(4);
+});
+
+test('the leader picks a special evening, and a surprise stays one until the doors open', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna');
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(host.locator('.panel .goal')).toContainText('Auftrag:');
+  await expect(host.locator('.panel .tonight')).toHaveCount(0);
+  for (const [name, tip] of [['Hochzeit', 'Brautstrauß'], ['Stromausfall', 'Sicherung'], ['Fußballabend', 'Elfmeter'], ['Kontrolle vom Ordnungsamt', 'Stempel']] as const) {
+    await anna.getByRole('button', { name, exact: true }).click();
+    await expect(host.locator('.panel .tonight')).toContainText(`Heute: ${name}`);
+    await expect(anna.locator('.closet .tonight')).toContainText(tip);
+    await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
+    await shot(host, `huette-night-${name.slice(0, 5)}`);
+  }
+  await anna.getByRole('button', { name: 'Überraschung' }).click();
+  await expect(host.locator('.panel .tonight')).toContainText('Überraschung!');
+  await expect(anna.locator('.closet .tonight')).toHaveCount(0);
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(host.locator('.night h1')).toBeVisible();
+  await expect(host.locator('.desk .quest')).not.toBeEmpty();
+  // The card goes away by itself, and only then the clock runs.
+  await expect(host.locator('.desk')).toContainText('4:00');
+  await expect(host.locator('.night')).toHaveCount(0, { timeout: 60_000 });
+  await expect(host.locator('.desk')).not.toContainText('4:00', { timeout: 30_000 });
 });

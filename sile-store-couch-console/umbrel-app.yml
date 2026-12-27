@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.20.0"
+version: "0.21.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -41,6 +41,15 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Volle Hütte has special evenings now, and they look and sound like it. At a wedding
+  bride and groom come first, dance and throw the bouquet; in a power cut everybody
+  works by the light of a lamp until someone finds the fuse box; on derby night the
+  fans of two clubs watch the match on a big screen; and an inspector walks through
+  the kitchen with a clipboard. In a career you learn just before the shift what is
+  on, in a single shift the leader chooses or takes a surprise. Every shift also has
+  a goal that pays extra.
+
+  New in 0.20.0:
   Volle Hütte has a career now. Every shift earns stars and money. Stars open the
   next place, and between two shifts everybody votes on the phone on what to buy:
   another stove, faster shoes, a fire extinguisher or a dish washer that now and

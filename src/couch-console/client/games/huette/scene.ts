@@ -15,8 +15,10 @@ import { FOOD, HEAT, LEVELS } from './menu.ts';
 import { plateFor } from './news.ts';
 import { bullModel, person, type Person } from './people.ts';
 import { next, shows } from './recipes.ts';
-import { CHAIR, lies, ROAD, room, STYLES, TABLE, TOP } from './rooms.ts';
-import { DT, seatsOf, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
+import { dress, type Decor } from './decor.ts';
+import type { NightId } from './nights.ts';
+import { CHAIR, lies, ROAD, room, STYLES, styleOf, TABLE, TOP } from './rooms.ts';
+import { DT, KICK, seatsOf, THROW, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 const { sin, cos, PI, min, max, abs } = Math;
 /** How large the crew is, compared to the wrestlers. */
@@ -59,20 +61,23 @@ function hat(role: Role, color: string) {
     const brim = put(new THREE.CircleGeometry(0.34, 18, -PI / 2, PI).rotateX(-PI / 2), m, 0.08, 0.02, 0, g);
     brim.rotation.z = -0.25;
   }
-  return melt(g);
+  return g;
 }
 /** A bow and two strings: everybody wears an apron. */
-function apron(char: number) {
+function apron(char: number, night: NightId | null) {
   const s = sizes(CHARS[char]!);
   const g = new THREE.Group();
   const cloth = new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 0.85, side: THREE.DoubleSide });
   // Around the front of the belly; it looks to +x.
   const r = 0.3 * s.g + 0.05;
   put(new THREE.CylinderGeometry(r * 0.92, r * 1.18, s.chest - s.hip + 0.12, 18, 1, true, PI / 2 - 0.95, 1.9), cloth, 0, (s.hip + s.chest) / 2 - 0.12, 0, g);
+  // Dressed up a little.
+  if (night === 'hochzeit') for (const k of [-1, 1]) ball(0.075, P('#f0628f'), r + 0.03, s.chest - 0.02, k * 0.08, g, 0.7, 0.8, 1.2);
+  if (night === 'amt') box(0.02, 0.1, 0.16, P('#ffffff'), r + 0.05, s.chest - 0.08, 0.1, g, 0.005);
   return g;
 }
 
-interface Crew { key: string; f: Figure; b: Ragdoll; hat: THREE.Group; disc: THREE.Mesh; tag: HTMLElement; blink: number }
+interface Crew { key: string; f: Figure; b: Ragdoll; hat: THREE.Group; disc: THREE.Mesh; tag: HTMLElement; blink: number; lamp: THREE.SpotLight | null }
 interface Bubble { el: HTMLElement; key: string }
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; t: number; long: number; size: number; weight: number; c: THREE.Color }
 
@@ -87,6 +92,10 @@ export class Scene {
   private soft = new THREE.HemisphereLight('#ffffff', '#888888', 1);
   private shift: Shift | null = null;
   private house: ReturnType<typeof room> | null = null;
+  private decor: Decor | null = null;
+  /** One for each hand; how many there are never changes, or everything would have to be painted anew. */
+  private lamps: THREE.SpotLight[] = [];
+  private clerk: Person | null = null;
   private crew = new Map<number, Crew>();
   private guests = new Map<object, { p: Person; walk: number }>();
   private items = new Map<number, { key: string; g: THREE.Group }>();
@@ -146,8 +155,21 @@ export class Scene {
   load(t: Shift) {
     this.clear();
     this.shift = t;
-    const st = STYLES[t.place.id];
+    const st = styleOf(t);
     this.house = room(t);
+    if (t.night) {
+      this.decor = dress(t, t.night);
+      this.scene.add(this.decor.group);
+    }
+    if (t.night === 'strom') for (let i = 0; i < 8; i++) {
+      const l = new THREE.SpotLight('#fff0c4', 0, 7.5, 0.62, 0.55, 1.1);
+      this.lamps.push(l);
+      this.scene.add(l, l.target);
+    }
+    if (t.clerk) {
+      this.clerk = person('amt', 11);
+      this.scene.add(this.clerk.group);
+    }
     this.scene.add(this.house.group);
     (this.scene.background as THREE.Color).set(st.sky);
     this.scene.fog!.color.set(st.fog);
@@ -175,6 +197,21 @@ export class Scene {
       dispose(this.house.group);
       for (const l of this.house.lights) l.dispose();
     }
+    if (this.decor) {
+      this.scene.remove(this.decor.group);
+      dispose(this.decor.group);
+    }
+    if (this.clerk) {
+      this.scene.remove(this.clerk.group);
+      dispose(this.clerk.group);
+    }
+    for (const l of this.lamps) {
+      this.scene.remove(l, l.target);
+      l.dispose();
+    }
+    this.lamps = [];
+    this.decor = this.clerk = null;
+    this.scene.environmentIntensity = 0.3;
     this.crew.clear();
     this.guests.clear();
     this.items.clear();
@@ -228,7 +265,14 @@ export class Scene {
     if (e.kind === 'grab') this.burst(x, TOP + 0.2, z, 6, '#ffd23c', 1.6, 0.05);
     if (e.kind === 'warn' && !e.text) this.word({ x: x + 2.6, z }, 'Rosi kommt! Weg da!', '.loud', 1.6);
     if (e.kind === 'bull') this.shake = 0.7;
-    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : e.kind === 'warn' ? '.loud' : '', 1.75);
+    if (e.kind === 'dark') this.burst(x, 1.4, z, 22, '#ffe27a', 3.4, 0.05);
+    if (e.kind === 'light') this.burst(x, 1.5, z, 16, '#fff6c0', 2.4, 0.07);
+    if (e.kind === 'bouquet') for (const c of ['#f0628f', '#ffffff', '#ffb3cb']) this.burst(x, 1.3, z, 12, c, 3, 0.09, 4);
+    if (e.kind === 'missed') this.burst(x, 0.3, z, 14, '#ffb3cb', 2, 0.08, 4);
+    if (e.kind === 'goal') this.shake = 0.6;
+    if (e.kind === 'stamp') this.burst(x, 1.2, z, 14, '#8fd14a', 2.4, 0.08);
+    if (e.kind === 'fine') this.burst(x, 1.2, z, 14, '#ff5a47', 2.4, 0.08);
+    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam'].includes(e.kind) ? '.loud' : '', 1.75);
   }
 
   // ---- Where something is in the picture, 0 to 1
@@ -254,10 +298,12 @@ export class Scene {
     const tan = Math.tan((this.cam.fov * PI) / 360);
     const pitch = 0.98;
     // The front is nearer and so wider. Above there is room for the orders.
-    const far = max((w / 2 + (truck ? 1.9 : 0.4)) / tan / aspect + d * 0.27, (d * 0.5 + 1.6) / tan / 1.05);
+    // What was put up in front of the house for tonight should be seen, too.
+    const party = this.shift!.night && this.shift!.night !== 'strom' && !truck;
+    const far = (party ? 1.05 : 1) * max((w / 2 + (truck ? 1.9 : 0.4)) / tan / aspect + d * 0.27, (d * 0.5 + 1.6) / tan / 1.05);
     this.shake = max(0, this.shake - dt * 1.3);
     const q = this.shake ** 2 * 0.3;
-    const [cx, cz] = [w / 2 - (truck ? 0 : 0.5) + (Math.random() - 0.5) * q, d / 2 - 0.95 + (Math.random() - 0.5) * q];
+    const [cx, cz] = [w / 2 - (truck ? 0 : 0.5) + (Math.random() - 0.5) * q, d / 2 - (party ? 0.7 : 0.95) + (Math.random() - 0.5) * q];
     this.cam.position.set(cx, sin(pitch) * far, cz + cos(pitch) * far);
     this.cam.lookAt(cx, 0, cz);
     this.cam.rotateZ(-this.lean * 0.055);
@@ -293,6 +339,7 @@ export class Scene {
     }
     this.showGuests(s, dt);
     this.showMishaps(s, dt);
+    this.showNight(s, dt);
     for (const [id, o] of this.items) if (!this.seen.has(id)) {
       this.scene.remove(o.g);
       dispose(o.g);
@@ -380,7 +427,10 @@ export class Scene {
       }
     });
     for (const { el, s: st } of this.numbers) this.pin(el, st.x, TABLE, st.z + (st.seats === 4 ? 0.8 : 0.55), '-50%, -30%');
-    for (const { el, s: st } of this.crates) this.pin(el, st.x, TOP, st.z + 0.25, '-50%, -50%');
+    for (const { el, s: st } of this.crates) {
+      this.pin(el, st.x, TOP, st.z + 0.25, '-50%, -50%');
+      el.style.opacity = String(this.lit(s, st.x, st.z));
+    }
   }
   /** On the belt: the first half of the way comes from the part before. */
   private rides(s: Shift, st: Station): [number, number] {
@@ -408,6 +458,12 @@ export class Scene {
       c.el.replaceChildren(...parts.map((p) => icon(p)), ...(then ? [signIcon(then === 'cut' ? 'cut' : 'fire', 'then')] : []));
     }
     this.pin(c.el, x, y, z);
+    c.el.style.opacity = String(this.lit(s, x, z));
+  }
+  /** In the dark one only reads what somebody stands near to. */
+  private lit(s: Shift, x: number, z: number) {
+    const dark = this.lobby ? 0 : this.decor?.dark ?? 0;
+    return dark < 0.05 || s.players.some((p) => Math.hypot(p.x + cos(p.heading) - x, p.z + sin(p.heading) - z) < 2.1) ? 1 : 1 - 0.95 * dark;
   }
   /** A bar above whatever is being worked on or cooked. */
   private gauge(st: Station) {
@@ -437,7 +493,7 @@ export class Scene {
     if (g.key !== key) {
       g.key = key;
       g.el.className = `gauge ${key}`;
-      const text = key === 'black' ? 'Kohle!' : key === 'burn' ? 'Feuer!' : key === 'mad' ? 'Festhalten!' : key === 'done' ? 'fertig' : LEVELS.find((l) => l.id === key)?.name;
+      const text = key === 'black' ? 'Kohle!' : key === 'burn' ? 'Feuer!' : key === 'mad' ? (st.kind === 'fuse' ? 'Sicherung!' : 'Festhalten!') : key === 'done' ? 'fertig' : LEVELS.find((l) => l.id === key)?.name;
       g.el.replaceChildren(h('span', null, g.bar), ...(text ? [h('b', null, text)] : []));
     }
     g.bar.style.width = `${Math.round(min(1, full) * 100)}%`;
@@ -447,7 +503,8 @@ export class Scene {
   // ---- The crew
 
   private member(p: Player) {
-    const key = `${p.who.char}/${p.who.color}/${p.roles[0]}/${p.who.name}`;
+    const night = this.shift?.night ?? null;
+    const key = `${night}/${p.who.char}/${p.who.color}/${p.roles[0]}/${p.who.name}`;
     let c = this.crew.get(p.who.id);
     if (c && c.key !== key) {
       this.dismiss(c);
@@ -456,16 +513,23 @@ export class Scene {
     if (!c) {
       const char = CHARS[p.who.char]!;
       const f = new Figure(char, p.who.color);
-      f.wear(apron(p.who.char));
+      f.wear(apron(p.who.char, night));
       const b = new Ragdoll(char);
       b.size = SIZE;
       const top = hat(p.roles[0]!, pawnHex(p.who.color));
+      // A lamp on the forehead.
+      if (night === 'strom') {
+        hoop(0.215, 0.025, P('#22282e'), 0, 0.02, 0, top).rotation.x = PI / 2;
+        const m = new THREE.MeshStandardMaterial({ color: '#fff6c0', emissive: '#ffe9a0', emissiveIntensity: 2 });
+        rod(0.07, 0.07, 0.09, m, 0.25, 0.04, 0, top, 14).rotation.z = PI / 2;
+      }
+      melt(top);
       const disc = put(new THREE.RingGeometry(0.3, 0.4, 30).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: pawnHex(p.who.color) }), 0, 0.02, 0);
       disc.castShadow = false;
       const tag = h('div.name', { style: { '--pawn': pawnHex(p.who.color) } }, h('b', null, p.who.name));
       this.scene.add(f.group, top, disc);
       this.over.append(tag);
-      this.crew.set(p.who.id, (c = { key, f, b, hat: top, disc, tag, blink: 0 }));
+      this.crew.set(p.who.id, (c = { key, f, b, hat: top, disc, tag, blink: 0, lamp: null }));
     }
     return c;
   }
@@ -544,7 +608,7 @@ export class Scene {
         now.add(x);
         let v = this.guests.get(x);
         if (!v) {
-          v = { p: person(g.kind, x.look + i * 13), walk: x.look };
+          v = { p: person(g.kind, x.look + i * 13, i), walk: x.look };
           this.guests.set(x, v);
           this.scene.add(v.p.group);
         }
@@ -554,7 +618,9 @@ export class Scene {
         const step = x.moving ? 1 : 0;
         const face = moodOf(g.mood);
         const fidget = face === 0 && g.state !== 'leave' ? sin(t * 21 + i) * 0.05 : 0;
-        group.position.set(x.x + fidget, sits ? CHAIR - 0.2 : 0, x.z);
+        // Nobody stays seated after a goal.
+        const joy = s.match && s.match.cheer > 0 && s.match.side === g.kind && g.state !== 'leave' ? abs(sin(t * 9 + x.look)) * 0.42 : 0;
+        group.position.set(x.x + fidget, (sits ? CHAIR - 0.2 : 0) + joy, x.z);
         const turn = Math.atan2(sin(-x.heading - group.rotation.y), cos(-x.heading - group.rotation.y));
         group.rotation.y += turn * min(1, 10 * dt);
         up.position.y = abs(sin(v.walk)) * 0.06 * step + 0.01 * sin(t * 2.4 + x.look);
@@ -562,7 +628,7 @@ export class Scene {
         up.rotation.z = g.state === 'eat' && sits && !!x.got ? -0.16 + 0.16 * sin(t * 6 + x.look) : 0;
         eyes.scale.y = (t + x.look) % 3.3 < 0.1 ? 0.1 : 1;
         arms.forEach((a, k) => {
-          const raise = (g.state === 'order' && k === 1) || g.log.angry;
+          const raise = (g.state === 'order' && k === 1) || g.log.angry || joy > 0;
           a.rotation.z = raise ? 2.7 + 0.25 * sin(t * 9) : sits ? 1.1 + (g.state === 'eat' ? 0.4 * sin(t * 6 + k + x.look) : 0) : sin(v.walk + k * PI) * 0.6 * step;
         });
         feet.forEach((f, k) => (f.rotation.z = sits ? 1.2 : sin(v.walk + k * PI) * 0.7 * step));
@@ -583,6 +649,25 @@ export class Scene {
       });
       this.bubble(g, bubbles);
     }
+    // The two of them only have eyes for each other.
+    s.dance?.guests.forEach((x, i) => {
+      now.add(x);
+      let v = this.guests.get(x);
+      if (!v) {
+        v = { p: person('paar', x.look, i), walk: 0 };
+        v.p.group.scale.setScalar(1.18);
+        this.guests.set(x, v);
+        this.scene.add(v.p.group);
+      }
+      v.walk += dt * (x.moving ? 11 : 6);
+      v.p.group.position.set(x.x, abs(sin(v.walk)) * 0.07, x.z);
+      v.p.group.rotation.y = -x.heading;
+      v.p.up.rotation.x = sin(v.walk) * 0.1;
+      v.p.up.rotation.z = 0;
+      v.p.arms.forEach((a) => (a.rotation.z = x.moving ? 0 : 1.5));
+      v.p.feet.forEach((f, k) => (f.rotation.z = sin(v.walk + k * PI) * 0.4));
+      if (!x.moving && Math.random() < dt * 1.6) this.burst(x.x, 1.4, x.z, 1, '#f0628f', 0.7, 0.13, -2.5);
+    });
     for (const st of s.tables) if (st.dirty && !s.mine(st)) this.sign(st, 'dirty', null, st.x, 1, st.z, bubbles);
     for (const [k, v] of this.guests) if (!now.has(k)) {
       this.scene.remove(v.p.group);
@@ -665,6 +750,9 @@ export class Scene {
       g.scale.setScalar(1);
       spots.push({ x: m.tx, z: m.tz, r: 0.45 });
     }
+    if (s.match?.kick != null) for (const g of s.groups) if (g.kind === s.match.side && g.table && g.state !== 'pay' && g.state !== 'leave') spots.push({ x: g.table.x, z: g.table.z, r: KICK.near * (0.94 + 0.06 * sin(t * 20)) });
+    // Pink is where one wants to be.
+    if (s.bouquet) spots.unshift({ x: s.bouquet.tx, z: s.bouquet.tz, r: THROW.near * (0.9 + 0.1 * sin(t * 12)) });
     for (let i = n; i < this.lumps.length; i++) this.lumps[i]!.visible = false;
     while (this.marks.length < spots.length) {
       const m = put(new THREE.CircleGeometry(1, 30).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#d3140c', transparent: true, opacity: 0.35, depthWrite: false }), 0, 0.03, 0, this.scene);
@@ -677,6 +765,9 @@ export class Scene {
       if (!p) return;
       m.position.set(p.x, 0.03, p.z);
       m.scale.setScalar(p.r);
+      const good = !i && !!s.bouquet;
+      (m.material as THREE.MeshBasicMaterial).color.set(good ? '#ff3f8a' : '#d3140c');
+      (m.material as THREE.MeshBasicMaterial).opacity = good ? 0.65 : 0.35;
     });
     const b = s.bull;
     const B = this.bull;
@@ -694,11 +785,47 @@ export class Scene {
       if (Math.random() < dt * (b.run ? 40 : 14)) this.burst(b.x - b.dir * 0.6, 0.1, b.z, 1, '#e8cfa5', 1.6, 0.15, 1);
     }
     // The disco comes along with its light.
-    if (s.place.id === 'doener') {
+    if (s.place.id === 'doener' && !s.night) {
       const st = STYLES.doener;
       this.soft.color.set(s.rush && !s.over ? new THREE.Color().setHSL((t * 0.35) % 1, 0.75, 0.75) : new THREE.Color('#ffffff'));
       this.soft.intensity = s.rush && !s.over ? st.soft + 0.5 * max(0, sin(t * 7)) : st.soft;
     } else this.soft.color.set('#ffffff');
+  }
+
+  private showNight(s: Shift, dt: number) {
+    const { t } = this;
+    this.decor?.tick(s, t, dt);
+    if (s.night === 'strom') {
+      // Not quite black, or nobody finds their own feet.
+      const [st, on] = [styleOf(s), 1 - (this.lobby ? 0.8 : this.decor!.dark)];
+      this.sun.intensity = 0.11 + (st.power * 0.85 - 0.11) * on;
+      this.sun.color.set(st.sun).lerp(new THREE.Color('#6f8cff'), 1 - on);
+      this.soft.intensity = 0.13 + (st.soft - 0.13) * on;
+      this.scene.environmentIntensity = 0.03 + 0.27 * on;
+      this.lamps.forEach((l, i) => {
+        const p = s.players[i];
+        l.intensity = p && p.down <= 0 ? 16 * (1 - on) : 0;
+        if (!p) return;
+        l.position.set(p.x - cos(p.heading) * 0.5, 2.5, p.z - sin(p.heading) * 0.5);
+        l.target.position.set(p.x + cos(p.heading) * 1.7, 0.3, p.z + sin(p.heading) * 1.7);
+      });
+    }
+    const c = s.clerk;
+    if (c && this.clerk) {
+      const { group, up, arms, feet, eyes } = this.clerk;
+      const k = t * 8;
+      group.visible = !this.lobby;
+      group.position.set(c.x, 0, c.z);
+      group.scale.setScalar(1.25);
+      const turn = Math.atan2(sin(-c.heading - group.rotation.y), cos(-c.heading - group.rotation.y));
+      group.rotation.y += turn * min(1, 8 * dt);
+      up.position.y = c.moving ? abs(sin(k)) * 0.05 : 0;
+      // Bends over whatever it is.
+      up.rotation.z = c.moving ? 0 : -0.18 + 0.05 * sin(t * 2);
+      eyes.scale.y = t % 4 < 0.1 ? 0.1 : 0.7;
+      arms.forEach((a, i) => (a.rotation.z = 1.2 + (i ? 0.25 * sin(t * 15) : 0)));
+      feet.forEach((f, i) => (f.rotation.z = c.moving ? sin(k + i * PI) * 0.6 : 0));
+    }
   }
 
   private fly(dt: number) {

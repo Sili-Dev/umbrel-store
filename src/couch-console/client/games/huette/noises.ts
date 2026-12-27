@@ -19,7 +19,7 @@ const splat = (k: Kit) => {
 /** Somebody mutters; higher is friendlier. */
 const mutter = (k: Kit, notes: number[], mouth: number) => notes.forEach((from, i) => k.tone({ wave: 'sawtooth', from, to: from * 0.88, at: i * 0.12, long: 0.13, vol: 0.5, mouth }));
 
-const NOISES: Partial<Record<Happening, Noise>> = {
+const NOISES: Partial<Record<NoiseName, Noise>> = {
   take: (k) => k.tone({ wave: 'triangle', from: 320, to: 460, long: 0.07, vol: 0.35 }),
   put: (k) => tock(k, 0, 0.45),
   plate: (k) => clink(k),
@@ -85,8 +85,43 @@ const NOISES: Partial<Record<Happening, Noise>> = {
   burp: (k) => k.tone({ wave: 'sawtooth', from: 130, to: 62, long: 0.55, vol: 0.8, attack: 0.04, mouth: 480, shake: [24, 18] }),
   grab: (k) => k.noise({ type: 'bandpass', from: 700, to: 2300, long: 0.12, vol: 0.45 }),
   come: (k) => mutter(k, [280, 320], 1300),
+  // The special evenings
+  dark: (k) => {
+    k.noise({ type: 'highpass', from: 5000, to: 1800, long: 0.12, vol: 0.6 });
+    k.tone({ wave: 'sawtooth', from: 210, to: 32, at: 0.08, long: 1.3, vol: 0.6, mouth: 500 });
+  },
+  light: (k) => {
+    tock(k, 0, 1);
+    k.tone({ from: 60, to: 200, at: 0.05, long: 0.5, vol: 0.4 });
+    ting(k, 988, 0.4, 0.3);
+  },
+  throw: (k) => k.tone({ from: 380, to: 1300, long: 0.7, vol: 0.35, shake: [9, 25] }),
+  bouquet: (k) => [659, 784, 988, 1319].forEach((from, i) => ting(k, from, i * 0.08, 0.35)),
+  missed: (k) => mutter(k, [520, 610, 700], 1700),
+  whistle: (k) => [0, 0.28].forEach((at, i) => k.tone({ wave: 'square', from: 2350, to: 2300, at, long: i ? 0.55 : 0.16, vol: 0.22, shake: [34, 90] })),
+  goal: (k) => {
+    k.noise({ type: 'bandpass', from: 600, to: 1150, long: 2.4, vol: 0.9, attack: 0.12 });
+    [0, 0.03, 0.05].forEach((at, i) => k.tone({ wave: 'sawtooth', from: 190 + i * 47, to: 230 + i * 50, at, long: 1.9, vol: 0.3, attack: 0.1, mouth: 750, shake: [5, 8] }));
+    [349, 440].forEach((from) => k.tone({ wave: 'square', from, at: 0.35, long: 0.9, vol: 0.16 }));
+  },
+  wide: (k) => k.noise({ type: 'bandpass', from: 900, to: 320, long: 1.4, vol: 0.7, attack: 0.08 }),
+  heckle: (k) => mutter(k, [260, 330, 290, 220], 1200),
+  exam: (k) => [0, 0.15, 0.3].forEach((at) => tock(k, at, 0.9)),
+  stamp: (k) => {
+    k.tone({ from: 150, to: 50, long: 0.12, vol: 1 });
+    ting(k, 1175, 0.15, 0.3);
+  },
+  fine: (k) => {
+    k.tone({ from: 150, to: 50, long: 0.12, vol: 1 });
+    k.tone({ wave: 'square', from: 233, to: 175, at: 0.14, long: 0.5, vol: 0.25 });
+  },
+  glocken: (k) => [0, 0.55, 1.1, 1.65, 2.2].forEach((at, i) => [1, 2.02, 2.76, 0.5].forEach((m, j) => k.tone({ from: (i % 2 ? 392 : 523) * m, at, long: 1.5 - j * 0.25, vol: 0.32 / (j + 1) }))),
+  stempel: (k) => {
+    [0, 0.22, 0.44].forEach((at) => tock(k, at, 1));
+    k.tone({ from: 140, to: 42, at: 0.95, long: 0.2, vol: 1 });
+  },
 };
-export type NoiseName = Happening;
+export type NoiseName = Happening | 'glocken' | 'stempel';
 
 /** The same twice at once is only loud. */
 export class Noisemaker {
@@ -100,7 +135,7 @@ export class Noisemaker {
 }
 
 // Our own tunes: one before the shift, one for each house, and one for the rush.
-export const TUNES = {
+const HOUSES = {
   pause: {
     bpm: 104, swing: 0.3, lead: 'accordion', second: 'chime', comp: 'pluck', low: 'bass',
     compBar: '....x..x....x...', lowBar: '1.......5...3...', kick: 'x.......x.......', snare: '....x.......x...', hat: 'x...x.x.x...x.x.',
@@ -137,6 +172,34 @@ export const TUNES = {
     a: { chords: 'Am Am Em Am', tune: 'e5.4 g5.2 a5.2 g5.4 e5.4 | d5.2 e5.2 g5.4 e5.2 d5.2 a4.4 | b4.4 d5.2 e5.2 g5.4 e5.4 | d5.2 b4.2 a4.4 a4.6 -.2' },
     b: { chords: 'C G Am Em', tune: 'g5.2 a5.2 c6.4 a5.2 g5.2 e5.4 | d5.2 e5.2 g5.4 d5.4 b4.4 | a4.2 c5.2 e5.4 g5.2 e5.2 c5.4 | b4.2 e5.2 g5.4 e5.6 -.2' },
   },
+  // Everybody knows how it begins; after that they dance.
+  hochzeit: {
+    bpm: 112, swing: 0.1, lead: 'organ', second: 'chime', comp: 'pluck', low: 'tuba',
+    compBar: '..x...x...x...x.', lowBar: '1...5...1...5...', kick: 'x.......x.......', snare: '....x.......x...', hat: '..x...x...x...x.', pad: 'strings',
+    a: { chords: 'C G F G', tune: 'g4.4 c5.3 c5.1 c5.8 | g4.4 d5.3 b4.1 c5.8 | g4.4 c5.3 f5.1 f5.4 e5.2 d5.2 | c5.4 b4.3 c5.1 d5.8' },
+    b: { chords: 'C F G C', tune: 'e5.2 g5.2 c6.4 g5.2 e5.2 g5.4 | a5.2 c6.2 a5.2 f5.2 a5.4 f5.4 | g5.2 b5.2 d6.2 b5.2 g5.2 f5.2 d5.4 | e5.2 g5.2 e5.2 d5.2 c5.6 -.2' },
+  },
+  // On tiptoe through the dark.
+  strom: {
+    bpm: 92, swing: 0.24, lead: 'pluck', second: 'chime', comp: 'pluck', low: 'bass',
+    compBar: '......x.......x.', lowBar: '1...3...5...3...', kick: 'x.......x.......', snare: '................', hat: '....x.......x...', tick: 'x...x...x...x...', drone: 'drone', room: 0.7,
+    a: { chords: 'Dm Dm A Dm', tune: 'd4.2 -.2 f4.2 -.2 a4.2 g#4.2 a4.2 -.2 | d5.2 -.2 a4.2 -.2 f4.4 -.4 | e4.2 -.2 g4.2 -.2 a#4.2 a4.2 c#5.2 -.2 | d5.2 -.2 a4.2 -.2 d4.4 -.4' },
+    b: { chords: 'Gm Dm A Dm', tune: 'g4.2 -.2 a#4.2 -.2 d5.2 c#5.2 d5.2 -.2 | f5.2 -.2 d5.2 -.2 a4.4 -.4 | g5.2 -.2 e5.2 -.2 c#5.2 a#4.2 a4.2 -.2 | d5.2 -.2 -.4 d4.4 -.4' },
+  },
+  // For clapping, stamping and shouting.
+  fussball: {
+    bpm: 128, lead: 'lead', second: 'organ', comp: 'organ', low: 'tuba',
+    compBar: 'x.......x.....x.', lowBar: '1...1...5...5...', kick: 'x...x...x...x...', snare: 'x.x.x.xx.xxx.x..', hat: '..x...x...x...x.', boom: 'x.......x.......',
+    a: { chords: 'G G C D', tune: 'd5.4 d5.2 b4.2 d5.4 g5.4 | d5.4 d5.2 b4.2 g4.8 | e5.4 e5.2 c5.2 e5.4 g5.4 | f#5.4 e5.4 d5.8' },
+    b: { chords: 'C G D G', tune: 'g5.4 g5.2 e5.2 c5.4 e5.4 | d5.4 g5.4 b5.8 | a5.2 a5.2 f#5.2 d5.2 a5.4 c6.4 | b5.4 a5.4 g5.8' },
+  },
+  // With rubber stamp and briefcase.
+  amt: {
+    bpm: 108, lead: 'horn', second: 'accordion', comp: 'pluck', low: 'tuba',
+    compBar: '..x...x...x...x.', lowBar: '1...5...1...5...', kick: 'x.......x.......', snare: '....x.....x.x...', hat: '................', tick: 'x.x.x.x.x.x.x.x.', clank: '............x...',
+    a: { chords: 'Gm Gm D Gm', tune: 'g4.3 g4.1 a#4.4 g4.4 d5.4 | c5.2 a#4.2 a4.2 a#4.2 g4.8 | a4.3 a4.1 c5.4 a4.4 f#4.4 | g4.2 a4.2 a#4.2 a4.2 g4.8' },
+    b: { chords: 'Cm Gm D Gm', tune: 'c5.3 c5.1 d#5.4 c5.4 g5.4 | d5.2 c5.2 a#4.2 d5.2 g4.8 | f#4.2 a4.2 c5.2 d#5.2 d5.4 c5.4 | a#4.2 g4.2 a4.2 f#4.2 g4.8' },
+  },
   andrang: {
     bpm: 152, lead: 'lead', second: 'fiddle', comp: 'guitar', low: 'bass',
     compBar: 'x..x..x.x..x..x.', lowBar: '1.1.8.1.1.1.8.5.', kick: 'x...x...x...x...', snare: '....x.......x.xx', hat: '..x...x...x...x.',
@@ -144,4 +207,7 @@ export const TUNES = {
     b: { chords: 'F G Am E', tune: 'c5.2 f5.2 a5.4 f5.2 c5.2 f5.4 | d5.2 g5.2 b5.4 g5.2 d5.2 g5.4 | e5.2 a5.2 c6.4 a5.2 e5.2 a5.4 | g#5.2 e5.2 b4.2 e5.2 g#5.6 -.2' },
   },
 } satisfies Record<string, Song>;
+/** In the rush the evening keeps its tune, only everybody is in more of a hurry. */
+const hurry = (s: Song): Song => ({ ...s, bpm: Math.round(s.bpm * 1.22), hat: 'x.xxx.xxx.xxx.xx' });
+export const TUNES = { ...HOUSES, 'hochzeit-schnell': hurry(HOUSES.hochzeit), 'fussball-schnell': hurry(HOUSES.fussball), 'amt-schnell': hurry(HOUSES.amt) };
 export type TuneName = keyof typeof TUNES;

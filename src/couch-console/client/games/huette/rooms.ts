@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ball, box, dice, hoop, limb, melt, painted, put, rod, tube, turned, V } from '../kutter/parts.ts';
 import { P, plate, raw } from './food.ts';
 import type { MenuId } from './menu.ts';
+import type { NightId } from './nights.ts';
 import { seatsOf, type Shift, type Station } from './sim.ts';
 
 /** Height of everything one can put something on. */
@@ -18,6 +19,15 @@ export const STYLES: Record<MenuId, Style> = {
   sushi: { kitchen: ['#eef3ee', '#b9d0c4'], dining: 'planks', dine: ['#d9b98a', '#cda978'], brick: ['#3a4a6b', '#33415f'], cap: '#c8323a', counter: '#4a3a3a', top: '#e8dfd0', cloth: '#c8323a', chair: '#2f3a55', ground: '#6a5a7a', sky: '#2b2450', fog: '#3a2f63', sun: '#ffd9e2', power: 2.2, soft: 1.35, shade: '#8a6aa8' },
   steak: { kitchen: ['#e8dcc8', '#c9b598'], dining: 'wood', dine: ['#a9713f', '#935d31'], brick: ['#a5683a', '#8d552c'], cap: '#5a3218', counter: '#8a4b2c', top: '#e9c896', cloth: '#d8432f', chair: '#6b4022', ground: '#e8b878', sky: '#8fd6ee', fog: '#ffe6bd', sun: '#fff0cc', power: 2.9, soft: 1.2, shade: '#e0a870' },
 };
+
+/** What an evening changes about it. */
+const DRESS: Record<NightId, Partial<Style>> = {
+  hochzeit: { cloth: '#ffffff', chair: '#f7a9c1', brick: ['#fff4f5', '#f7dfe6'], cap: '#edc25a', sky: '#ffcbd9', fog: '#ffdbe5', sun: '#ffeedd', power: 2.6, soft: 1.35, shade: '#e6a8bd', ground: '#a9d592', dining: 'planks', dine: ['#f1dcc6', '#e8ceb4'] },
+  fussball: { cloth: '#fffaf0', chair: '#22303a', brick: ['#f0ede2', '#d5d2c4'], cap: '#22303a', sky: '#1f3f6a', fog: '#2b5580', sun: '#ffffff', power: 2.6, soft: 1.25, shade: '#5a8a6a', ground: '#357f3c', dining: 'tiles', dine: ['#55b05a', '#479f4e'] },
+  amt: { cloth: '#cfd6da', chair: '#66727b', brick: ['#cdd1d3', '#b7bdc1'], cap: '#6f7a82', sky: '#aebac2', fog: '#c5cfd5', sun: '#eef3ff', power: 2.1, soft: 1.4, shade: '#8a949c', ground: '#8f989d', dining: 'tiles', dine: ['#d5d2c6', '#c2bfb2'] },
+  strom: { sky: '#060914', fog: '#060914', ground: '#1c2742' },
+};
+export const styleOf = (t: Shift): Style => ({ ...STYLES[t.place.id], ...(t.night && DRESS[t.night]) });
 
 /** One picture for each kind of floor, repeated for every square metre. */
 function floor(kind: Style['dining'] | 'check', [a, b]: [string, string]) {
@@ -90,7 +100,7 @@ export const lies = (s: Station) => (s.kind === 'heat' ? { fry: TOP + 0.1, oven:
 
 /** The whole place, melted into a few pieces, and the parts of it that move. */
 export function room(t: Shift) {
-  const st = STYLES[t.place.id];
+  const st = styleOf(t);
   const { w, d, sign } = t.ground;
   const group = new THREE.Group();
   const still = new THREE.Group();
@@ -297,6 +307,20 @@ export function room(t: Shift) {
         l.wheel = melt(g);
         break;
       }
+      case 'fuse': {
+        const edge = x === 0 || z === 0 || x === w - 1 || z === d - 1 || t.place.fuse.x === 9 || t.place.fuse.x === 11;
+        if (edge) pillar(x, z, 0.92);
+        else counter(x, z);
+        box(0.7, 0.62, 0.7, P('#ffd21f', 0.4), x, 1.28, z, still, 0.05);
+        // A flash on every side, so that it is found.
+        for (const [a, b, turn] of [[0, 0.36, 0], [0.36, 0, PI2], [-0.36, 0, -PI2]] as const) {
+          const g = limb(still, x + a, 1.28, z + b);
+          g.rotation.y = turn;
+          for (const k of [-1, 1]) box(0.09, 0.28, 0.02, ink, k * 0.045, k * 0.1, 0, g, 0.005).rotation.z = -0.45;
+          box(0.24, 0.07, 0.02, ink, 0, 0, 0, g, 0.005);
+        }
+        break;
+      }
       case 'washer': {
         // It has a face. Nobody has asked for it.
         const face = z > d / 2 ? -1 : 1;
@@ -361,7 +385,7 @@ export function room(t: Shift) {
           rod(0.52, 0.52, 0.05, cloth, x, TABLE - 0.02, z, still, 30);
           put(new THREE.CylinderGeometry(0.52, 0.56, 0.16, 16, 1, true), cloth, x, TABLE - 0.1, z, still);
         }
-        if (t.place.id === 'pizza') for (let i = 0; i < 8; i++) box(0.09, 0.008, 0.09, P('#d8432f'), x + Math.cos(i * 0.785) * 0.36, TABLE + 0.008, z + Math.sin(i * 0.785) * (long ? 0.56 : 0.36), still, 0.002);
+        if (t.place.id === 'pizza' && !t.night) for (let i = 0; i < 8; i++) box(0.09, 0.008, 0.09, P('#d8432f'), x + Math.cos(i * 0.785) * 0.36, TABLE + 0.008, z + Math.sin(i * 0.785) * (long ? 0.56 : 0.36), still, 0.002);
         rod(0.035, 0.04, 0.1, P('#ffffff', 0.3), x + 0.03, TABLE + 0.05, z - (long ? 0 : 0.36), still, 10);
         rod(0.035, 0.04, 0.1, P('#4a3a34', 0.3), x - 0.06, TABLE + 0.05, z - (long ? 0 : 0.36), still, 10);
         for (const c of seatsOf(s)) {

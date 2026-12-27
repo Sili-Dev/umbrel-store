@@ -53,3 +53,16 @@ A shift alone is over after four minutes. In a career its stars and its money st
 The career is one entry in the browser of the big screen, written at the end of a shift and after a purchase. Whoever ends a shift early gets nothing. Another television has its own career.
 
 Imbisswagen: the truck drives. Three seconds after the warning everything that lies on a counter slides one place, three times; off the edge it is gone, unless empty hands stand there. Stoves and boards hold what is on them. Sushi-Bar: a belt runs from the kitchen past the guests. Those beside it take the plate that is theirs, the others have to be served. When the belt goes mad, plates fly until someone holds the motor. Both places can also be chosen for a single shift.
+
+## Special evenings and goals (0.21.0)
+
+A special evening has to be recognised at first sight, from the sofa. So each has its own room, light, guests, tune, noises and card at the beginning (the clock waits while they read), and one thing that goes differently:
+
+- Hochzeit: arch of flowers, red carpet, cake, hearts and petals. Bride and groom come first and count four times; afterwards they dance until the end. Two in three guests want the same dish. The bouquet lands in a pink circle; empty hands there earn 10 € and good moods. The tune begins with the bridal chorus everybody knows (Wagner, long in the public domain).
+- Stromausfall: night outside, candles on the tables, a lamp on every head. The fuse blows again and again; without power stoves are slow, belt and dish washer stand still. Someone has to hold the button at the yellow box. The phones still tell everything, the signs on the big screen only show near somebody.
+- Fußballabend: the dining room is a pitch, the match runs on a screen. Fans in red and blue do not want to sit next to each other. After the whistle red circles show who is about to jump up; whoever stands there falls.
+- Kontrolle vom Ordnungsamt: grey, tape, cones, a van. The clerk walks everywhere and names one of five rules; after fifteen seconds it has to be true. How many were passed counts for the stars.
+
+The mishaps of the place come less often on such evenings. In a career every third evening is special, beginning with the third, in a fixed order; it is announced in the lobby before it. In a single shift the leader chooses, and may take a surprise.
+
+Every shift has one of nine goals. It pays 30 € if the evening is worth a star at all, or doing nothing would be the best way to break nothing. Goals that need more grow with the crew. One about the critic makes sure that a critic comes.

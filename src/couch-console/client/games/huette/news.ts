@@ -1,4 +1,5 @@
 import { GUESTS, PAYS } from './guests.ts';
+import { CHECKS } from './nights.ts';
 import { FOOD, HEAT, PARTS, partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
 import { isPlate, nameOf, state, type Item, type Player, type Shift } from './sim.ts';
 import type { Form, News } from './view.ts';
@@ -78,19 +79,25 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   const say = (hint: string, loud = false) => ({ hint, loud });
   const kitchen = t.inKitchen(p);
   if (p.down > 0) return say('Autsch!', true);
+  if (kitchen && t.dark()) return say('Alles dunkel! Zum gelben Sicherungskasten!', true);
+  if (t.bouquet && !kitchen) return say(p.item ? 'Der Brautstrauß fliegt! Nur leere Hände fangen ihn.' : 'Der Brautstrauß fliegt! In den rosa Kreis!', true);
+  if (t.match?.kick != null && !kitchen) return say('Elfmeter! Raus aus den roten Kreisen!', true);
   if (t.ceiling.some((c) => c.t < 1.8 && Math.hypot(c.x - p.x, c.z - p.z) < 1.4)) return say('Teig von oben! Weg da!', true);
   if (t.bull && Math.abs(t.bull.z - p.z) < 1.3 && !kitchen) return say('Rosi kommt! Weg da!', true);
   if (kitchen && t.stations.some((s) => s.fire)) return say('Es brennt! Löschen!', true);
-  if (kitchen && t.stations.some((s) => s.mad > 0)) return say(t.belt.length ? 'Das Band spinnt! Zum roten Motor!' : 'Der Spieß dreht durch! Festhalten!', true);
+  if (kitchen && t.stations.some((s) => s.mad > 0 && s.kind !== 'fuse')) return say(t.belt.length ? 'Das Band spinnt! Zum roten Motor!' : 'Der Spieß dreht durch! Festhalten!', true);
   if (t.bend && t.bend.t < 4.9) return say(t.own.has('matten') ? 'Kurve! Die Matten halten alles.' : kitchen ? 'Kurve! Nimm mit, was herumliegt!' : 'Kurve! Gegenhalten!', true);
   if (p.lead) {
     const n = p.lead.guests.length;
     const s = t.tableFor(p.lead);
+    const club = p.lead.kind === 'rot' ? 'Rot' : p.lead.kind === 'blau' ? 'Blau' : null;
+    if (s && club) return say(`${n === 1 ? 'Ein Fan' : `${n} Fans`} in ${club}${n > 2 ? ', großer Tisch' : ''}. Nicht neben ${club === 'Rot' ? 'Blau' : 'Rot'} setzen!`);
     if (!s) return say(n > 2 ? `Für ${n} ist kein großer Tisch frei. Schnell abräumen!` : 'Kein Tisch ist frei. Schnell abräumen!');
     if (n > 2) return say(`${n} Personen: Die brauchen einen großen Tisch.`);
     return say(s.seats === 4 ? 'Nur noch große Tische frei. Hoffentlich kommt keine Großfamilie.' : `${n === 1 ? 'Eine Person' : 'Zwei Personen'}: Ein kleiner Tisch reicht.`);
   }
   const i = p.item;
+  if (t.clerk?.check && !CHECKS[t.clerk.check].ok(t)) return say(`Kontrolle! ${CHECKS[t.clerk.check].says}.`);
   if (!i) return say('');
   if (i.k === 'dreck') return say('Ab in die Klappe an der Wand.');
   if (isPlate(i)) {

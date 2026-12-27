@@ -268,7 +268,7 @@ export function helpers(rng: () => number = Math.random) {
   }
 
   function till(t: Shift, p: Player): Plan | null {
-    if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && s.seats === t.tableFor(p.lead!)?.seats && !s.dirty && !t.mine(s)), 'main') ?? go(t.door(), 'main');
+    if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && s.seats === t.tableFor(p.lead!)?.seats && t.rival(p.lead!, s) === t.rival(p.lead!, t.tableFor(p.lead!)!) && !s.dirty && !t.mine(s)), 'main') ?? go(t.door(), 'main');
     if (p.item) return null;
     if (t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash')) return go(t.desk(), 'main');
     const led = t.players.flatMap((x) => (x.lead ? [x.lead.guests.length] : []));
