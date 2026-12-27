@@ -380,7 +380,7 @@ test('in the bar one tap on the drink is the whole order', async ({ browser }) =
   await anna.getByRole('button', { name: /klebrigen Theke/ }).click();
   await anna.locator('.jobs').getByRole('button', { name: /^Theke/ }).click();
   await anna.getByRole('button', { name: 'Laden auf!' }).click();
-  await expect(anna.locator('.news')).toContainText('will bestellen', { timeout: 120_000 });
+  await expect(anna.locator('.news.floor')).toContainText('will bestellen', { timeout: 120_000 });
   await toTable(host, anna, 'Anna');
   await press(anna, '.hop');
   await expect(anna.locator('.dishes button')).toHaveCount(6);
