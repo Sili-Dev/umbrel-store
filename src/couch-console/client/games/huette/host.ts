@@ -410,17 +410,19 @@ export default function create(ctx: HostCtx): HostGame {
 
   function loop(t: number) {
     frame = requestAnimationFrame(loop);
-    const dt = Math.min(0.1, (t - last) / 1000 || 0);
+    // The game may slow down on a weak machine; what is only read or waited for goes by the clock.
+    const real = Math.min(2, (t - last) / 1000 || 0);
+    const dt = Math.min(0.1, real);
     last = t;
     if (phase === 'play') {
-      if (intro > 0 && (intro -= dt) <= 0) panel.querySelector('.night')?.remove();
+      if (intro > 0 && (intro -= real) <= 0) panel.querySelector('.night')?.remove();
       if (intro <= 0) for (rest += dt; rest >= DT && !shift.over; rest -= DT) step();
       listen();
       showDesk(dt);
       if (shift.over) close();
     }
-    if (phase === 'closed' && (after += dt) > 3) showResults();
-    if (phase === 'shop') shopping(dt);
+    if (phase === 'closed' && (after += real) > 3) showResults();
+    if (phase === 'shop') shopping(real);
     if (sound.desk) band.tick(sound.desk);
     scene.render(dt);
     if (phase !== 'play') return;
