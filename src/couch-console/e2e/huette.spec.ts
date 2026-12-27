@@ -83,7 +83,7 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   // Two computers do the two jobs that are left.
   await expect(host.locator('.panel.lobby')).toContainText('2 Computer helfen mit.');
   await expect(host.locator('.name')).toHaveCount(4);
-  for (const place of ['Imbisswagen', 'Sushi-Bar', 'Steakhouse', 'Pizzeria', 'Dönerladen']) {
+  for (const place of ['Berghütte', 'Burgschänke', 'Imbisswagen', 'Sushi-Bar', 'Steakhouse', 'Pizzeria', 'Dönerladen']) {
     await anna.getByRole('button', { name: new RegExp(place) }).click();
     await expect(host.locator('.where')).toContainText(place);
     await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
@@ -181,8 +181,8 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await expect(anna.locator('.closet .purse')).toHaveCount(0);
   await anna.getByRole('button', { name: 'Karriere' }).click();
-  await expect(host.locator('.path li')).toHaveCount(5);
-  await expect(host.locator('.path .shut')).toHaveCount(3);
+  await expect(host.locator('.path li')).toHaveCount(7);
+  await expect(host.locator('.path .shut')).toHaveCount(5);
   await expect(host.locator('.where')).toContainText('Pizzeria');
   await expect(anna.getByRole('button', { name: /^Steakhouse/ })).toBeDisabled();
   await expect(ben.locator('.closet .purse')).toContainText('900,00');
@@ -225,7 +225,7 @@ test('in a career the crew votes on what to buy, and keeps it', async ({ browser
   await expect(anna.locator('.closet .purse')).toContainText(name);
   await anna.getByRole('button', { name: /^Wirklich/ }).click();
   await expect(anna.locator('.closet .purse')).toContainText('0 Sterne');
-  await expect(host.locator('.path .shut')).toHaveCount(4);
+  await expect(host.locator('.path .shut')).toHaveCount(6);
 });
 
 test('the leader picks a special evening, and a surprise stays one until the doors open', async ({ browser }) => {

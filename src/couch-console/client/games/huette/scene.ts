@@ -13,12 +13,12 @@ import { itemModel, look, P, washBrushes } from './food.ts';
 import { icon, moodFace, moodOf, signIcon, type Sign } from './icons.ts';
 import { FOOD, HEAT, LEVELS } from './menu.ts';
 import { plateFor } from './news.ts';
-import { bullModel, person, type Person } from './people.ts';
+import { bullModel, type dragonModel, person, type Person } from './people.ts';
 import { next, shows } from './recipes.ts';
-import { dress, type Decor } from './decor.ts';
+import { dress, flakes, type Decor } from './decor.ts';
 import type { NightId } from './nights.ts';
 import { CHAIR, lies, ROAD, room, STYLES, styleOf, TABLE, TOP } from './rooms.ts';
-import { DT, KICK, seatsOf, THROW, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
+import { DT, EMBER, KICK, seatsOf, SNEEZE, SNOW, THROW, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 const { sin, cos, PI, min, max, abs } = Math;
 /** How large the crew is, compared to the wrestlers. */
@@ -96,6 +96,10 @@ export class Scene {
   /** One for each hand; how many there are never changes, or everything would have to be painted anew. */
   private lamps: THREE.SpotLight[] = [];
   private clerk: Person | null = null;
+  /** Falls all the time, on the mountain. */
+  private snow: ReturnType<typeof flakes> | null = null;
+  /** Seconds since the last sneeze. */
+  private relief = 9;
   private crew = new Map<number, Crew>();
   private guests = new Map<object, { p: Person; walk: number }>();
   private items = new Map<number, { key: string; g: THREE.Group }>();
@@ -171,6 +175,10 @@ export class Scene {
       this.scene.add(this.clerk.group);
     }
     this.scene.add(this.house.group);
+    if (t.place.id === 'alm') {
+      this.snow = flakes(t, 150, ['#ffffff'], 0.09, 0.09, true);
+      this.scene.add(this.snow.m);
+    }
     (this.scene.background as THREE.Color).set(st.sky);
     this.scene.fog!.color.set(st.fog);
     this.sun.color.set(st.sun);
@@ -200,6 +208,11 @@ export class Scene {
     if (this.decor) {
       this.scene.remove(this.decor.group);
       dispose(this.decor.group);
+    }
+    if (this.snow) {
+      this.scene.remove(this.snow.m);
+      dispose(this.snow.m, true);
+      this.snow = null;
     }
     if (this.clerk) {
       this.scene.remove(this.clerk.group);
@@ -252,7 +265,7 @@ export class Scene {
     if (e.kind === 'burnt') this.burst(x, TOP + 0.3, z, 10, '#3a3634', 1.2, 0.13, -1);
     if (e.kind === 'fire') this.shake = 0.5;
     if (e.kind === 'bin') this.burst(x, TOP + 0.1, z, 6, '#8fce4a', 1.4, 0.05);
-    if (e.kind === 'sauce') this.burst(x, TOP + 0.3, z, 8, '#e8200f', 1.6, 0.05);
+    if (e.kind === 'sauce') this.burst(x, TOP + 0.3, z, 8, this.shift?.menu.sauce === 'puder' ? '#ffffff' : '#e8200f', 1.6, 0.05);
     if (e.kind === 'cash' || e.kind === 'toomuch') {
       this.burst(x, 1.1, z, 14, '#ffc928', 3, 0.07);
       this.word(e, `+${Math.round((e.money ?? 0) / 10) / 10} €`.replace('.', ','), '.money', 1.9);
@@ -265,6 +278,18 @@ export class Scene {
     if (e.kind === 'grab') this.burst(x, TOP + 0.2, z, 6, '#ffd23c', 1.6, 0.05);
     if (e.kind === 'warn' && !e.text) this.word({ x: x + 2.6, z }, 'Rosi kommt! Weg da!', '.loud', 1.6);
     if (e.kind === 'bull') this.shake = 0.7;
+    if (e.kind === 'snow') {
+      this.shake = 1;
+      for (let i = 0; i < 5; i++) this.burst(x + i * 0.4, 0.8, z + (i % 3) - 1, 16, i % 2 ? '#ffffff' : '#d3e4f5', 3.4, 0.17, 6);
+    }
+    if (e.kind === 'dug') this.burst(x, 0.6, z, 26, '#ffffff', 2.8, 0.12);
+    if (e.kind === 'stoke') this.burst(x, TOP, z + 0.6, 14, '#ff9a3c', 1.8, 0.06, -2);
+    if (e.kind === 'feed') this.burst(x, TOP + 0.5, z + 0.5, 8, '#ff8cc0', 1.4, 0.07, -1.5);
+    if (e.kind === 'snatch') this.burst(x, TOP + 0.2, z, 10, '#4aa85a', 1.6, 0.07);
+    if (e.kind === 'sneeze') {
+      this.shake = 0.8;
+      this.relief = 0;
+    }
     if (e.kind === 'dark') this.burst(x, 1.4, z, 22, '#ffe27a', 3.4, 0.05);
     if (e.kind === 'light') this.burst(x, 1.5, z, 16, '#fff6c0', 2.4, 0.07);
     if (e.kind === 'bouquet') for (const c of ['#f0628f', '#ffffff', '#ffb3cb']) this.burst(x, 1.3, z, 12, c, 3, 0.09, 4);
@@ -272,7 +297,7 @@ export class Scene {
     if (e.kind === 'goal') this.shake = 0.6;
     if (e.kind === 'stamp') this.burst(x, 1.2, z, 14, '#8fd14a', 2.4, 0.08);
     if (e.kind === 'fine') this.burst(x, 1.2, z, 14, '#ff5a47', 2.4, 0.08);
-    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam'].includes(e.kind) ? '.loud' : '', 1.75);
+    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam', 'sneeze', 'snatch', 'cold'].includes(e.kind) ? '.loud' : '', 1.75);
   }
 
   // ---- Where something is in the picture, 0 to 1
@@ -395,7 +420,12 @@ export class Scene {
         const n = st.kind === 'plates' ? s.clean : st.kind === 'table' ? st.dirty : s.dirty;
         l.stack.forEach((o, i) => (o.visible = i < n));
       }
-      if (l.glow && st.kind === 'heat') l.glow.emissiveIntensity = (st.item ? 1.5 : 0.35) + 0.2 * sin(t * 6 + st.x);
+      if (l.glow && st.kind === 'heat') l.glow.emissiveIntensity = ((st.item ? 1.5 : 0.35) + 0.2 * sin(t * 6 + st.x)) * (s.hearth ? 0.15 + 0.85 * s.warmth() : 1);
+      if (l.glow && st === s.hearth) {
+        l.glow.emissiveIntensity = 2.6 * s.ember + 0.25 * sin(t * 9) * s.ember;
+        if (Math.random() < dt * 5 * s.ember) this.burst(st.x, st.kind === 'firebox' ? TOP + 1.8 : TOP - 0.1, st.z + (st.kind === 'firebox' ? -0.22 : 0.55), 1, st.kind === 'firebox' ? '#e8ecf0' : '#ffb35a', 0.5, 0.12, -2.5);
+      }
+      if (l.dragon) this.showDragon(l.dragon, s, st, dt);
       if (st.item) {
         const o = this.item(st.item);
         let y = lies(st);
@@ -418,7 +448,7 @@ export class Scene {
         if (Math.random() < 0.3) this.burst(st.x, TOP + 0.9, st.z, 1, '#4a4644', 0.8, 0.22, -3);
       }
       if (st.kind === 'heat' && st.item && !st.fire && Math.random() < dt * (state(st.item) === 'black' ? 12 : state(st.item) === 'done' ? 4 : 2)) this.burst(st.x, TOP + 0.35, st.z, 1, state(st.item) === 'black' ? '#3a3634' : '#ffffff', 0.5, 0.1, -2);
-      this.gauge(st);
+      this.gauge(s, st);
     }
     this.gauges.forEach((g, st) => {
       if (g.key === '') {
@@ -430,6 +460,26 @@ export class Scene {
     for (const { el, s: st } of this.crates) {
       this.pin(el, st.x, TOP, st.z + 0.25, '-50%, -50%');
       el.style.opacity = String(this.lit(s, st.x, st.z));
+    }
+  }
+  /** Sated he smiles, hungry he sulks, and before he sneezes everybody can see it coming. */
+  private showDragon(l: ReturnType<typeof dragonModel>, s: Shift, st: Station, dt: number) {
+    const { t } = this;
+    this.relief += dt;
+    const itch = s.tickle === null ? 0 : min(1, s.tickle / SNEEZE.warn);
+    const boom = max(0, 1 - this.relief / 0.7);
+    const hungry = s.ember < EMBER.low;
+    l.head.rotation.x = -itch * 0.55 + boom * 0.4 + (hungry ? 0.12 : 0) + sin(t * 1.6) * 0.03;
+    l.head.rotation.z = itch * sin(t * 34) * 0.05 + (hungry ? sin(t * 2.4) * 0.12 : 0);
+    l.head.scale.setScalar(1 + itch * 0.18);
+    l.jaw.rotation.x = 0.06 + itch * 0.4 + boom * 0.6 + (hungry ? 0.16 * max(0, sin(t * 6)) : 0);
+    l.eyes.scale.y = itch > 0.3 || boom > 0 || t % 4.1 < 0.12 ? 0.15 : 1;
+    l.lids.rotation.x = hungry ? 0.9 : s.ember > 0.8 ? 0.45 : 0;
+    l.wings.forEach((w, i) => (w.rotation.y = (i ? -1 : 1) * (0.25 + 0.12 * sin(t * 1.6) + itch * 0.3 - boom * 0.6)));
+    l.back.scale.setScalar(1 + 0.02 * sin(t * 1.6));
+    if (boom > 0.25) for (let i = 0; i < 5; i++) {
+      const far = 0.8 + Math.random() * 2.6;
+      this.burst(st.x + (Math.random() - 0.5) * far * 0.7, 0.75 - far * 0.18, st.z + far, 1, ['#ff7a1f', '#ffd23c', '#ff4a1a'][i % 3]!, 1.6, 0.24, -3);
     }
   }
   /** On the belt: the first half of the way comes from the part before. */
@@ -466,7 +516,7 @@ export class Scene {
     return dark < 0.05 || s.players.some((p) => Math.hypot(p.x + cos(p.heading) - x, p.z + sin(p.heading) - z) < 2.1) ? 1 : 1 - 0.95 * dark;
   }
   /** A bar above whatever is being worked on or cooked. */
-  private gauge(st: Station) {
+  private gauge(s: Shift, st: Station) {
     let [full, key] = [0, ''];
     if (st.mad > 0) [full, key] = [st.work, 'mad'];
     else if (st.fire) [full, key] = [st.work, 'burn'];
@@ -479,6 +529,7 @@ export class Scene {
         [full, key] = [(st.item.heat - e.done) / (e.black - e.done), l ? l.id : 'done'];
       } else [full, key] = [st.item.heat / e.done, 'cook'];
     } else if (st.work > 0) [full, key] = [st.work, 'work'];
+    if (st === s.hearth && !this.lobby) [full, key] = [s.ember, s.ember < EMBER.low ? 'cold' : 'glow'];
     let g = this.gauges.get(st);
     if (!key) {
       if (g) g.key = '';
@@ -493,11 +544,11 @@ export class Scene {
     if (g.key !== key) {
       g.key = key;
       g.el.className = `gauge ${key}`;
-      const text = key === 'black' ? 'Kohle!' : key === 'burn' ? 'Feuer!' : key === 'mad' ? (st.kind === 'fuse' ? 'Sicherung!' : 'Festhalten!') : key === 'done' ? 'fertig' : LEVELS.find((l) => l.id === key)?.name;
+      const text = key === 'black' ? 'Kohle!' : key === 'burn' ? 'Feuer!' : key === 'mad' ? (st.kind === 'fuse' ? 'Sicherung!' : st.kind === 'door' ? 'Schaufeln!' : 'Festhalten!') : key === 'cold' ? (st.kind === 'dragon' ? 'Hunger!' : 'Holz!') : key === 'done' ? 'fertig' : LEVELS.find((l) => l.id === key)?.name;
       g.el.replaceChildren(h('span', null, g.bar), ...(text ? [h('b', null, text)] : []));
     }
     g.bar.style.width = `${Math.round(min(1, full) * 100)}%`;
-    this.pin(g.el, st.x, st.kind === 'spit' ? TOP + 1.3 : TOP + 0.55, st.z);
+    this.pin(g.el, st.x, st.kind === 'spit' ? TOP + 1.3 : st.kind === 'dragon' ? TOP + 1.2 : st.kind === 'firebox' ? TOP + 1 : st.kind === 'door' ? 1.5 : TOP + 0.55, st.z);
   }
 
   // ---- The crew
@@ -727,6 +778,10 @@ export class Scene {
         if (kind === 'dough') {
           ball(0.3, P('#f6e6c0', 0.9), 0, 0, 0, g, 1.25, 0.35, 1.1);
           for (const [x, z] of [[0.25, 0.1], [-0.2, 0.2], [0.05, -0.26]] as const) turned([[0, -0.4], [0.05, -0.36], [0.05, -0.1], [0.1, 0]], P('#f6e6c0', 0.9), g, 10).position.set(x, 0, z);
+        } else if (kind === 'snow') {
+          for (const [x, y, z, r] of [[0, 0.3, 0, 0.75], [0.6, 0.15, 0.45, 0.55], [0.55, 0.15, -0.5, 0.6], [1.15, 0.05, 0, 0.5], [-0.5, 0.2, 0.1, 0.6]] as const) ball(r, P(r > 0.7 ? '#ffffff' : '#e3eefa', 0.95), x, y, z, g, 1, 0.8, 1);
+          // Somebody has tried it with skis.
+          for (const s of [-1, 1]) box(0.09, 1.3, 0.03, P('#ff5a47', 0.4), 0.35 + s * 0.12, 1, 0.1, g, 0.01).rotation.z = s * 0.22;
         } else for (let i = 0; i < 4; i++) box(0.24, 0.05, 0.12, P(i % 2 ? '#a5622e' : '#c98245'), (i % 2) * 0.1, i * 0.04, (i % 3) * 0.06, g, 0.01);
         melt(g);
         this.lumps[n] = g;
@@ -750,6 +805,20 @@ export class Scene {
       g.scale.setScalar(1);
       spots.push({ x: m.tx, z: m.tz, r: 0.45 });
     }
+    const door = s.door();
+    if (s.rumble !== null) {
+      this.shake = max(this.shake, 0.25 + 0.12 * s.rumble);
+      spots.push({ x: door.x, z: door.z, r: SNOW.near * (0.94 + 0.06 * sin(t * 20)) });
+    }
+    if (door.mad > 0) {
+      const g = lump('snow');
+      const k = 1.35 * min(1, 0.45 + door.mad / SNOW.melt) * (1 - 0.6 * door.work);
+      const right = door.x > s.ground.w / 2;
+      g.position.set(door.x + (right ? -0.5 : 0.5), 0, door.z);
+      g.rotation.y = right ? PI : 0;
+      g.scale.setScalar(k);
+    }
+    if (s.tickle !== null) for (const c of SNEEZE.spots) spots.push({ x: s.hearth!.x, z: s.hearth!.z + c.z, r: c.r * (0.94 + 0.06 * sin(t * 24)) });
     if (s.match?.kick != null) for (const g of s.groups) if (g.kind === s.match.side && g.table && g.state !== 'pay' && g.state !== 'leave') spots.push({ x: g.table.x, z: g.table.z, r: KICK.near * (0.94 + 0.06 * sin(t * 20)) });
     // Pink is where one wants to be.
     if (s.bouquet) spots.unshift({ x: s.bouquet.tx, z: s.bouquet.tz, r: THROW.near * (0.9 + 0.1 * sin(t * 12)) });
@@ -795,6 +864,7 @@ export class Scene {
   private showNight(s: Shift, dt: number) {
     const { t } = this;
     this.decor?.tick(s, t, dt);
+    this.snow?.tick(t);
     if (s.night === 'strom') {
       // Not quite black, or nobody finds their own feet.
       const [st, on] = [styleOf(s), 1 - (this.lobby ? 0.8 : this.decor!.dark)];

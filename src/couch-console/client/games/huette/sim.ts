@@ -29,6 +29,12 @@ export const THROW = { long: 2.8, near: 0.95 };
 export const KICK = { warn: 3.2, cheer: 2.6, near: 1.45 };
 /** How long the light lasts, and how slowly everything cooks without it. */
 const POWER = { first: 24, on: [30, 14], slow: 0.45 };
+/** An avalanche: how long one is warned, how near to the entrance it hits, how long it takes to melt and one person to shovel. */
+export const SNOW = { warn: 3, near: 2, melt: 45, dig: 4.5 };
+/** Seconds a full fire lasts, and what a log or something to eat is worth. */
+export const EMBER = { last: { firebox: 70, dragon: 80 }, log: 0.5, food: 0.3, coal: 0.45, low: 0.25 };
+/** The dragon: how long it tickles, and where the fire comes down, seen from his mouth. */
+export const SNEEZE = { warn: 2.8, spots: [{ z: 1.1, r: 0.95 }, { z: 2.4, r: 1.1 }], full: 0.7 };
 export const EXAM = { first: 26, long: 15, gap: 13, money: 500, weight: 3 };
 
 export const ROLES = ['prep', 'cook', 'service', 'till'] as const;
@@ -115,7 +121,7 @@ export interface Station extends Spot {
   no: number;
 }
 export type Mode = { k: 'order'; group: Group; guest: number } | { k: 'cash'; group: Group } | null;
-export interface Stats { cuts: number; washed: number; plated: number; burnt: number; fires: number; orders: number; typos: number; served: number; cleared: number; seated: number; cashed: number; calmed: number; falls: number; caught: number; missed: number; tips: number; steps: number }
+export interface Stats { cuts: number; washed: number; plated: number; burnt: number; fires: number; orders: number; typos: number; served: number; cleared: number; seated: number; cashed: number; calmed: number; falls: number; caught: number; missed: number; tips: number; steps: number; /** Logs and bites for the fire, and avalanches cleared away. */ fed: number; dug: number }
 export interface Player {
   who: Who;
   roles: Role[];
@@ -149,7 +155,7 @@ export interface Group {
   log: { nearly: number; refused: number; calmed: number; short: boolean; angry: boolean; paid: boolean; tip: number; level: boolean };
 }
 export interface Ticket { id: number; group: Group; guest: number; table: number; order: Order; parts: Part[]; t: number }
-export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come' | 'curve' | 'burp' | 'grab' | 'dark' | 'light' | 'throw' | 'bouquet' | 'missed' | 'whistle' | 'goal' | 'wide' | 'heckle' | 'exam' | 'stamp' | 'fine';
+export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come' | 'curve' | 'burp' | 'grab' | 'dark' | 'light' | 'throw' | 'bouquet' | 'missed' | 'whistle' | 'goal' | 'wide' | 'heckle' | 'exam' | 'stamp' | 'fine' | 'snow' | 'dug' | 'stoke' | 'feed' | 'sneeze' | 'snatch' | 'cold';
 export interface Event { kind: Happening; x: number; z: number; text?: string; char?: number; money?: number; to?: { x: number; z: number } }
 
 export interface Act { label: string; at: Station | null; tap?: () => void; hold?: (dt: number) => void; busy?: string; /** Only if nothing else is within reach. */ weak?: boolean }
@@ -173,7 +179,7 @@ export function state(i: Item): 'raw' | 'cut' | 'done' | 'black' {
 }
 /** What it is on a plate, or null if it cannot go there yet. */
 export function partOf(i: Item): Part | null {
-  if (i.k === 'teller' || i.k === 'dreck' || state(i) !== 'done') return null;
+  if (i.k === 'teller' || i.k === 'dreck' || i.k === 'holz' || state(i) !== 'done') return null;
   if (i.k === 'fleisch') return `steak-${levelOf(i.heat) ?? 'rare'}`;
   return i.k === 'kartoffel' ? 'pommes' : i.k;
 }
@@ -246,6 +252,14 @@ export class Shift {
   match: { rot: number; blau: number; side: 'rot' | 'blau'; /** Seconds since the whistle, or null. */ kick: number | null; cheer: number; next: number } | null = null;
   clerk: { x: number; z: number; heading: number; moving: boolean; to: { x: number; z: number }; check: CheckId | null; left: number; good: number; all: number; ran: boolean } | null = null;
   readonly fuse: Station | null;
+  /** What keeps the stoves hot, where it is not electricity: 1 is full, 0 is out. */
+  readonly hearth: Station | null;
+  ember = 1;
+  /** Seconds since the mountain rumbled, or since the dragon's nose began to tickle. */
+  rumble: number | null = null;
+  tickle: number | null = null;
+  /** Groups that stand outside in the snow. */
+  private frozen = 0;
   private power = POWER.first;
   private tossed = 0;
   private critic = false;
@@ -273,6 +287,7 @@ export class Shift {
     this.tables = this.stations.filter((s) => s.kind === 'table');
     for (let s = this.stations.find((x) => x.kind === 'belt'); s && !this.belt.includes(s); s = this.stations.find((x) => x.kind === 'belt' && x.x === s!.x + s!.to![0] && x.z === s!.z + s!.to![1])) this.belt.push(s);
     this.fuse = this.stations.find((s) => s.kind === 'fuse') ?? null;
+    this.hearth = this.stations.find((s) => s.kind === 'firebox' || s.kind === 'dragon') ?? null;
     // Known before the shift begins, so that the lobby and the shift agree.
     this.feast = this.night === 'hochzeit' ? place.id.length % this.menu.dishes.length : null;
     if (this.night === 'fussball') this.match = { rot: 0, blau: 0, side: 'rot', kick: null, cheer: 0, next: 30 };
@@ -292,7 +307,7 @@ export class Shift {
     const at = free.reduce((a, b) => (far(b) > far(a) + 0.01 ? b : a), free[Math.floor(free.length / 2)]!);
     const p: Player = {
       who, roles, bot, x: at.x, z: at.z, vx: 0, vz: 0, heading: Math.PI / 2, item: null, mode: null, lead: null, down: 0, dash: 0, tired: 0, busy: null,
-      stats: { cuts: 0, washed: 0, plated: 0, burnt: 0, fires: 0, orders: 0, typos: 0, served: 0, cleared: 0, seated: 0, cashed: 0, calmed: 0, falls: 0, caught: 0, missed: 0, tips: 0, steps: 0 },
+      stats: { cuts: 0, washed: 0, plated: 0, burnt: 0, fires: 0, orders: 0, typos: 0, served: 0, cleared: 0, seated: 0, cashed: 0, calmed: 0, falls: 0, caught: 0, missed: 0, tips: 0, steps: 0, fed: 0, dug: 0 },
     };
     this.players.push(p);
     return p;
@@ -545,8 +560,27 @@ export class Shift {
           else p.item = null;
           this.say('bin', s);
         });
+      case 'firebox':
+        return h?.k === 'holz' && this.ember < 0.9 ? act('Nachlegen', () => {
+          p.item = null;
+          p.stats.fed++;
+          this.ember = Math.min(1, this.ember + EMBER.log);
+          this.say('stoke', s);
+        }) : null;
+      case 'dragon': {
+        if (!h || h.k === 'teller' || h.k === 'dreck' || this.tickle !== null) return null;
+        const coal = state(h) === 'black';
+        const more = this.ember + (coal ? EMBER.coal : EMBER.food);
+        return act(more > 1 ? 'Zu viel?' : 'Füttern', () => {
+          p.item = null;
+          p.stats.fed++;
+          this.ember = Math.min(1, more);
+          this.say('feed', s, { text: coal ? 'Kohle! Sein Leibgericht!' : 'Happs!' });
+          if (more > 1) this.itch('Zu viel! Er muss niesen!');
+        });
+      }
       case 'sauce':
-        return this.has(p, 'cook') && this.menu.sauce && isPlate(h) && !h.on.includes(this.menu.sauce) ? act({ scharf: 'Scharf machen', wasabi: 'Wasabi drauf', curry: 'Curry drauf' }[this.menu.sauce], () => {
+        return this.has(p, 'cook') && this.menu.sauce && isPlate(h) && !h.on.includes(this.menu.sauce) ? act({ puder: 'Zuckern', scharf: 'Scharf machen', wasabi: 'Wasabi drauf', curry: 'Curry drauf' }[this.menu.sauce], () => {
           h.on.push(this.menu.sauce!);
           this.say('sauce', s);
         }) : null;
@@ -711,6 +745,13 @@ export class Shift {
       return null;
     }
     if (this.inKitchen(p)) return null;
+    // Everybody in the dining room can shovel, and several are quicker.
+    if (s.kind === 'door' && s.mad > 0) return work('Schaufeln', SNOW.dig, () => {
+      s.mad = 0;
+      p.stats.dug++;
+      this.next = Math.min(this.next, 0.6);
+      this.say('dug', s, { text: 'Der Weg ist frei!' });
+    }, 'hold', 'chop');
     if (s.kind === 'table') {
       const g = this.mine(s);
       if (!g) return null;
@@ -953,12 +994,15 @@ export class Shift {
     } else if (g.state === 'leave') {
       const { x, z } = this.door();
       const out = x > this.ground.w / 2 ? 1 : -1;
+      const shut = this.door().mad > 0;
       const gone = g.guests.map((y) => {
         const past = (y.x - x) * out > -1.2 && Math.abs(y.z - z) < 0.3;
+        // Nobody gets out through the snow either.
+        if (shut && this.floorAt(y.x, y.z) === 2) return void this.walk(y, x + (y.x < x ? -1 : 1), z, dt, 2.6);
         this.walk(y, past || this.floorAt(y.x, y.z) !== 2 ? x + out * 1.5 : x - out, z, dt, g.log.angry ? 4 : 2.6);
         return (y.x - x) * out > 1.2;
       }).every(Boolean);
-      if (gone || (g.t += dt) > 16) this.groups = this.groups.filter((x) => x !== g);
+      if (gone || (!shut && (g.t += dt) > 16)) this.groups = this.groups.filter((x) => x !== g);
     }
   }
 
@@ -1148,6 +1192,68 @@ export class Shift {
     }
   }
 
+  /** The mountain coughs, and the entrance is gone. */
+  private avalanche(dt: number) {
+    if (this.place.mishap !== 'snow') return;
+    const door = this.door();
+    if (door.mad > 0 && (door.mad -= dt) <= 0) {
+      door.mad = door.work = 0;
+      this.say('dug', door, { text: 'Geschmolzen!' });
+    }
+    if (this.rumble === null) {
+      // Not when the last ones want to go home.
+      if (this.trouble > 0 || door.mad > 0 || this.time > SHIFT - 20) return;
+      this.rumble = 0;
+      return this.say('warn', { x: door.x + 2.5, z: door.z + 1 }, { text: 'Lawine! Weg vom Eingang!' });
+    }
+    if ((this.rumble += dt) < SNOW.warn) return;
+    this.rumble = null;
+    this.trouble = (48 + this.rng() * 18) * (this.night ? 1.6 : 1);
+    door.mad = SNOW.melt;
+    door.work = 0;
+    // Somebody had almost made it.
+    this.frozen = this.few() ? 1 : 2;
+    this.say('snow', door);
+    for (const p of this.players) if (Math.hypot(p.x - door.x, p.z - door.z) < SNOW.near) this.fall(p, 1.5, door);
+  }
+  private itch(text: string) {
+    this.tickle = 0;
+    this.say('warn', { x: this.hearth!.x, z: this.hearth!.z + 1 }, { text });
+  }
+  /** A fire that wants to be fed. The dragon has a will of his own on top. */
+  private burn(dt: number) {
+    const s = this.hearth;
+    if (!s) return;
+    const was = this.ember;
+    this.ember = Math.max(0, was - dt / (EMBER.last[s.kind as 'dragon'] * (this.few() ? 1.5 : 1)));
+    if (was >= EMBER.low && this.ember < EMBER.low) this.say('cold', s, { text: s.kind === 'dragon' ? 'Grummel …' : 'Der Ofen geht aus!' });
+    if (s.kind !== 'dragon') return;
+    if (this.tickle === null) {
+      if (this.trouble > 0) return;
+      this.trouble = (44 + this.rng() * 18) * (this.night ? 1.6 : 1);
+      const lies = this.stations.filter((x) => (x.kind === 'counter' || x.kind === 'board') && x.item && !isPlate(x.item) && x.item.k !== 'dreck' && x.toss === null);
+      if (this.ember > 0.4 || !lies.length) return this.itch('Haaa … haaaa …');
+      const from = lies[Math.floor(this.rng() * lies.length)]!;
+      from.item = null;
+      from.work = from.caught = 0;
+      this.ember = Math.min(1, this.ember + EMBER.food);
+      return this.say('snatch', from, { text: 'Schmatz! Geklaut!', to: { x: s.x, z: s.z } });
+    }
+    if ((this.tickle += dt) < SNEEZE.warn) return;
+    this.tickle = null;
+    this.ember = Math.min(this.ember, SNEEZE.full);
+    this.say('sneeze', s, { text: 'HATSCHI!' });
+    for (const p of this.players) if (SNEEZE.spots.some((c) => Math.hypot(p.x - s.x, p.z - s.z - c.z) < c.r)) this.fall(p, 1.4, s);
+    const pans = this.stations.filter((x) => x.kind === 'heat' && x.item && !x.fire);
+    const pan = pans[Math.floor(this.rng() * pans.length)];
+    if (!pan) return;
+    pan.fire = true;
+    pan.work = 0;
+    this.say('fire', pan);
+  }
+  /** How quickly things get done with that fire. */
+  warmth = () => (!this.hearth || this.ember >= EMBER.low ? 1 : this.ember > 0 ? 0.55 : 0.12);
+
   /** Plates ride past the guests, and whoever sees theirs takes it. */
   private ride(dt: number) {
     // Without power it stands still.
@@ -1273,7 +1379,7 @@ export class Shift {
       if (s.kind !== 'heat' || !s.item || s.fire) continue;
       const h = HEAT[s.heat!];
       const before = s.item.heat;
-      s.item.heat += dt * (this.dark() && s.heat !== 'oven' ? POWER.slow : 1) * (before >= h.done ? (this.few() ? 0.6 : 1) * (this.own.has('uhr') ? 0.6 : 1) : 1);
+      s.item.heat += dt * (this.dark() && s.heat !== 'oven' && !this.hearth ? POWER.slow : 1) * this.warmth() * (before >= h.done ? (this.few() ? 0.6 : 1) * (this.own.has('uhr') ? 0.6 : 1) : 1);
       const past = (t: number) => before < t && s.item!.heat >= t;
       if (past(h.done)) this.say('done', s);
       if (past(h.black)) {
@@ -1363,6 +1469,8 @@ export class Shift {
     this.mishap(dt);
     this.ride(dt);
     this.steer(dt);
+    this.avalanche(dt);
+    this.burn(dt);
     this.washing(dt);
     this.special(dt);
     for (const g of [...this.groups]) this.host(g, dt);
@@ -1375,10 +1483,14 @@ export class Shift {
     if (this.time < SHIFT) {
       this.next -= dt;
       if (this.next < 0) {
+        const shut = this.door().mad > 0;
         // Nobody joins a queue that reaches the street.
-        const size = this.queue().length < 4 ? this.arrive() : 1;
+        const size = !shut && this.queue().length < 4 ? this.arrive() : 1;
         // After many at once it takes longer until somebody else comes.
         this.next = this.pace() * (0.45 + size * 0.42) * (0.8 + this.rng() * 0.4);
+        // Those who stood in the snow come in one after the other.
+        if (shut) this.frozen = Math.min(3, this.frozen + 1);
+        else if (this.frozen > 0 && --this.frozen) this.next = 1.4;
       }
     } else if (!this.closing) {
       this.closing = true;

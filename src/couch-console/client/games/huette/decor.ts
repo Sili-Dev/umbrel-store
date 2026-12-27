@@ -23,14 +23,17 @@ const flat = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void,
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map, roughness: 0.7 }));
 };
 /** Something that keeps coming down, everywhere in the house: petals or confetti. */
-function flakes(t: Shift, n: number, colors: string[], size: number, slow: number) {
+export function flakes(t: Shift, n: number, colors: string[], size: number, slow: number, outside = false) {
   const { w, d } = t.ground;
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(size, size * 0.7), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }), n);
   m.frustumCulled = false;
   const rnd = dice(9);
   const all = Array.from({ length: n }, (_, i) => {
     m.setColorAt(i, new THREE.Color(colors[i % colors.length]));
-    return { x: rnd() * w - 0.5, z: rnd() * d - 0.5, at: rnd(), v: slow * (0.7 + rnd() * 0.6), s: rnd() * 6 };
+    const at = { x: rnd() * w - 0.5, z: rnd() * d - 0.5 };
+    // Along the four sides, but not in the soup.
+    if (outside) Object.assign(at, i % 3 === 0 ? { z: -1.2 - rnd() * 5 } : i % 3 === 1 ? { x: -1.4 - rnd() * 4 } : { x: w + 0.6 + rnd() * 4 });
+    return { ...at, at: rnd(), v: slow * (0.7 + rnd() * 0.6), s: rnd() * 6 };
   });
   const [o, up] = [new THREE.Object3D(), 4.2];
   return { m, tick: (time: number) => {
@@ -58,13 +61,16 @@ export function dress(t: Shift, night: NightId): Decor {
   const group = new THREE.Group();
   const still = new THREE.Group();
   const truck = t.place.id === 'truck';
+  // Its dining room goes around the kitchen, and nobody hangs anything in front of the dragon.
+  const burg = t.place.id === 'burg';
   const door = t.door();
   const out = door.x > w / 2 ? 1 : -1;
   const dine: { x: number; z: number }[] = [];
-  for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) if (t.floorAt(x, z) === 2) dine.push({ x, z });
+  for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) if (t.floorAt(x, z) === 2 && (!burg || z >= 8)) dine.push({ x, z });
   const [x0, x1] = [Math.min(...dine.map((p) => p.x)), Math.max(...dine.map((p) => p.x))];
   const [z0, z1] = [Math.min(...dine.map((p) => p.z)), Math.max(...dine.map((p) => p.z))];
   const mid = (x0 + x1) / 2;
+  const wall = burg ? 2.9 : mid;
   /** In front of the house, or on its low wall if the street rushes by there. */
   const front = truck ? { y: 0.45, z: d - 1, k: 0.8 } : { y: 0, z: d + 0.05, k: 0.85 };
   /** Along the back wall, in arcs from nail to nail. */
@@ -165,7 +171,7 @@ export function dress(t: Shift, night: NightId): Decor {
     const [W, H] = [448, 208];
     const map = painted(W, H, () => {});
     const g = (map.image as HTMLCanvasElement).getContext('2d')!;
-    const screen = limb(group, mid, 1.62, 0.62);
+    const screen = limb(group, wall, 1.62, 0.62);
     box(4.5, 2.2, 0.12, P('#17131c', 0.4), 0, 0, -0.08, screen, 0.06);
     const pic = put(new THREE.PlaneGeometry(4.3, 2), new THREE.MeshBasicMaterial({ map, toneMapped: false }), 0, 0, 0, screen);
     pic.castShadow = false;
@@ -300,7 +306,7 @@ export function dress(t: Shift, night: NightId): Decor {
       g.font = '700 .2px "Figtree Variable", sans-serif';
       g.fillText('Bitte unauffällig verhalten', 1.85, 0.84);
     });
-    sign.position.set(mid, 1.5, 0.66);
+    sign.position.set(wall, 1.5, 0.66);
     sign.rotation.set(-0.4, 0, -0.04);
     group.add(sign);
     const cone = (x: number, y: number, z: number, k = 1) => {

@@ -109,11 +109,51 @@ const RAW: Record<string, (g: G) => void> = {
   },
   garnele: (g) => shrimp(g, '#ff9a8a', '#ffd0c4'),
   wurst: (g) => sausages(g, '#f0a08a'),
+  spaetzle: (g) => {
+    // Dough in a bowl, on its way to becoming small.
+    turned([[0, 0.02], [0.14, 0.02], [0.24, 0.16], [0.25, 0.2], [0.22, 0.2], [0.13, 0.06]], P('#3f7fd0', 0.4), g);
+    ball(0.2, P('#ffe08a', 0.7), 0, 0.17, 0, g, 1, 0.5, 1);
+  },
+  roesti: (g) => {
+    ball(0.19, P('#c99a55', 0.9), -0.04, 0.14, 0, g, 1.25, 0.8, 0.9);
+    ball(0.12, P('#f3e3a2', 0.7), 0.12, 0.19, 0.04, g, 0.8, 0.8, 0.8);
+  },
+  speck: (g) => {
+    for (const [y, c] of [[0.06, '#a8322c'], [0.12, '#fff0e6'], [0.18, '#c8483e'], [0.23, '#fff0e6']] as const) box(0.46, 0.06, 0.28, P(c, 0.5), 0, y, 0, g, 0.015);
+  },
+  fondue: (g) => fondue(g, '#ffe9a8'),
+  schmarrn: (g) => {
+    for (const [x, z] of [[-0.12, 0], [0.12, 0.06], [0.02, -0.14]] as const) ball(0.11, P(x > 0.1 ? '#e8c39a' : '#fff3e0', 0.5), x, 0.12, z, g, 1, 1.25, 1);
+  },
+  keule: (g) => drumstick(g, '#f0a08a'),
+  ruebe: (g) => {
+    ball(0.18, P('#c04a8a', 0.6), 0, 0.17, 0, g, 1, 0.95, 1);
+    ball(0.15, P('#fff0dc', 0.7), 0, 0.1, 0, g, 1, 0.8, 1);
+    for (const a of [-0.5, 0, 0.5]) put(new THREE.ConeGeometry(0.035, 0.24, 6), P('#5fa04a'), a * 0.14, 0.42, 0, g).rotation.z = -a;
+  },
+  fladen: (g) => ball(0.21, P('#ead9b0', 0.9), 0, 0.15, 0, g, 1, 0.75, 1),
+  holz: (g) => {
+    for (const [x, y] of [[-0.11, 0.1], [0.11, 0.1], [0, 0.27]] as const) {
+      rod(0.1, 0.1, 0.46, P('#8a5a34', 0.95), x, y, 0, g, 12).rotation.x = PI / 2;
+      for (const s of [-1, 1]) rod(0.085, 0.085, 0.02, P('#ecc890', 0.9), x, y, s * 0.23, g, 12).rotation.x = PI / 2;
+    }
+  },
   hack: (g) => {
     ball(0.2, P('#e0606a', 0.6), 0, 0.14, 0, g, 1.1, 0.7, 1);
     crumbs(g, 10, 0.16, 0.2, 5, (x, y, z) => ball(0.045, P('#f2a0a4', 0.6), x, y, z, g));
   },
 };
+function drumstick(g: G, skin: string) {
+  ball(0.2, P(skin, 0.45), -0.08, 0.17, 0, g, 1.2, 0.85, 0.9);
+  ball(0.12, P(skin, 0.45), 0.1, 0.16, 0, g, 1.3, 0.8, 0.8);
+  rod(0.04, 0.04, 0.24, P('#fff6e4', 0.6), 0.28, 0.16, 0, g, 10).rotation.z = PI / 2;
+  for (const s of [-1, 1]) ball(0.055, P('#fff6e4', 0.6), 0.4, 0.16, s * 0.04, g);
+}
+function fondue(g: G, cheese: string) {
+  turned([[0, 0.02], [0.17, 0.02], [0.23, 0.1], [0.22, 0.2], [0.19, 0.2], [0.18, 0.1]], P('#d8432f', 0.35), g);
+  rod(0.19, 0.19, 0.03, P(cheese, 0.25), 0, 0.17, 0, g, 22);
+  rod(0.025, 0.025, 0.24, P('#7a4a2a'), 0.31, 0.16, 0, g, 8).rotation.z = PI / 2 + 0.2;
+}
 function shrimp(g: G, shell: string, light: string) {
   for (const [x, z, k] of [[-0.09, -0.07, 1], [0.1, 0.09, 0.9]] as const) {
     for (let i = 0; i < 6; i++) {
@@ -213,6 +253,21 @@ const HEAP: Record<Part, (g: G) => void> = {
   hack: (g) => {
     disc(0.23, 0.08, P('#6b3a22', 0.7), 0, 0.07, 0, g);
     for (const z of [-0.09, 0, 0.09]) box(0.36, 0.012, 0.02, P('#3a2014'), 0, 0.113, z, g, 0.003);
+  },
+  spaetzle: (g) => crumbs(g, 22, 0.16, 0.04, 19, (x, y, z, i) => ball(0.045, P(i % 2 ? '#ffd76a' : '#ffe9a0', 0.6), x, y, z, g, 1.7, 0.7, 0.8)),
+  roesti: (g) => {
+    disc(0.25, 0.06, P('#d9942e', 0.8), 0, 0.05, 0, g);
+    crumbs(g, 20, 0.22, 0.08, 11, (x, _, z, i) => box(0.15, 0.022, 0.026, P(i % 3 ? '#f0b84a' : '#a8641e', 0.8), x, 0.088, z, g, 0.005));
+  },
+  speck: (g) => crumbs(g, 9, 0.15, 0.05, 23, (x, y, z, i) => box(0.17, 0.024, 0.055, P(i % 3 ? '#b03a30' : '#ffe3d4', 0.5), x, y, z, g, 0.008)),
+  fondue: (g) => fondue(g, '#ffc93a'),
+  schmarrn: (g) => crumbs(g, 11, 0.17, 0.05, 29, (x, y, z, i) => box(0.13, 0.055, 0.11, P(i % 3 ? '#f4c25a' : '#c9822e', 0.8), x, y, z, g, 0.02)),
+  puder: (g) => crumbs(g, 22, 0.27, 0.13, 37, (x, y, z) => ball(0.022, P('#ffffff', 0.9), x, y, z, g)),
+  keule: (g) => drumstick(g, '#a5582a'),
+  ruebe: (g) => crumbs(g, 12, 0.16, 0.05, 41, (x, y, z, i) => box(0.09, 0.08, 0.09, P(['#ff9a3c', '#c04a8a', '#fff0dc'][i % 3]!, 0.6), x, y, z, g, 0.02)),
+  fladen: (g) => {
+    disc(0.28, 0.045, P('#e8b868', 0.9), 0, 0.035, 0, g);
+    crumbs(g, 9, 0.22, 0.06, 43, (x, _, z) => ball(0.035, P('#9a5a22', 0.9), x, 0.056, z, g, 1.2, 0.2, 1));
   },
   wasabi: (g) => {
     ball(0.075, P('#9ad64a', 0.6), 0.2, 0.09, 0.14, g, 1, 0.9, 1);

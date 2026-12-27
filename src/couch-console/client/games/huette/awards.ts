@@ -21,6 +21,8 @@ const PRIZES: { of: (s: Stats) => number; from: number; name: string; why: (v: n
   { of: (s) => s.cashed, from: 3, name: 'Kopfrechenwunder', why: (v) => `${n(v, 'Mal', 'Mal')} kassiert` },
   { of: (s) => s.seated, from: 4, name: 'Entenmama', why: (v) => `${n(v, 'Gruppe', 'Gruppen')} an den Tisch geführt` },
   { of: (s) => s.calmed, from: 1, name: 'Friedensnobelpreis', why: (v) => `${n(v, 'Gast', 'Gäste')} beruhigt` },
+  { of: (s) => s.fed, from: 2, name: 'Feuermeister', why: (v) => `${n(v, 'Mal', 'Mal')} für Hitze gesorgt` },
+  { of: (s) => s.dug, from: 1, name: 'Schneepflug', why: (v) => `${n(v, 'Lawine', 'Lawinen')} weggeschaufelt` },
   { of: (s) => s.falls, from: 3, name: 'Bodenkontrolle', why: (v) => `${n(v, 'Mal', 'Mal')} hingefallen` },
   { of: (s) => Math.round(s.steps), from: 350, name: 'Marathon mit Schürze', why: (v) => `${n(v, 'Meter', 'Meter')} gelaufen` },
 ];

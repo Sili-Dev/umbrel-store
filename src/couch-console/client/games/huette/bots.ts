@@ -5,7 +5,7 @@ import { DT, isPlate, partOf, ready, REST, state, type Group, type Input, type I
 export interface Deed { input: Input; form?: { t: 'order'; d: unknown } | { t: 'change'; cents: number } }
 /** Go there, then press. */
 interface Plan { at: Station; press: 'main' | 'second'; hold?: boolean }
-interface Memory { wait: number; think: number; stuck: number; x: number; z: number; dodge: number }
+interface Memory { wait: number; think: number; stuck: number; x: number; z: number; dodge: number; side: number }
 
 const TOPS: Part[] = ['tomate', 'kaese', 'salami', 'pilze', 'ananas'];
 const missing = (want: readonly Part[], has: readonly Part[]) => want.filter((p) => !has.includes(p));
@@ -90,8 +90,24 @@ export function helpers(rng: () => number = Math.random) {
   const go = (s: Station | null, press: Plan['press'], hold = false): Plan | null => s && { at: s, press, hold };
   const trouble = (t: Shift, p: Player) => (p.item && !isPlate(p.item) ? null : go(at(t, p, (s) => s.fire || s.mad > 0), 'second', true));
 
+  /** Wood for the stove, or something for the dragon, before it gets cold. Never too much. */
+  function stoke(t: Shift, p: Player): Plan | null {
+    const [fire, h] = [t.hearth, p.item];
+    if (!fire) return null;
+    const wood = fire.kind === 'firebox';
+    const fuel = (i: Item | null) => !!i && (wood ? i.k === 'holz' : !isPlate(i) && i.k !== 'dreck' && (state(i) === 'raw' || state(i) === 'black'));
+    if (h) {
+      if (wood) return h.k !== 'holz' ? null : t.ember < 0.85 ? go(fire, 'main') : go(free(t, p), 'main') ?? go(bin(t, p), 'main');
+      return fuel(h) && t.tickle === null && t.ember < (state(h) === 'black' ? 0.5 : 0.4) ? go(fire, 'main') : null;
+    }
+    if (t.ember > 0.4 || !does(t, p, 'prep') || t.players.some((x) => x !== p && x.bot && fuel(x.item))) return null;
+    return go(at(t, p, (s) => (s.kind === 'crate' ? (wood ? s.food === 'holz' : !!FOOD[s.food!].cut) : s.kind === 'counter' && fuel(s.item))), 'main');
+  }
+
   function prep(t: Shift, p: Player): Plan | null {
     const h = p.item;
+    const stove = stoke(t, p);
+    if (stove) return stove;
     const turn = t.players.filter((x) => does(t, x, 'prep') && !x.item).indexOf(p);
     if (h) {
       if (h.k === 'teller' || h.k === 'dreck') return null;
@@ -125,7 +141,7 @@ export function helpers(rng: () => number = Math.random) {
     // What belongs on a pizza goes there before it is baked, not on the plate.
     const pie = want.includes('teig');
     // First the pasta or the rice, then what goes on it: a sauce alone only takes the tomato away from a pizza.
-    const bare = (['nudeln', 'reis'] as const).find((x) => want.includes(x) && !holds(base).includes(x));
+    const bare = (['nudeln', 'reis', 'spaetzle'] as const).find((x) => want.includes(x) && !holds(base).includes(x));
     const lack = missing(want, holds(base)).filter((x) => !bare || x === bare).filter((x) => (base.k === 'teig' ? TOPS.includes(x) : !pie || !TOPS.includes(x)));
     const s = at(t, p, (x) => !!x.item && !x.fire && x.toss === null && !away(x) && !isPlate(x.item) && !!partOf(x.item) && lack.includes(partOf(x.item)!) && x.item.on.every((y) => want.includes(y))
       // A pizza that is baked must be the right one.
@@ -139,6 +155,8 @@ export function helpers(rng: () => number = Math.random) {
 
   function cook(t: Shift, p: Player): Plan | null {
     const h = p.item;
+    const stove = stoke(t, p);
+    if (stove) return stove;
     const orders = open(t);
     const inHands = (i: Item) => t.players.some((x) => x !== p && x.item === i);
     // Which ticket a plate or a pizza is meant for: the first it fits.
@@ -264,13 +282,16 @@ export function helpers(rng: () => number = Math.random) {
       const plates = at(t, p, (s) => s.kind === 'table' && s.dirty > 0 && !near(s));
       if (plates) return go(plates, 'main');
     }
-    return h ? chute() : null;
+    return h ? chute() : dig(t);
   }
+  /** The entrance is full of snow. */
+  const dig = (t: Shift) => (t.door().mad > 0 ? go(t.door(), 'second', true) : null);
 
   function till(t: Shift, p: Player): Plan | null {
     if (p.lead) return go(at(t, p, (s) => s.kind === 'table' && s.seats === t.tableFor(p.lead!)?.seats && t.rival(p.lead!, s) === t.rival(p.lead!, t.tableFor(p.lead!)!) && !s.dirty && !t.mine(s)), 'main') ?? go(t.door(), 'main');
     if (p.item) return null;
     if (t.paying().some((g) => g.t > 0) && !t.players.some((x) => x.mode?.k === 'cash')) return go(t.desk(), 'main');
+    if (t.door().mad > 0) return dig(t);
     const led = t.players.flatMap((x) => (x.lead ? [x.lead.guests.length] : []));
     const room = (g: Group) => t.tables.filter((s) => !s.dirty && !t.mine(s) && s.seats! >= g.guests.length).length > led.length;
     if (t.queue().some((g) => g.t > 0 && room(g))) return go(t.door(), 'main');
@@ -283,7 +304,7 @@ export function helpers(rng: () => number = Math.random) {
 
   function deed(t: Shift, p: Player): Deed {
     let m = minds.get(p.who.id);
-    if (!m) minds.set(p.who.id, (m = { wait: 0, think: 0, stuck: 0, x: p.x, z: p.z, dodge: 0 }));
+    if (!m) minds.set(p.who.id, (m = { wait: 0, think: 0, stuck: 0, x: p.x, z: p.z, dodge: 0, side: 1 }));
     m.wait -= DT;
     if (p.down > 0) return { input: REST };
     if (p.mode) {
@@ -310,12 +331,12 @@ export function helpers(rng: () => number = Math.random) {
       // Close enough already?
       if (act?.at !== s) {
         const w = t.way(p, to.x, to.z, false);
-        // Two who want to pass each other step aside.
+        // Two who want to pass each other step aside. To which side is a matter of luck, or they do it at the same time forever.
         m.stuck = Math.hypot(p.x - m.x, p.z - m.z) < 0.008 ? m.stuck + DT : Math.max(0, m.stuck - DT);
         [m.x, m.z] = [p.x, p.z];
-        if (m.stuck > 0.4) [m.dodge, m.stuck] = [0.35, 0];
+        if (m.stuck > 0.4) [m.dodge, m.stuck, m.side] = [0.35, 0, rng() < 0.5 ? 1 : -1];
         m.dodge -= DT;
-        const k = m.dodge > 0 ? (p.who.id % 2 ? 1 : -1) : 0;
+        const k = m.dodge > 0 ? m.side : 0;
         return { input: { ...REST, x: (w.x - w.z * k) * 0.92, z: (w.z + w.x * k) * 0.92 } };
       }
     }

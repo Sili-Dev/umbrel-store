@@ -5,7 +5,7 @@ import type { Food, MenuId, Part } from './menu.ts';
 const INK = '#13271f';
 const TOP = '<path d="M16 9q-2-5 2-7M16 9q5-4 7-2M16 9q-5-3-7-1" fill="none" stroke="#3f8f3a"/>';
 const steak = (c: string) => `<path d="M4 17C3 6 17 4 25 9c6 4 3 14-3 13-4-1-4 5-10 5-5 0-8-4-8-10z" fill="#f3d3b0"/><path d="M8 17c0-7 9-9 15-5 3 2 2 7-2 6-5-1-5 5-9 5-3 0-4-3-4-6z" fill="${c}"/>`;
-const PICTURES: Record<Part | 'kartoffel' | 'fleisch', string> = {
+const PICTURES: Record<Part | 'kartoffel' | 'fleisch' | 'holz', string> = {
   brot: '<path d="M3 20C3 10 29 10 29 20q0 5-5 5H8q-5 0-5-5z" fill="#e8ad5c"/><path d="M10 16l2 2M16 14l2 2M22 16l-2 2" stroke="#fff3cf"/>',
   doener: '<path d="M8 6h16l-4 20h-8z" fill="#a5622e"/><path d="M9 11h14M10 16h12M11 21h10" stroke="#d99a5c"/><path d="M16 2v4M16 26v4"/>',
   salat: '<path d="M16 28C4 28 2 18 5 13c0-6 7-9 11-8 4-1 11 2 11 8 3 5 1 15-11 15z" fill="#8fce4a"/><path d="M16 26V11M16 19l-6-4M16 19l6-4" stroke="#4f8f2a" fill="none"/>',
@@ -29,6 +29,16 @@ const PICTURES: Record<Part | 'kartoffel' | 'fleisch', string> = {
   garnele: '<path d="M7 8C18 1 30 9 27 19c-2 8-11 10-16 7l1-5c5 2 9-1 9-5 0-5-6-7-12-3z" fill="#ff9a7a"/><path d="M17 6l-2 5M24 10l-4 4M26 19l-5-1M20 26l-2-4" /><path d="M11 26L4 30l1-9 7 0z" fill="#e8392a"/><path d="M7 8Q3 6 2 2M8 12Q3 12 1 9" fill="none"/>',
   wurst: '<path d="M4 9q5-3 7 3 3 7 13 6 6 0 5 5-2 6-10 5C7 27 1 17 4 9z" fill="#c8502e"/><path d="M8 15l3-2M13 21l2-3M20 23v-3" stroke="#ffb38a"/>',
   hack: '<path d="M3 17q0-8 13-8t13 8q0 7-13 7T3 17z" fill="#8a4a2c"/><path d="M8 14l14 5M12 12l13 5M6 18l10 4" stroke="#4a2414"/>',
+  spaetzle: '<path d="M3 16h26q-1 12-13 12T3 16z" fill="#3f7fd0"/><path d="M5 16q1-6 6-5 1-5 6-4 6 0 6 5 4 0 4 4z" fill="#ffd76a"/><path d="M10 13l3-1M16 10l3 1M20 14l3-1M14 15h2" stroke="#c9922a"/>',
+  roesti: '<ellipse cx="16" cy="18" rx="13" ry="9" fill="#e0a03c"/><path d="M7 17l6-3M11 22l7-2M15 14l7 1M20 21l5-3M12 18l6-1" stroke="#fff0b8"/><path d="M4 21q3 7 12 7t12-7" fill="none"/>',
+  speck: '<path d="M3 12q4-6 8-2t8-1 10-1v12q-6-3-10 1t-8 1-8 2z" fill="#c8483e"/><path d="M3 16q4-5 8-2t8-1 10-1M3 20q4-4 8-2t8-1 10-1" fill="none" stroke="#ffe3d4" stroke-width="2.500"/>',
+  fondue: '<path d="M4 14h20q1 12-10 12T4 14z" fill="#d8432f"/><path d="M24 17l6-3" stroke-width="3"/><path d="M4 14q10-5 20 0-10 5-20 0z" fill="#ffc93a"/><path d="M14 14L21 2" /><path d="M10 11h7v5h-7z" fill="#e8ad5c"/>',
+  schmarrn: '<path d="M3 19l7-6 6 4-4 8-8 1zM14 11l8-5 6 6-7 5zM17 19l9-2 3 7-9 4z" fill="#f4b84a"/><path d="M8 18h1M21 10h1M23 22h1M9 7h1M13 5h1M5 10h1" stroke="#fffdf6" stroke-width="3"/>',
+  puder: '<path d="M9 12h14l3 17H6z" fill="#fffdf6"/><path d="M9 12q0-8 7-8t7 8z" fill="#b9c6cc"/><path d="M13 8h1M17 7h1M20 9h1" stroke-width="2.500"/><path d="M11 20h10M12 24h9" stroke="#b9c6cc"/>',
+  keule: '<path d="M19 18l6 6q3-1 3 2 2 1 0 3t-4-1q-3 0-2-3l-6-5z" fill="#fff6e4"/><path d="M5 6c6-6 17-2 17 6 0 5-3 8-7 8-6 1-9 0-11-4S2 9 5 6z" fill="#a5582a"/><path d="M8 8q3-3 7-2" fill="none" stroke="#e8a56a"/>',
+  ruebe: '<path d="M12 9Q8 4 9 1M16 9V2M20 9q4-4 3-8" fill="none" stroke="#3f8f3a" stroke-width="3"/><path d="M4 16q0-8 12-8t12 8c0 7-9 9-12 15C13 25 4 23 4 16z" fill="#fff0dc"/><path d="M4 16q0-8 12-8t12 8q-12 5-24 0z" fill="#c04a8a"/>',
+  fladen: '<ellipse cx="16" cy="17" rx="14" ry="10" fill="#e8b868"/><path d="M9 14h2M16 11h2M22 16h1M13 20h2M20 22h1" stroke="#9a5a22" stroke-width="3"/>',
+  holz: '<path d="M9 9h17q3 5 0 10H9z" fill="#a5682f"/><ellipse cx="9" cy="14" rx="4" ry="5" fill="#ecc890"/><path d="M6 18h17q3 5 0 10H6z" fill="#8a5a34"/><ellipse cx="6" cy="23" rx="4" ry="5" fill="#ecc890"/><path d="M14 13h7M12 23h8"/>',
   kartoffel: '<path d="M6 21C1 13 10 5 19 6c9 0 11 9 7 15-4 7-16 7-20 0z" fill="#c99a55"/><path d="M12 13h1M19 11h1M17 19h1M22 17h1" stroke-width="2.500"/>',
   fleisch: steak('#d8434a'), 'steak-rare': steak('#c8343a'), 'steak-medium': steak('#c9707a'), 'steak-well': steak('#5a3522'),
 };
@@ -39,7 +49,7 @@ export function icon(what: Part | Food, cls = '') {
 }
 
 /** What each place is known for. */
-export const FACE = { doener: 'doener', pizza: 'teig', steak: 'fleisch', truck: 'wurst', sushi: 'lachs' } as const satisfies Record<MenuId, Food>;
+export const FACE = { doener: 'doener', pizza: 'teig', steak: 'fleisch', truck: 'wurst', sushi: 'lachs', alm: 'fondue', burg: 'keule' } as const satisfies Record<MenuId, Food>;
 
 const SIGNS = {
   order: '<path d="M8 27V13l3-1v7M11 18V5l3-1v13M14 16V3l3 0v13M17 16V5l3 1v14l3-4 3 1-6 11H8z" fill="#ffd9b8"/>',

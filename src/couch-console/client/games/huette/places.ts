@@ -5,7 +5,7 @@ import type { NightId } from './nights.ts';
 // The places as text. One sign is one square metre, x to the right and z down.
 // # wall · . kitchen · , dining room · digits crates, in the order of the menu · C counter · B board · S sink · P plates · T bin
 // > v < ^ belt, and where it goes · M its motor · W dish washer · Z fuse box
-// f fryer · o oven · n pot · g grill · D spit · X hot sauce · = hatch · R chute for dirty plates · d door · t table for two · q table for four · K till · E entrance · b gate of the bull
+// f fryer · o oven · n pot · g grill · a pan · O fire box, for wood · A dragon · D spit · X hot sauce · = hatch · R chute for dirty plates · d door · t table for two · q table for four · K till · E entrance · b gate of the bull
 
 export interface Place {
   id: MenuId;
@@ -14,7 +14,7 @@ export interface Place {
   rows: string[];
   /** What is said when the rush begins, and how much quicker guests come then. */
   rush: { says: string; quick: number };
-  mishap: 'spit' | 'dough' | 'bull' | 'curve' | 'belt';
+  mishap: 'spit' | 'dough' | 'bull' | 'curve' | 'belt' | 'snow' | 'dragon';
   /** Longer between two guests where a dish is more work. */
   slow: number;
   /** Where another stove goes, once it has been bought. */
@@ -112,6 +112,44 @@ export const PLACES: Place[] = [
       '####################',
     ],
   },
+  {
+    id: 'alm', name: 'Berghütte „Zur letzten Lawine“', about: 'Der Ofen frisst Holz, und der Berg hustet. Wer rein will, muss warten, bis jemand geschaufelt hat.', mishap: 'snow', slow: 1.3, more: { x: 12, z: 6, sign: 'n' }, fuse: { x: 0, z: 7 },
+    rush: { says: 'Die letzte Gondel ist weg! Alle bleiben zum Essen!', quick: 0.75 },
+    tip: [['Holz', 'Der Balken über dem Ofen zeigt, wie viel Glut noch da ist. Holz aus der Kiste holen und nachlegen, sonst wird nichts mehr gar.'], ['Lawine', 'Bei „Lawine!“ weg vom Eingang. Danach dort den grünen Knopf halten und schaufeln. Dann kommen alle rein, die draußen gewartet haben.']],
+    rows: [
+      '####################',
+      'E,,,,,,,,,,,,,,,,,,#',
+      '#,,q,,,t,,,t,,,q,,,#',
+      '#,,,,,,,,,,,,,,,,,,#',
+      '#,,,,t,,,,q,,,,t,,,#',
+      '#K,,,,,,,,,,,,,,,,,#',
+      '##R==CPaaOnnC==d=CC#',
+      '#..................9',
+      '1...BCCB....BCCB...X',
+      '2..................T',
+      '#345678CCSSCCCCCCCC#',
+      '####################',
+    ],
+  },
+  {
+    id: 'burg', name: 'Burgschänke „Zum satten Drachen“', about: 'Den Herd heizt ein Drache. Hungrig ist er lauwarm, überfüttert muss er niesen. Verbranntes ist sein Leibgericht.', mishap: 'dragon', slow: 1.5, more: { x: 12, z: 1, sign: 'g' }, fuse: { x: 14, z: 7 },
+    rush: { says: 'Das Turnier ist aus! Die Ritter haben Hunger!', quick: 0.75 },
+    tip: [['Drache', 'Der Balken zeigt, wie satt er ist. Vor ihm mit irgendeiner Zutat „Füttern“ drücken. Kohle macht ihn am sattesten.'], ['Hatschi!', 'Bei „Zu viel?“ lieber nicht füttern. Wenn er niesen muss: raus aus den roten Kreisen und danach löschen.'], ['Hunger', 'Ist er hungrig, holt er sich selbst etwas von euren Arbeitsflächen.']],
+    rows: [
+      '####################',
+      '#,,,#CgggAnnCCX#,,,#',
+      '#,,,1..........=,,,#',
+      '#,q,2..........=,q,#',
+      '#,,,3..BCCCCB..P,,,#',
+      '#,t,4..........5,t,#',
+      '#,,,6..........T,,,#',
+      '#,,,#CSSCRd===C#,,,#',
+      '#,,,,,,,,,,,,,,,,,,#',
+      '#,,,,q,,,t,,,q,,,,,#',
+      'E,,,,,,,,,,,,,,,,,K#',
+      '####################',
+    ],
+  },
 ];
 /** A place with what the crew has bought for it. */
 export function fitted(p: Place, own: ReadonlySet<Perk>, night: NightId | null = null): Place {
@@ -125,11 +163,11 @@ export function fitted(p: Place, own: ReadonlySet<Perk>, night: NightId | null =
   return { ...p, rows: rows.map((r) => r.join('')) };
 }
 
-export type StationKind = 'crate' | 'counter' | 'board' | 'sink' | 'plates' | 'bin' | 'heat' | 'spit' | 'sauce' | 'hatch' | 'chute' | 'table' | 'till' | 'door' | 'belt' | 'motor' | 'washer' | 'fuse';
+export type StationKind = 'crate' | 'counter' | 'board' | 'sink' | 'plates' | 'bin' | 'heat' | 'spit' | 'sauce' | 'hatch' | 'chute' | 'table' | 'till' | 'door' | 'belt' | 'motor' | 'washer' | 'fuse' | 'firebox' | 'dragon';
 export interface Spot { kind: StationKind; x: number; z: number; food?: Food; heat?: Heat; /** How many can sit at a table. */ seats?: 2 | 4; /** Where a belt goes from here. */ to?: readonly [number, number] }
-const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', K: 'till', E: 'door', M: 'motor', W: 'washer', Z: 'fuse' };
+const KINDS: Record<string, StationKind> = { C: 'counter', B: 'board', S: 'sink', P: 'plates', T: 'bin', D: 'spit', X: 'sauce', '=': 'hatch', R: 'chute', K: 'till', E: 'door', M: 'motor', W: 'washer', Z: 'fuse', O: 'firebox', A: 'dragon' };
 const WAYS: Record<string, readonly [number, number]> = { '>': [1, 0], '<': [-1, 0], v: [0, 1], '^': [0, -1] };
-const HEATS: Record<string, Heat> = { f: 'fry', o: 'oven', n: 'pot', g: 'grill' };
+const HEATS: Record<string, Heat> = { f: 'fry', o: 'oven', n: 'pot', g: 'grill', a: 'pan' };
 
 export interface Ground {
   w: number;

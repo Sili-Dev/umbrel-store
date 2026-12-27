@@ -71,6 +71,29 @@ const NOISES: Partial<Record<NoiseName, Noise>> = {
   tame: (k) => k.tone({ wave: 'sawtooth', from: 420, to: 70, long: 0.6, vol: 0.4, mouth: 900 }),
   warn: (k) => k.tone({ wave: 'sawtooth', from: 130, to: 95, long: 1, vol: 0.9, attack: 0.1, mouth: 520, shake: [7, 6] }),
   bull: (k) => [0, 0.13, 0.26, 0.39, 0.52].forEach((at) => k.tone({ from: 100, to: 48, at, long: 0.1, vol: 0.9 })),
+  snow: (k) => {
+    k.noise({ from: 900, to: 90, long: 1.6, vol: 1, attack: 0.15 });
+    k.tone({ from: 85, to: 34, long: 1.3, vol: 0.9, attack: 0.05, shake: [11, 12] });
+  },
+  dug: (k) => [0, 0.12, 0.24].forEach((at, i) => k.tone({ wave: 'triangle', from: 440 * 1.26 ** i, at, long: 0.16, vol: 0.4 })),
+  stoke: (k) => {
+    tock(k, 0, 0.7);
+    k.noise({ from: 300, to: 1100, at: 0.08, long: 0.5, vol: 0.5, attack: 0.1 });
+  },
+  feed: (k) => {
+    [0, 0.13].forEach((at) => k.noise({ type: 'bandpass', from: 700, to: 300, at, long: 0.08, vol: 0.8 }));
+    k.tone({ from: 240, to: 70, at: 0.3, long: 0.22, vol: 0.7 });
+  },
+  sneeze: (k) => {
+    k.tone({ wave: 'sawtooth', from: 260, to: 520, long: 0.18, vol: 0.4, mouth: 900 });
+    k.noise({ from: 5200, to: 260, at: 0.18, long: 0.8, vol: 1 });
+    k.tone({ from: 190, to: 40, at: 0.18, long: 0.6, vol: 0.9 });
+  },
+  snatch: (k) => {
+    k.tone({ from: 300, to: 900, long: 0.12, vol: 0.4 });
+    k.tone({ from: 260, to: 70, at: 0.2, long: 0.22, vol: 0.7 });
+  },
+  cold: (k) => k.tone({ wave: 'sawtooth', from: 95, to: 60, long: 0.9, vol: 0.7, attack: 0.1, mouth: 420, shake: [13, 14] }),
   rush: (k) => [523, 659, 784, 1047].forEach((from, i) => k.tone({ wave: 'square', from, at: i * 0.1, long: 0.16, vol: 0.28 })),
   last: (k) => [784, 523].forEach((from, i) => ting(k, from, i * 0.35, 0.5)),
   slice: (k) => k.noise({ type: 'highpass', from: 3000, to: 4500, long: 0.14, vol: 0.4 }),
@@ -171,6 +194,18 @@ const HOUSES = {
     compBar: '..x..x....x..x..', lowBar: '1.....5.1.....5.', kick: 'x.....x...x.....', snare: '....x.......x...', hat: '..x...x...x.x.x.',
     a: { chords: 'Am Am Em Am', tune: 'e5.4 g5.2 a5.2 g5.4 e5.4 | d5.2 e5.2 g5.4 e5.2 d5.2 a4.4 | b4.4 d5.2 e5.2 g5.4 e5.4 | d5.2 b4.2 a4.4 a4.6 -.2' },
     b: { chords: 'C G Am Em', tune: 'g5.2 a5.2 c6.4 a5.2 g5.2 e5.4 | d5.2 e5.2 g5.4 d5.4 b4.4 | a4.2 c5.2 e5.4 g5.2 e5.2 c5.4 | b4.2 e5.2 g5.4 e5.6 -.2' },
+  },
+  alm: {
+    bpm: 128, swing: 0.14, lead: 'accordion', second: 'chime', comp: 'guitar', low: 'tuba',
+    compBar: '..x...x...x...x.', lowBar: '1...5...1...5...', kick: 'x...x...x...x...', snare: '..x...x...x..xx.', hat: '..x...x...x...x.',
+    a: { chords: 'C G G C', tune: 'c5.2 e5.2 g5.4 e5.2 g5.2 c6.4 | b5.2 g5.2 d5.4 f5.4 d5.4 | g5.2 b5.2 d6.4 b5.2 g5.2 f5.4 | e5.2 g5.2 c6.4 c5.6 -.2' },
+    b: { chords: 'F C G C', tune: 'a5.4 c6.2 a5.2 f5.4 a5.4 | g5.2 c6.2 e6.4 c6.4 g5.4 | f5.2 d5.2 b4.2 d5.2 g5.4 f5.4 | e5.2 c5.2 g5.2 e5.2 c5.6 -.2' },
+  },
+  burg: {
+    bpm: 118, swing: 0.06, lead: 'fiddle', second: 'pluck', comp: 'pluck', low: 'bass',
+    compBar: 'x..x..x.x..x..x.', lowBar: '1.......5.......', kick: 'x.....x.x.......', snare: '....x.......x.x.', hat: 'x.x.x.x.x.x.x.x.', drone: 'drone', boom: 'x.......x.......',
+    a: { chords: 'Dm C Dm Am', tune: 'd5.4 a4.2 d5.2 e5.2 f5.2 e5.4 | c5.4 g4.2 c5.2 d5.2 e5.2 c5.4 | d5.2 f5.2 a5.4 g5.2 f5.2 e5.4 | d5.2 e5.2 c5.4 a4.6 -.2' },
+    b: { chords: 'F C Gm Dm', tune: 'a5.4 f5.2 a5.2 c6.4 a5.4 | g5.4 e5.2 g5.2 c5.4 e5.4 | d5.2 g5.2 a#5.4 a5.2 g5.2 f5.4 | e5.2 f5.2 e5.2 c5.2 d5.6 -.2' },
   },
   // Everybody knows how it begins; after that they dance.
   hochzeit: {

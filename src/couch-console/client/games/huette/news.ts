@@ -1,7 +1,7 @@
 import { GUESTS, PAYS } from './guests.ts';
 import { CHECKS } from './nights.ts';
 import { FOOD, HEAT, PARTS, partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
-import { isPlate, nameOf, state, type Item, type Player, type Shift } from './sim.ts';
+import { EMBER, isPlate, nameOf, state, type Item, type Player, type Shift } from './sim.ts';
 import type { Form, News } from './view.ts';
 
 // What a phone tells its player. No DOM in here.
@@ -32,6 +32,7 @@ const cooking = (t: Shift) => t.tickets.map((k) => ({ table: k.table, dish: t.me
 
 function floor(t: Shift, p: Player) {
   const out: { table: number | null; what: string; hot: boolean }[] = [];
+  if (t.door().mad > 0) out.push({ table: null, what: 'Eingang freischaufeln', hot: true });
   if (t.has(p, 'service')) {
     const food = t.stations.filter((s) => s.kind === 'hatch' && s.item).length;
     // Those at the belt help themselves.
@@ -59,7 +60,7 @@ function floor(t: Shift, p: Player) {
 }
 export function news(t: Shift, p: Player): News[] {
   const out: News[] = [];
-  if (t.has(p, 'prep')) out.push({ k: 'buy', list: shopping(t) });
+  if (t.has(p, 'prep')) out.push({ k: 'buy', list: [...(t.hearth?.kind === 'firebox' && t.ember < 0.5 && !items(t).some((i) => i.k === 'holz') ? [{ food: 'holz' as const, n: 1 }] : []), ...shopping(t)] });
   if (t.has(p, 'cook')) out.push({ k: 'cook', list: cooking(t) });
   if (t.has(p, 'service') || t.has(p, 'till')) out.push({ k: 'floor', list: floor(t, p) });
   return out;
@@ -85,8 +86,12 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   if (t.ceiling.some((c) => c.t < 1.8 && Math.hypot(c.x - p.x, c.z - p.z) < 1.4)) return say('Teig von oben! Weg da!', true);
   if (t.bull && Math.abs(t.bull.z - p.z) < 1.3 && !kitchen) return say('Rosi kommt! Weg da!', true);
   if (kitchen && t.stations.some((s) => s.fire)) return say('Es brennt! Löschen!', true);
-  if (kitchen && t.stations.some((s) => s.mad > 0 && s.kind !== 'fuse')) return say(t.belt.length ? 'Das Band spinnt! Zum roten Motor!' : 'Der Spieß dreht durch! Festhalten!', true);
+  if (kitchen && t.stations.some((s) => s.mad > 0 && s.kind !== 'fuse' && s.kind !== 'door')) return say(t.belt.length ? 'Das Band spinnt! Zum roten Motor!' : 'Der Spieß dreht durch! Festhalten!', true);
   if (t.bend && t.bend.t < 4.9) return say(t.own.has('matten') ? 'Kurve! Die Matten halten alles.' : kitchen ? 'Kurve! Nimm mit, was herumliegt!' : 'Kurve! Gegenhalten!', true);
+  if (t.rumble !== null && !kitchen) return say('Lawine! Weg vom Eingang!', true);
+  if (t.tickle !== null && kitchen) return say('Der Drache muss niesen! Raus aus den roten Kreisen!', true);
+  if (t.door().mad > 0 && !kitchen && !p.item && !p.lead) return say('Der Eingang ist zu! An der Tür schaufeln!', true);
+  if (t.hearth && kitchen && !p.item && t.ember < EMBER.low) return say(t.hearth.kind === 'dragon' ? 'Der Drache hat Hunger! Bring ihm irgendetwas.' : 'Der Ofen geht aus! Holz nachlegen!', true);
   if (p.lead) {
     const n = p.lead.guests.length;
     const s = t.tableFor(p.lead);
@@ -110,6 +115,8 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   }
   const s = state(i);
   const f = FOOD[i.k as Food];
+  if (i.k === 'holz') return say(t.ember < 0.9 ? 'Ab in den Ofen damit.' : 'Der Ofen ist noch voll. Leg es so lange ab.');
+  if (s === 'black' && t.hearth?.kind === 'dragon') return say('Verbrannt? Der Drache liebt das.');
   if (s === 'black') return say('In den Müll damit. Niemand hat etwas gesehen.');
   if (s === 'raw') return say(i.k === 'teig' ? 'Erst aufs Brett, dann zweimal hochwerfen.' : `Erst aufs Brett: ${f.cut!.toLowerCase()}.`);
   if (i.k === 'teig' && s === 'cut') {

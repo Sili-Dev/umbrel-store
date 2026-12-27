@@ -19,7 +19,7 @@ export const PERKS = Object.keys(SHOP) as Perk[];
 
 /** In this order the places open, and with so many stars altogether. */
 export const PATH: { id: MenuId; stars: number }[] = [
-  { id: 'doener', stars: 0 }, { id: 'pizza', stars: 3 }, { id: 'steak', stars: 7 }, { id: 'truck', stars: 11 }, { id: 'sushi', stars: 16 },
+  { id: 'doener', stars: 0 }, { id: 'pizza', stars: 3 }, { id: 'steak', stars: 7 }, { id: 'truck', stars: 11 }, { id: 'sushi', stars: 16 }, { id: 'alm', stars: 22 }, { id: 'burg', stars: 30 },
 ];
 const RANKS: [number, string][] = [[0, 'Tellerwäscher'], [3, 'Frittenfürsten'], [7, 'Pfannenprofis'], [11, 'Herdhelden'], [16, 'Küchenkönige'], [22, 'Gastro-Imperium'], [30, 'Legenden mit Schürze']];
 

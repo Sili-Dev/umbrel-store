@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ball, box, hoop, limb, melt, put, rod, turned } from '../kutter/parts.ts';
+import { ball, box, hoop, limb, melt, put, rod, tube, turned } from '../kutter/parts.ts';
 import { P } from './food.ts';
 import type { GuestKind } from './guests.ts';
 
@@ -170,4 +170,56 @@ export function bullModel() {
   ball(0.06, dark, -0.24, -0.34, 0, tail);
   melt(group);
   return { group, up, head, legs, tail };
+}
+
+/** Heats the castle kitchen. His head lies on the hearth and looks at the crew; the rest of him did not fit in. Stands on the floor of the hearth. */
+export function dragonModel(top: number) {
+  const group = new THREE.Group();
+  const [skin, dark, belly, horn, white, ink] = [P('#4aa85a', 0.55), P('#2f7a44', 0.6), P('#ffe08a', 0.7), P('#fff0d0', 0.4), P('#ffffff', 0.3), P('#17131c')];
+  // Outside, behind the wall
+  const back = limb(group, 0, 0, -2.5);
+  ball(1, skin, 0, 0.75, 0, back, 1.7, 1, 0.95);
+  for (let i = 0; i < 6; i++) put(new THREE.ConeGeometry(0.2, 0.42, 4), P('#ff9a3c'), -1.3 + i * 0.52, 1.62 + Math.sin(i * 0.63) * 0.22, 0, back);
+  const wings = [-1, 1].map((s) => {
+    const w = limb(group, s * 0.9, 1.6, -2.2);
+    const f = new THREE.Shape();
+    f.moveTo(0, 0);
+    f.lineTo(s * 1.1, 1.15);
+    f.quadraticCurveTo(s * 1.7, 0.95, s * 2.4, 0.5);
+    f.quadraticCurveTo(s * 1.9, 0.45, s * 1.75, 0.05);
+    f.quadraticCurveTo(s * 1.35, 0.25, s * 1.05, -0.15);
+    f.quadraticCurveTo(s * 0.6, 0.1, 0, -0.2);
+    put(new THREE.ExtrudeGeometry(f, { depth: 0.05, bevelEnabled: false }), P('#ffb35a', 0.8), 0, 0, 0, w);
+    tube([new THREE.Vector3(0, 0, 0.03), new THREE.Vector3(s * 0.6, 0.7, 0.03), new THREE.Vector3(s * 1.1, 1.15, 0.03), new THREE.Vector3(s * 2.4, 0.5, 0.03)], 0.06, dark, w);
+    return w;
+  });
+  tube([new THREE.Vector3(0, 0.9, -2.1), new THREE.Vector3(0, 1.95, -1.5), new THREE.Vector3(0, 2.05, -0.9), new THREE.Vector3(0, 1.45, -0.42)], 0.3, skin, group);
+  for (let i = 0; i < 3; i++) put(new THREE.ConeGeometry(0.12, 0.26, 4), P('#ff9a3c'), 0, 2.37 - i * 0.05, -1.55 + i * 0.36, group);
+  const head = limb(group, 0, top + 0.5, -0.3);
+  ball(0.4, skin, 0, 0.1, 0, head, 1.05, 0.9, 1);
+  ball(0.3, skin, 0, -0.03, 0.42, head, 1.12, 0.62, 1.05);
+  for (const s of [-1, 1]) {
+    ball(0.09, dark, s * 0.15, 0.1, 0.64, head, 1, 0.8, 1);
+    ball(0.045, ink, s * 0.15, 0.12, 0.71, head);
+    const h = put(new THREE.ConeGeometry(0.085, 0.42, 10), horn, s * 0.24, 0.52, -0.12, head);
+    h.rotation.set(-0.4, 0, -s * 0.35);
+    put(new THREE.ConeGeometry(0.13, 0.4, 4), P('#ff9a3c'), s * 0.5, 0.1, -0.08, head).rotation.z = -s * 1.3;
+  }
+  const eyes = limb(head, 0, 0.3, 0.24);
+  for (const s of [-1, 1]) {
+    ball(0.135, white, s * 0.18, 0, 0, eyes);
+    ball(0.065, ink, s * 0.165, 0.01, 0.1, eyes, 0.7, 1.2, 0.7);
+  }
+  /** Turned down when he is hungry. */
+  const lids = limb(head, 0, 0.33, 0.24);
+  for (const s of [-1, 1]) put(new THREE.SphereGeometry(0.15, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), dark, s * 0.18, 0, 0, lids);
+  const jaw = limb(head, 0, -0.14, 0.1);
+  ball(0.27, belly, 0, -0.03, 0.3, jaw, 1.1, 0.36, 1.05);
+  for (const s of [-1, 1]) put(new THREE.ConeGeometry(0.04, 0.11, 6), white, s * 0.2, 0.09, 0.5, jaw);
+  // Table manners.
+  const bib = put(new THREE.CircleGeometry(0.27, 20), P('#fffaf0', 0.9), 0, -0.36, 0.3, head);
+  bib.rotation.x = -0.35;
+  put(new THREE.CircleGeometry(0.08, 14), P('#e8392a'), 0, -0.36, 0.315, head).rotation.x = -0.35;
+  melt(group);
+  return { group, head, eyes, lids, jaw, wings, back };
 }

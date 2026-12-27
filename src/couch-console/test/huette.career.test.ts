@@ -4,6 +4,7 @@ import { MENUS } from '../client/games/huette/menu.ts';
 import { fitted, PLACES } from '../client/games/huette/places.ts';
 import { DISHES, DT, partOf, REST, Shift, type Extras, type Item, type Role, type Station } from '../client/games/huette/sim.ts';
 import { hint, news } from '../client/games/huette/news.ts';
+import { helpers, obey } from '../client/games/huette/bots.ts';
 import { evening, seeded, who } from './huette.play.ts';
 
 const at = (id: string) => PLACES.findIndex((p) => p.id === id);
@@ -21,7 +22,7 @@ const full = (t: Shift, on: Item['on']): Item => {
 describe('the career', () => {
   test('starts with one place, and stars open the next', () => {
     let c = fresh();
-    expect(PATH.map((p) => isOpen(c, p.id))).toEqual([true, false, false, false, false]);
+    expect(PATH.map((p) => isOpen(c, p.id))).toEqual(PATH.map((_, i) => !i));
     expect(PATH.map((p) => p.id).sort()).toEqual(PLACES.map((p) => p.id).sort());
     let e = earn(c, 'doener', 2, 20_000);
     expect(e.opened).toBeNull();
@@ -30,7 +31,7 @@ describe('the career', () => {
     c = e.career;
     expect(c).toMatchObject({ nights: 2, stars: 3, money: 32_345 + 3 * BONUS, at: { doener: { won: 2, best: 2 } } });
     expect(ahead(c)?.id).toBe('steak');
-    expect(ahead({ ...c, stars: 16 })).toBeNull();
+    expect(ahead({ ...c, stars: 30 })).toBeNull();
     expect(rankOf(c)).not.toBe(rankOf(fresh()));
   });
   test('guests come quicker after good evenings, but not after bad ones, and not without end', () => {
@@ -241,9 +242,158 @@ describe('the truck', () => {
   });
 });
 
+/** A player right in front of a station, looking at it. */
+const before = (t: Shift, i: number, s: Station, dz: number) => Object.assign(t.players[i]!, { x: s.x, z: s.z + dz, heading: Math.atan2(-dz, 0) });
+const tap = (t: Shift, i: number) => t.step(DT, t.players.map((_, k) => (k === i ? { ...REST, mainTap: true } : REST)));
+
+describe('the mountain hut', () => {
+  test('the stove goes out, and then nothing gets done until somebody brings wood', () => {
+    const t = shift('alm');
+    quiet(t);
+    const pot = t.stations.find((s) => s.heat === 'pot')!;
+    const cooked = (ember: number) => {
+      pot.item = t.make('spaetzle');
+      t.ember = ember;
+      run(t, 2);
+      return pot.item.heat;
+    };
+    const well = cooked(1);
+    expect(cooked(0.1)).toBeLessThan(well * 0.6);
+    expect(cooked(0)).toBeLessThan(well * 0.2);
+    pot.item = null;
+    const p = before(t, 0, t.hearth!, 1);
+    expect(hint(t, p)).toMatchObject({ hint: expect.stringContaining('Holz'), loud: true });
+    p.item = t.make('salat');
+    expect(t.offer(p).main).not.toBe('Nachlegen');
+    p.item = t.make('holz');
+    expect(partOf(p.item)).toBeNull();
+    expect(t.offer(p).main).toBe('Nachlegen');
+    tap(t, 0);
+    expect(p.item).toBeNull();
+    expect(t.ember).toBeCloseTo(0.5, 1);
+    t.ember = 1;
+    p.item = t.make('holz');
+    expect(t.offer(p).main).not.toBe('Nachlegen');
+  });
+  test('after a warning an avalanche shuts the door; whoever waited comes in when it is shovelled away', () => {
+    const t = shift('alm');
+    quiet(t);
+    const door = t.door();
+    const p = t.players[1]!;
+    Object.assign(p, { x: door.x + 1, z: door.z, heading: Math.PI });
+    upset(t);
+    run(t, 2.5);
+    expect([door.mad > 0, p.down > 0]).toEqual([false, false]);
+    expect(hint(t, p).loud).toBe(true);
+    run(t, 0.6);
+    expect([door.mad > 0, p.down > 0]).toEqual([true, true]);
+    const count = () => t.groups.length;
+    t.groups = [];
+    (t as unknown as { next: number }).next = 1;
+    run(t, 30);
+    expect(count()).toBe(0);
+    Object.assign(p, { x: door.x + 1, z: door.z, heading: Math.PI, down: 0, item: null });
+    expect(t.offer(p).second).toBe('Schaufeln');
+    run(t, 5, 1);
+    expect([door.mad, p.stats.dug]).toEqual([0, 1]);
+    run(t, 5);
+    expect(count()).toBeGreaterThan(1);
+  });
+  test('if nobody shovels it melts, and those who want to go home wait inside', () => {
+    const t = shift('alm');
+    quiet(t);
+    run(t, 6);
+    const g = t.groups[0]!;
+    t.groups = [g];
+    Object.assign(g, { state: 'leave', t: 0 });
+    (t as unknown as { next: number }).next = 1e6;
+    for (const [i, x] of g.guests.entries()) Object.assign(x, { x: 6 + i * 0.4, z: t.door().z });
+    t.door().mad = 25;
+    run(t, 24);
+    expect(t.groups).toContain(g);
+    run(t, 12);
+    expect(t.door().mad).toBe(0);
+    expect(t.groups).not.toContain(g);
+  });
+});
+
+test('two computers that meet at the stove get past each other', () => {
+  const rng = seeded(3);
+  const t = new Shift(PLACES[at('alm')]!, ([['prep'], ['cook'], ['service'], ['till']] as Role[][]).map((roles, i) => ({ who: who(i), roles, bot: true })), rng);
+  const minds = helpers(rng);
+  quiet(t);
+  while (!t.tickets.length) {
+    const deeds = minds(t);
+    for (const p of t.players) obey(t, p, deeds.get(p.who.id)?.form);
+    t.step(DT, t.players.map((p) => deeds.get(p.who.id)?.input ?? REST));
+  }
+  const k = t.tickets[0]!;
+  t.tickets = [Object.assign(k, { order: { dish: 3, wish: null, level: null }, parts: ['schmarrn', 'puder'] })];
+  k.group.guests[k.guest]!.order = k.order;
+  for (const s of t.stations) if (s.item && s.item.k !== 'teller') s.item = null;
+  // One brings wood and wants to the left, the other one wants sugar and to the right.
+  Object.assign(t.players[0]!, { x: 11.5, z: 6.85, item: t.make('holz') });
+  Object.assign(t.players[1]!, { x: 10.9, z: 6.85, item: full(t, ['schmarrn']) });
+  t.ember = 0.3;
+  for (let i = 0; i < 8 / DT; i++) t.step(DT, t.players.map((p) => minds(t).get(p.who.id)?.input ?? REST));
+  expect(t.players[0]!.stats.fed).toBe(1);
+  expect(t.players[1]!.x).not.toBeCloseTo(10.9, 0);
+});
+
+describe('the castle', () => {
+  test('the dragon eats everything but plates, and burnt things fill him most', () => {
+    const t = shift('burg');
+    quiet(t);
+    const p = before(t, 0, t.hearth!, 1);
+    const fed = (burnt: boolean) => {
+      t.ember = 0.2;
+      p.item = t.make('keule');
+      if (burnt) p.item.heat = 99;
+      expect(t.offer(p).main).toBe('Füttern');
+      tap(t, 0);
+      expect(p.item).toBeNull();
+      return t.ember;
+    };
+    expect(fed(true)).toBeGreaterThan(fed(false) + 0.1);
+    expect(t.tickle).toBeNull();
+    t.ember = 0.1;
+    p.item = full(t, ['fladen']);
+    expect(t.offer(p).main).not.toBe('Füttern');
+    expect(t.plates()).toBe(DISHES);
+  });
+  test('too much and he sneezes: whoever stands in front falls, and a pan burns', () => {
+    const t = shift('burg');
+    quiet(t);
+    const p = before(t, 0, t.hearth!, 1);
+    Object.assign(t.players[1]!, { x: 2, z: 9 });
+    const pan = t.stations.find((s) => s.heat === 'grill')!;
+    pan.item = t.make('keule');
+    p.item = t.make('kaese');
+    expect(t.offer(p).main).toBe('Zu viel?');
+    tap(t, 0);
+    expect(hint(t, p)).toMatchObject({ hint: expect.stringContaining('niesen'), loud: true });
+    run(t, 2.6);
+    expect([p.down > 0, pan.fire]).toEqual([false, false]);
+    run(t, 0.4);
+    expect([p.down > 0, pan.fire, t.tickle, t.players[1]!.down > 0]).toEqual([true, true, null, false]);
+  });
+  test('hungry he helps himself, but never to a plate', () => {
+    const t = shift('burg');
+    quiet(t);
+    const [a, b] = t.stations.filter((s) => s.kind === 'counter');
+    a!.item = t.make('ruebe');
+    b!.item = full(t, []);
+    t.ember = 0.1;
+    upset(t);
+    t.step(DT, [REST, REST]);
+    expect([a!.item, b!.item?.k, t.tickle]).toEqual([null, 'teller', null]);
+    expect(t.ember).toBeGreaterThan(0.3);
+  });
+});
+
 test('every new thing can become part of a dish', () => {
   const t = shift('sushi');
-  for (const m of [MENUS.truck, MENUS.sushi]) for (const f of m.food) {
+  for (const m of [MENUS.truck, MENUS.sushi, MENUS.alm, MENUS.burg]) for (const f of m.food.filter((x) => x !== 'holz')) {
     const i = t.make(f);
     i.cut = true;
     i.heat = 8;

@@ -66,3 +66,12 @@ A special evening has to be recognised at first sight, from the sofa. So each ha
 The mishaps of the place come less often on such evenings. In a career every third evening is special, beginning with the third, in a fixed order; it is announced in the lobby before it. In a single shift the leader chooses, and may take a surprise.
 
 Every shift has one of nine goals. It pays 30 € if the evening is worth a star at all, or doing nothing would be the best way to break nothing. Goals that need more grow with the crew. One about the critic makes sure that a critic comes.
+
+## Two more places: a mountain hut and a castle (0.22.0)
+
+Each place needs a mishap that asks for something new from the crew, so these two were taken from six ideas. A space station and a leaking boat were left out because things slide about there as in the truck; a ghost house and a beach bar can still come.
+
+- Both have a fire of their own that has to be looked after all evening: a bar above it, 0 to 1. Below a quarter everything cooks slowly, at nothing hardly at all. A power cut does not matter to it.
+- Berghütte „Zur letzten Lawine“, 22 stars: the stove eats wood, which the preparation fetches from the other end of the kitchen. After a warning an avalanche closes the entrance and knocks over whoever stands there. Nobody comes or goes until it is shovelled away (it also melts, slowly); then everybody who waited outside comes at once.
+- Burgschänke „Zum satten Drachen“, 30 stars: a dragon heats grill and pots. He eats anything from the kitchen, burnt things fill him most. Fed too much he sneezes: red circles, then whoever stands there falls and a pan is on fire. Now and then he sneezes anyway, or, if he is hungry, takes what lies about. The dining room goes around the kitchen on three sides.
+- Computers fetch wood, feed him before he is hungry, never too much, and shovel.
