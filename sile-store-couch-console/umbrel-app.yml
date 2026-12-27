@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.25.0"
+version: "0.26.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -41,6 +41,14 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Volle Hütte has a tutorial: the practice evening, next to the single shift and
+  the career. Alone or with up to eight players, everybody learns their own job
+  in the kebab shop. The phone says step by step what to do and which button to
+  press, an arrow on the big screen shows where, and a step counts once it was
+  really done. There is no clock, nothing goes wrong, and guests are patient.
+
+
+  New in 0.25.0:
   Volle Hütte: the bar gets rowdy. The menu now has drinks with and without
   alcohol, and guests who have had a few order another round, slur their orders,
   sway and tip better. Sooner or later two of them start a brawl. Calm them down

@@ -5,7 +5,7 @@ import { DT, isPlate, partOf, ready, REST, state, type Group, type Input, type I
 /** What a computer does in one step: buttons and stick like a phone, and what a phone sends from its forms. */
 export interface Deed { input: Input; form?: { t: 'order'; d: unknown } | { t: 'change'; cents: number } | { t: 'check'; ok: boolean } }
 /** Go there, then press. */
-interface Plan { at: Station; press: 'main' | 'second'; hold?: boolean; /** From behind the counter. */ inside?: boolean }
+export interface Plan { at: Station; press: 'main' | 'second'; hold?: boolean; /** From behind the counter. */ inside?: boolean }
 interface Memory { wait: number; think: number; stuck: number; x: number; z: number; dodge: number; side: number }
 
 const TOPS: Part[] = ['tomate', 'kaese', 'salami', 'pilze', 'ananas'];
@@ -348,9 +348,24 @@ export function helpers(rng: () => number = Math.random) {
     const far = (x: Player) => t.way(x, k.x, k.z, false).left;
     return t.players.some((x) => x !== p && x.bot && can(x) && far(x) < far(p)) ? null : k;
   }
-  function deed(t: Shift, p: Player): Deed {
+  function memory(p: Player) {
     let m = minds.get(p.who.id);
     if (!m) minds.set(p.who.id, (m = { wait: 0, think: 0, stuck: 0, x: p.x, z: p.z, dodge: 0, side: 1 }));
+    return m;
+  }
+  /** What makes the most sense now, for a computer or for a person who asks. */
+  function choose(t: Shift, p: Player): Plan | null {
+    // Dirty plates and plates with food know where they belong; the rest goes by rank.
+    let plan: Plan | null = null;
+    // Before it burns.
+    if (t.has(p, 'cook') && t.has(p, 'service') && !p.lead && t.stations.some((x) => x.fire || (x.kind === 'heat' && x.item && x.item.heat > HEAT[x.heat!].done))) plan = cook(t, p);
+    for (const r of RANK) if (!plan && does(t, p, r) && allowed(p, r)) plan = JOBS[r](t, p);
+    // Took over with something in the hands that is not its share: that has to go first.
+    if (!plan && (p.item || p.lead)) for (const r of RANK) if (!plan && t.has(p, r) && allowed(p, r)) plan = JOBS[r](t, p);
+    return plan;
+  }
+  function deed(t: Shift, p: Player): Deed {
+    const m = memory(p);
     m.wait -= DT;
     if (p.down > 0) return { input: REST };
     if (p.mode) {
@@ -363,13 +378,7 @@ export function helpers(rng: () => number = Math.random) {
       return p.mode.k === 'order' ? { input: REST, form: { t: 'order', d: g.guests[p.mode.guest]!.order } } : { input: REST, form: { t: 'change', cents: g.given - g.bill } };
     }
     m.think = 0;
-    // Dirty plates and plates with food know where they belong; the rest goes by rank.
-    let plan: Plan | null = null;
-    // Before it burns.
-    if (t.has(p, 'cook') && t.has(p, 'service') && !p.lead && t.stations.some((x) => x.fire || (x.kind === 'heat' && x.item && x.item.heat > HEAT[x.heat!].done))) plan = cook(t, p);
-    for (const r of RANK) if (!plan && does(t, p, r) && allowed(p, r)) plan = JOBS[r](t, p);
-    // Took over with something in the hands that is not its share: that has to go first.
-    if (!plan && (p.item || p.lead)) for (const r of RANK) if (!plan && t.has(p, r) && allowed(p, r)) plan = JOBS[r](t, p);
+    const plan = choose(t, p);
     const out = t.floorAt(p.x, p.z) === 2;
     /** Is a child about to run into them on the way there? Then they wait until it has turned around. */
     const child = (x: number, z: number) => out && !!t.party && !t.party.end && t.party.kids.some((k) => {
@@ -396,7 +405,10 @@ export function helpers(rng: () => number = Math.random) {
       const w = t.way(p, guest.x, guest.z, false);
       return { input: { ...REST, x: w.x * 0.92, z: w.z * 0.92 } };
     }
-    if (!plan) return { input: REST };
+    return plan ? carryOut(t, p, m, plan, child) : { input: REST };
+  }
+  /** Goes there and presses. */
+  function carryOut(t: Shift, p: Player, m: Memory, plan: Plan, child: (x: number, z: number) => boolean): Deed {
     const s = plan.at;
     const to = reach(t, p, s, plan.inside);
     if (to.left > 900) return { input: REST };
@@ -441,7 +453,15 @@ export function helpers(rng: () => number = Math.random) {
     return r === 'prep' || r === 'cook';
   }
 
-  return (t: Shift): Map<number, Deed> => new Map(t.players.filter((p) => p.bot).map((p) => [p.who.id, deed(t, p)]));
+  return Object.assign((t: Shift): Map<number, Deed> => new Map(t.players.filter((p) => p.bot).map((p) => [p.who.id, deed(t, p)])), {
+    choose,
+    /** Does what somebody was told, for the tests. */
+    follow(t: Shift, p: Player, plan: Plan) {
+      const m = memory(p);
+      m.wait -= DT;
+      return carryOut(t, p, m, plan, () => false).input;
+    },
+  });
 }
 /** Does what a computer or a phone has decided. */
 export function obey(t: Shift, p: Player, form: Deed['form']) {

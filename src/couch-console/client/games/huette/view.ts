@@ -21,8 +21,9 @@ export type Form =
 export interface Journey { nights: number; stars: number; money: number; rank: string; own: Perk[]; open: boolean[]; best: number[]; need: { stars: number; place: string } | null; more: boolean }
 /** What a phone shows. */
 export type HuetteView =
-  | { phase: 'lobby'; char: number; split: Split; job: Job; place: number; crew: Partial<Record<Job, string[]>>; bots: BotsView; career: Journey | null; /** What is on tonight, as far as they may know. */ night: NightId | null; tonight: Tonight; goal: string }
-  | { phase: 'play'; char: number; place: MenuId; job: string; offer: Offer; hands: string | null; hint: string; loud: boolean; news: News[]; form: Form | null }
+  | { phase: 'lobby'; char: number; split: Split; job: Job; place: number; crew: Partial<Record<Job, string[]>>; bots: BotsView; career: Journey | null; /** What is on tonight, as far as they may know. */ night: NightId | null; tonight: Tonight; goal: string; practice: boolean }
+  | { phase: 'play'; char: number; place: MenuId; job: string; offer: Offer; hands: string | null; hint: string; loud: boolean; news: News[]; form: Form | null; /** Only when practising: the one thing to do now. */ lesson: { name: string; how: string; wait: boolean; done: number; of: number } | null }
+  | { phase: 'ready'; char: number }
   | { phase: 'results'; char: number; stars: number; money: number; award: Award | null; goal: { text: string; won: boolean } | null; /** `shop`: something can be paid. */ career: { opened: string | null; shop: boolean } | null }
   | { phase: 'shop'; char: number; money: number; offers: { id: Perk; can: boolean; votes: number }[]; save: number; mine: Vote | null; open: number; bought: string | null };
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
