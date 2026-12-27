@@ -22,6 +22,38 @@ const press = async (p: Page, what: string) => {
   await p.locator(what).dispatchEvent('pointerup', { pointerId: 7 });
 };
 
+/** Walks to a table that wants to order, as a person does: the phone says which, the big screen shows where. However slow the pictures come. */
+async function toTable(host: Page, p: Page, name: string) {
+  const stick = (await p.locator('.stick').boundingBox())!;
+  const [x, y] = [stick.x + stick.width / 2, stick.y + stick.height / 2];
+  const middle = async (what: ReturnType<Page['locator']>) => {
+    const b = (await what.boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2] as const;
+  };
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  let [was, stuck, side] = [[0, 0] as readonly [number, number], 0, 1];
+  try {
+    await expect(async () => {
+      if ((await p.locator('.hop').textContent()) === 'Bestellung') return;
+      const no = await p.locator('.news span', { hasText: 'will bestellen' }).first().locator('b').textContent({ timeout: 1000 });
+      const me = await middle(host.locator('.name', { hasText: name }));
+      const to = await middle(host.locator('.arena .no').getByText(no!.replace(/\D/g, ''), { exact: true }));
+      const [dx, dy] = [to[0] - me[0], to[1] - me[1]];
+      const far = Math.hypot(dx, dy) || 1;
+      // Something is in the way: around it, first on one side, then on the other.
+      stuck = Math.hypot(me[0] - was[0], me[1] - was[1]) < 1 ? stuck + 1 : Math.max(0, stuck - 1);
+      was = me;
+      if (stuck > 12) [stuck, side] = [6, -side];
+      const k = stuck > 4 ? side * 1.4 : 0;
+      await p.mouse.move(x + ((dx - dy * k) / far) * 50, y + ((dy + dx * k) / far) * 50);
+      throw new Error('not there yet');
+    }).toPass({ timeout: 120_000, intervals: [100] });
+  } finally {
+    await p.mouse.up();
+  }
+}
+
 test('two phones choose jobs, take an order and open the kitchen', async ({ browser }) => {
   test.setTimeout(240_000);
   const host = await openHost(browser);
@@ -72,18 +104,9 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   // The computer at the till seats somebody; then a table wants to order, and Anna looks for it.
   await expect(anna.locator('.news')).toContainText('will bestellen', { timeout: 90_000 });
   await shot(host, 'huette-play'); await shot(anna, 'phone-huette-service');
-  const hop = anna.locator('.hop');
-  const found = () => expect(hop).toHaveText('Bestellung', { timeout: 1_800 });
-  await expect(async () => {
-    for (const [dx, dy] of [[-50, 0], [0, -50], [50, 0], [0, 50], [50, 0], [0, -50], [-50, 0], [0, 50]] as const) {
-      const ok = await walk(anna, dx, dy, found).then(() => true, () => false);
-      if (!ok) continue;
-      await press(anna, '.hop');
-      await expect(anna.locator('.form.order')).toBeVisible({ timeout: 3_000 });
-      return;
-    }
-    throw new Error('no table found');
-  }).toPass({ timeout: 90_000 });
+  await toTable(host, anna, 'Anna');
+  await press(anna, '.hop');
+  await expect(anna.locator('.form.order')).toBeVisible();
   await expect(anna.getByRole('button', { name: 'An die Küche' })).toBeDisabled();
   await anna.getByRole('button', { name: 'Pommes', exact: true }).click();
   await anna.getByRole('button', { name: 'mit scharf' }).click();
