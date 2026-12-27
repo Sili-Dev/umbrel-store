@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.26.1"
+version: "0.27.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -41,6 +41,14 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Volle Hütte can be played without roles. Whoever leads the menu chooses "Alle
+  machen alles" on the phone, next to "2 Rollen" and "4 Rollen". Nobody has to
+  pick a job then: everybody may go everywhere and fetch, cook, serve and take
+  the money, whatever is needed. It works in all eight places, for a single
+  shift, in the career and on the practice evening.
+
+
+  New in 0.26.1:
   Volle Hütte: plates have a blue rim now, so they stand out from counters and tables.
 
 

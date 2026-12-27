@@ -17,9 +17,11 @@ const holds = (i: Item): Part[] => (i.k === 'teig' ? ['teig', ...i.on] : i.on);
 /** The computers of a crew. */
 /** A plate somebody could take from the stack. */
 const EMPTY: Item = { id: 1e9, k: 'teller', cut: false, heat: 0, on: [], n: 1 };
+/** Who does everything shares in this order: of three, one has the whole dining room and nobody has the door and the stove. */
+const SHARE: Role[] = ['till', 'cook', 'prep', 'service'];
 /** Computers with the same jobs share them, or they would all reach for the same plate. A computer beside a person does everything: it cannot know what they are up to. */
 function does(t: Shift, p: Player, r: Role) {
-  const i = p.roles.indexOf(r);
+  const i = (p.roles.length === SHARE.length ? SHARE : p.roles).indexOf(r);
   if (i < 0 || !p.bot) return i >= 0;
   const team = t.players.filter((x) => x.bot && x.roles.length === p.roles.length && x.roles.every((y) => p.roles.includes(y)));
   const n = Math.min(team.length, p.roles.length);
