@@ -125,6 +125,7 @@ export const BAR_JOBS: Record<Job, Text> = {
   till: { name: 'Security', about: 'Prüft Ausweise, bringt Klaus nach draußen und kämpft bei Schlägereien mit. Kalle steht daneben und guckt böse.', how: [IDS, FIGHT, OUT, ['Beruhigen', 'Bei wütenden Gästen den grünen Knopf halten.']] },
   kitchen: { name: 'Theke', about: 'Nimmt Bestellungen auf, zapft, mixt, serviert und spült. Weiß am Ende alles über alle.', how: [...DRINKS, ...PREP] },
   front: { name: 'Security und Gläser', about: 'Prüft Ausweise, räumt ab, kassiert, setzt Klaus vor die Tür und kämpft bei Schlägereien mit. Guckt dabei böse, aber herzlich.', how: [IDS, FIGHT, OUT, ...CLEAN] },
+  all: { name: 'Alles', about: 'Mixt, spült, räumt ab, kassiert und prüft Ausweise, was gerade anfällt. Steht immer auf der falschen Seite der Theke.', how: [...DRINKS, ...PREP, IDS, FIGHT, OUT, ...CLEAN] },
 };
 
 // ---- One more round

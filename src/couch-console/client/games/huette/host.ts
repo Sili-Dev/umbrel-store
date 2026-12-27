@@ -28,7 +28,7 @@ const MAX = 8;
 const RAIL = 14;
 const BOTS = ['Gustl', 'Moni', 'Detlef', 'Uschi', 'Ronny', 'Gerda', 'Fritz'];
 /** Who comes without a wish gets the first of these that is free. */
-const FIRST: Record<Split, Job[]> = { 2: ['kitchen', 'front'], 4: ['cook', 'service', 'prep', 'till'] };
+const FIRST: Record<Split, Job[]> = { 1: ['all'], 2: ['kitchen', 'front'], 4: ['cook', 'service', 'prep', 'till'] };
 const roomOf = (j: Job) => ROLE[JOB[j].roles[0]!].room;
 
 interface Pad { x: number; z: number; second: boolean; mainTaps: number; secondTaps: number }
@@ -124,13 +124,15 @@ export default function create(ctx: HostCtx): HostGame {
     if (c === undefined) chosen.set(id, (c = rarest(CHARS.map((_, i) => i), here().map((p) => chosen.get(p.id)))));
     return c;
   }
-  function jobOf(id: number) {
-    let j = jobs[split].get(id);
+  function jobOf(id: number): Job {
+    if (split === 1) return 'all';
+    const mine = jobs[split];
+    let j = mine.get(id);
     if (!j) {
       // Whoever chose a job with the other number of jobs stays on that side of the house.
       const was = jobs[split === 2 ? 4 : 2].get(id);
       const list = FIRST[split].filter((x) => !was || roomOf(x) === roomOf(was));
-      jobs[split].set(id, (j = rarest(list, here().map((p) => jobs[split].get(p.id)))));
+      mine.set(id, (j = rarest(list, here().map((p) => mine.get(p.id)))));
     }
     return j;
   }
@@ -142,7 +144,7 @@ export default function create(ctx: HostCtx): HostGame {
     const auto = SPLITS[split].length - new Set(people.map((p) => jobOf(p.id))).size;
     // A computer beside somebody who is learning would take the work away.
     const max = Math.min(MAX - people.length, mode === 'practice' ? auto : MAX);
-    return { want: bots, n: howMany(bots, { auto, min: 0, max }), min: 0, max, note: 'Auto heißt: Computer übernehmen, was niemand machen will. Ohne Computer bekommt ihr die freien Jobs dazu.' };
+    return { want: bots, n: howMany(bots, { auto, min: 0, max }), min: 0, max, note: split === 1 ? 'Alle machen alles, es bleibt also kein Job übrig. Auto heißt darum: ohne Computer.' : 'Auto heißt: Computer übernehmen, was niemand machen will. Ohne Computer bekommt ihr die freien Jobs dazu.' };
   }
   /** Everybody who will work, with their jobs. */
   function team() {
@@ -193,7 +195,7 @@ export default function create(ctx: HostCtx): HostGame {
       ...(night() ? [night() === 'zufall' ? h('p.tonight.zufall', null, h('b', null, 'Überraschung!'), 'Was heute los ist, seht ihr erst, wenn der Laden aufmacht.') : h(`p.tonight.${night()}` as 'p', null, h('b', null, `Heute: ${NIGHTS[night() as NightId].name}`), NIGHTS[night() as NightId].about)] : []),
       mode === 'practice' ? h('p.goal', null, signIcon('star'), h('b', null, 'Übungsabend'), 'ohne Uhr, ohne Pannen, mit sehr geduldigen Gästen')
         : h('p.goal', null, signIcon('star'), h('b', null, `Auftrag: ${inBar(place.id, goalText(goal(), t.length))}`), `bringt ${euro(PRIZE)}`),
-      h('p.how', null, 'Such dir auf dem Handy ein Tier und einen Job aus.', h('br'), `${boss?.name ?? 'Jemand'} startet.`, h('small', null, computers(botsView().n, 'hilft mit', 'helfen mit'))),
+      h('p.how', null, split === 1 ? 'Such dir auf dem Handy ein Tier aus. Alle machen alles.' : 'Such dir auf dem Handy ein Tier und einen Job aus.', h('br'), `${boss?.name ?? 'Jemand'} startet.`, h('small', null, computers(botsView().n, 'hilft mit', 'helfen mit'))),
     );
   }
 
@@ -518,8 +520,8 @@ export default function create(ctx: HostCtx): HostGame {
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
         if (m.t === 'char' && Number.isInteger(m.i) && CHARS[m.i as number]) chosen.set(id, m.i as number);
-        else if (m.t === 'job' && SPLITS[split].includes(m.j as Job)) jobs[split].set(id, m.j as Job);
-        else if (boss && m.t === 'split' && (m.n === 2 || m.n === 4)) split = m.n;
+        else if (m.t === 'job' && split !== 1 && SPLITS[split].includes(m.j as Job)) jobs[split].set(id, m.j as Job);
+        else if (boss && m.t === 'split' && (m.n === 1 || m.n === 2 || m.n === 4)) split = m.n;
         else if (boss && m.t === 'bots') bots = cleanBots(m.n) ?? bots;
         else if (boss && m.t === 'place' && Number.isInteger(m.i) && PLACES[m.i as number] && (mode === 'single' || isOpen(career, PLACES[m.i as number]!.id))) where = m.i as number;
         else if (boss && m.t === 'night' && mode === 'single' && (m.n === null || m.n === 'zufall' || NIGHT_IDS.includes(m.n as NightId))) tonight = m.n as Tonight;
@@ -594,7 +596,7 @@ export default function create(ctx: HostCtx): HostGame {
         if (shift.players.some((b) => b.who.id === p.id)) continue;
         // Whoever comes later relieves a computer, best the one with the wanted job, or helps where the fewest are.
         const spare = shift.players.filter((b) => b.who.id < 0 || !all.some((x) => x.id === b.who.id));
-        const wish = jobs[split].get(p.id);
+        const wish = split === 1 ? 'all' : jobs[split].get(p.id);
         const old = spare.find((b) => wish && b.roles[0] === JOB[wish].roles[0]) ?? spare.at(-1);
         if (old) shift.leave(old.who.id);
         else if (shift.players.length >= MAX) continue;
