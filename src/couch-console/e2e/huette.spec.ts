@@ -107,12 +107,12 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   await toTable(host, anna, 'Anna');
   await press(anna, '.hop');
   await expect(anna.locator('.form.order')).toBeVisible();
-  await expect(anna.getByRole('button', { name: 'An die Küche' })).toBeDisabled();
-  await anna.getByRole('button', { name: 'Pommes', exact: true }).click();
-  await anna.getByRole('button', { name: 'mit scharf' }).click();
+  // One tap on the dish is the whole order; what else was said comes along by itself.
+  await expect(anna.locator('.dishes button')).toHaveCount(3);
+  const dish = (await anna.locator('.form mark').first().textContent())!;
   await shot(anna, 'phone-huette-order');
-  await anna.getByRole('button', { name: 'An die Küche' }).click();
-  await expect(host.locator('.bons li').first()).toContainText('mit scharf');
+  await anna.locator('.dishes').getByRole('button', { name: dish, exact: true }).click();
+  await expect(host.locator('.bons li').first()).toBeVisible();
   await shot(host, 'huette-order');
 
   // Without Ben a computer goes on with the work, and nothing breaks.
@@ -298,7 +298,6 @@ async function learn(host: Page, p: Page, name: string, seen: (title: string) =>
     if (await p.locator('.page h1').count()) return;
     if (await p.locator('.form.order').count()) {
       await p.getByRole('button', { name: 'Döner', exact: true }).click({ timeout: 2000 }).catch(() => {});
-      await p.getByRole('button', { name: 'An die Küche' }).click({ timeout: 2000 }).catch(() => {});
     } else if (await p.locator('.form.cash').count()) {
       for (const c of ['2 €', '50 ct', 'Geben']) await p.getByRole('button', { name: c, exact: true }).click({ timeout: 2000 }).catch(() => {});
     } else {
@@ -370,4 +369,25 @@ test('somebody new learns the service and begins a real shift', async ({ browser
   await expect(host.locator('.desk')).toContainText('4:00');
   await expect(anna.locator('.lesson')).toBeHidden();
   await expect(anna.locator('.news').first()).toBeVisible();
+});
+
+test('in the bar one tap on the drink is the whole order', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna', true);
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.getByRole('button', { name: /klebrigen Theke/ }).click();
+  await anna.locator('.jobs').getByRole('button', { name: /^Theke/ }).click();
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(anna.locator('.news')).toContainText('will bestellen', { timeout: 120_000 });
+  await toTable(host, anna, 'Anna');
+  await press(anna, '.hop');
+  await expect(anna.locator('.dishes button')).toHaveCount(6);
+  const drink = (await anna.locator('.form mark').first().textContent())!;
+  await shot(anna, 'phone-huette-bar-order');
+  await anna.setViewportSize({ width: 412, height: 780 });
+  await shot(anna, 'phone-huette-bar-order-portrait');
+  await anna.locator('.dishes').getByRole('button', { name: drink, exact: true }).click();
+  await expect(host.locator('.bons li').first()).toContainText(drink);
 });

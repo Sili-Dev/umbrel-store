@@ -14,7 +14,7 @@ export type News =
   | { k: 'cook'; list: { table: number; dish: string; wish: string | null; parts: Part[]; late: boolean }[] }
   | { k: 'floor'; list: { table: number | null; what: string; hot: boolean }[] };
 export type Form =
-  | { k: 'order'; key: string; place: MenuId; table: number; who: string; text: string }
+  | { k: 'order'; key: string; place: MenuId; table: number; who: string; text: string; /** What matters in it, as it stands in the text. */ marks: string[] }
   | { k: 'cash'; key: string; who: string; text: string; due: number; given: number }
   | { k: 'check'; key: string; who: string; text: string; card: Pick<Pass, 'title' | 'name' | 'photo'> & { born: string; until: string | null }; face: Pass['face']; rule: string; today: string };
 /** How far the crew has come. `open` says for each place whether it may be chosen; `need` is what the next one costs. */

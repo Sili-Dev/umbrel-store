@@ -1,7 +1,7 @@
 import { DRUNK, drunkOf, inBar, rule, seatWord, slur, written } from './bar.ts';
 import { GUESTS, PAYS } from './guests.ts';
 import { CHECKS } from './nights.ts';
-import { FOOD, HEAT, isDrawn, PARTS, partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
+import { FOOD, HEAT, isDrawn, LEVELS, PARTS, partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
 import { EMBER, isPlate, nameOf, PARTY, state, type Item, type Player, type Shift } from './sim.ts';
 import type { Form, News } from './view.ts';
 
@@ -154,6 +154,11 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
 }
 export const hands = (t: Shift, p: Player) => t.carries(p) ? 'Geburtstagstorte' : p.item && nameOf(p.item);
 
+/** These words as they stand there, a capital at the beginning of a sentence or not. */
+const marksIn = (text: string, words: string[]) => words.flatMap((w) => {
+  const at = text.toLowerCase().indexOf(w.toLowerCase());
+  return at < 0 ? [] : [text.slice(at, at + w.length)];
+});
 const tight = (x: { drunk?: number }) => (drunkOf(x) ? `, ${DRUNK[drunkOf(x)]}` : '');
 export function form(t: Shift, p: Player): Form | null {
   const m = p.mode;
@@ -167,7 +172,10 @@ export function form(t: Shift, p: Player): Form | null {
     return { k: 'check', key: `k${g.id}/${g.seen}/${g.guests.length}`, who: of > 1 ? `${kind.name}, noch ${of}` : kind.name, text: says, card: { title, name, photo, born: written(born), until: until && written(until) }, face, rule: rule(child, t.today), today: written(t.today) };
   }
   const x = g.guests[m.guest]!;
-  return { k: 'order', key: `o${g.id}/${m.guest}/${t.ticketOf(g, m.guest) ? 1 : 0}`, place: t.place.id, table: g.table?.no ?? 0, who: (g.guests.length > 1 ? `${kind.name} ${m.guest + 1} von ${g.guests.length}` : kind.name) + tight(x), text: slur(`${kind.hello[x.look % kind.hello.length]} ${x.text}`, drunkOf(x)) };
+  const { dish, level, wish } = x.order;
+  const text = `${kind.hello[x.look % kind.hello.length]} ${x.text}`;
+  const marks = marksIn(text, [t.menu.dishes[dish]!.name, ...(level ? [LEVELS.find((l) => l.id === level)!.name] : []), ...(wish ? [WISHES[wish].name] : [])]);
+  return { k: 'order', key: `o${g.id}/${m.guest}/${t.ticketOf(g, m.guest) ? 1 : 0}`, place: t.place.id, table: g.table?.no ?? 0, who: (g.guests.length > 1 ? `${kind.name} ${m.guest + 1} von ${g.guests.length}` : kind.name) + tight(x), text: slur(text, drunkOf(x), marks), marks };
 }
 /** For the big screen: what is right is never shown there, only what was typed in. */
 export const rail = (t: Shift) => t.tickets.map((k) => ({ id: k.id, table: k.table, dish: t.menu.dishes[k.order.dish]!.name, parts: k.parts, add: k.order.wish ? partsOf(t.menu, k.order).find((p) => p === (WISHES[k.order.wish!] as { add?: Part }).add) ?? null : null, wish: k.order.wish && WISHES[k.order.wish].name, late: k.t > 75 ? 2 : k.t > 45 ? 1 : 0, fresh: k.fresh !== undefined && t.time - k.fresh < 6 }));

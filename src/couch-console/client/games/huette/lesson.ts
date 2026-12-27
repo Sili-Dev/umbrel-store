@@ -78,7 +78,7 @@ export function lesson(t: Shift, p: Player, minds: Pick<ReturnType<typeof helper
   const left = open(p);
   const of = drillsOf(p).length;
   const say = (drill: Drill | null, how: string, plan: Plan | null = null): Lesson => ({ drill: left.length ? drill : null, name: left.length && drill ? DRILLS[drill].name : 'Du kannst alles!', how: left.length || !plan ? how : `Hilf den anderen noch. ${how}`, plan, done: of - left.length, of });
-  if (p.mode?.k === 'order') return say('order', p.slip ? 'Nicht ganz! Lies noch einmal, was der Gast will, und tipp es genau so an.' : 'Nur du siehst, was der Gast will. Tipp es an und schick es an die Küche.');
+  if (p.mode?.k === 'order') return say('order', p.slip ? 'Nicht ganz! Lies noch einmal, was der Gast will, und tipp dieses Gericht an.' : 'Nur du siehst, was der Gast will. Tipp das Gericht an, fertig.');
   if (p.mode?.k === 'cash') {
     const { bill, given } = p.mode.group;
     return say('cash', `${p.slip ? 'Nicht ganz! „Noch mal“ fängt von vorn an. ' : ''}Was bekommt der Gast zurück? ${euro(given)} weniger ${euro(bill)}.`);

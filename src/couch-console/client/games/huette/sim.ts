@@ -1,4 +1,4 @@
-import { cleanOrder, FOOD, HEAT, LEVELS, menuOf, partsOf, price, wrong, type Food, type Heat, type Level, type Menu, type Order, type Part } from './menu.ts';
+import { cleanOrder, FOOD, HEAT, isSteak, LEVELS, menuOf, partsOf, price, wrong, type Food, type Heat, type Level, type Menu, type Order, type Part } from './menu.ts';
 import type { Perk } from './career.ts';
 import type { Drill } from './lesson.ts';
 import { BAR_JOBS, BRAWL, CAUGHT, CHEERS, dayOf, DOOR, drunkOf, FLIES, HICKS, INSULTED, KLAUS, PEACE, PUNCHES, ROUNDS, STARES, passFor, SINGS, type Day, type Pass } from './bar.ts';
@@ -1086,11 +1086,15 @@ export class Shift {
   /** What was typed in for the guest the player stands at. Nonsense changes nothing. */
   type(p: Player, d: unknown) {
     if (p.mode?.k !== 'order') return false;
-    const o = cleanOrder(this.menu, d);
-    if (!o) return false;
     const { group: g, guest } = p.mode;
     const x = g.guests[guest];
     if (!x || x.got || !g.table) return false;
+    // Only the dish is tapped; what they want with it is noted by itself, if it goes with that dish.
+    const dish = (d as { dish?: unknown } | null)?.dish;
+    const m = typeof dish === 'number' ? this.menu.dishes[dish] : null;
+    const level = m && isSteak(m) ? x.order.level ?? 'medium' : null;
+    const o = cleanOrder(this.menu, { dish, level, wish: x.order.wish }) ?? cleanOrder(this.menu, { dish, level });
+    if (!o) return false;
     const old = this.ticketOf(g, guest);
     const parts = partsOf(this.menu, o);
     // Otherwise the kitchen would cook it, and nobody would know why it comes back.

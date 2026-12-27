@@ -9,7 +9,7 @@ import { portrait } from '../wrestle/faces.ts';
 import { BAR_JOBS, inBar, seatWord } from './bar.ts';
 import { FACE, icon, mugshot, signIcon } from './icons.ts';
 import { SHOP } from './career.ts';
-import { euro, FOOD, isSteak, LEVELS, menuOf, WISHES, type Level, type WishId } from './menu.ts';
+import { euro, FOOD, menuOf } from './menu.ts';
 import { NIGHT_IDS, NIGHTS, type Tonight } from './nights.ts';
 import { PLACES } from './places.ts';
 import { JOB, SPLITS, type Job } from './sim.ts';
@@ -22,10 +22,10 @@ type Lobby = Extract<HuetteView, { phase: 'lobby' }>;
 const COINS = [2000, 1000, 500, 200, 100, 50];
 const HOW: Record<Job, [string, string][]> = {
   kitchen: [['Zutaten', 'Aus der Kiste nehmen, auf ein Brett legen, dann den grünen Knopf halten.'], ['Kochen', 'Was heiß werden muss, auf den Herd. Aber nicht vergessen, sonst brennt es!'], ['Anrichten', 'Teller nehmen, alles draufpacken und in die gelbe Durchreiche stellen.'], ['Spülen', 'An der Spüle den grünen Knopf halten. Ohne Teller kein Essen.']],
-  front: [['Hinsetzen', 'Gäste an der Tür abholen und an einen sauberen Tisch führen. Ab drei Personen muss es ein großer sein.'], ['Bestellung', 'Nur du hörst, was der Gast will. Tipp es genau so ein, die Küche glaubt dir alles.'], ['Servieren', 'Teller aus der Durchreiche zum richtigen Tisch bringen. Dreckige in die Klappe an der Wand.'], ['Kassieren', 'Wechselgeld ausrechnen. Und wer wütend ist, wird beruhigt.']],
+  front: [['Hinsetzen', 'Gäste an der Tür abholen und an einen sauberen Tisch führen. Ab drei Personen muss es ein großer sein.'], ['Bestellung', 'Nur du hörst, was der Gast will. Tipp das Gericht an, Extrawünsche werden von selbst notiert.'], ['Servieren', 'Teller aus der Durchreiche zum richtigen Tisch bringen. Dreckige in die Klappe an der Wand.'], ['Kassieren', 'Wechselgeld ausrechnen. Und wer wütend ist, wird beruhigt.']],
   prep: [['Zutaten', 'Vor einer Kiste nehmen, auf ein Brett legen, dann den grünen Knopf halten.'], ['Teig', 'Hochwerfen und im richtigen Moment fangen, zweimal. Sonst klebt er an der Decke.'], ['Spülen', 'An der Spüle den grünen Knopf halten. Ohne Teller kein Essen.']],
   cook: [['Bestellungen', 'Stehen auf deinem Handy und oben am Fernseher.'], ['Anrichten', 'Teller nehmen und alles draufpacken. Dann in die gelbe Durchreiche.'], ['Feuer', 'Was zu lange brät, brennt. Löschen: grünen Knopf halten.']],
-  service: [['Bestellung', 'Nur du hörst, was der Gast will. Tipp es genau so ein, die Küche glaubt dir alles.'], ['Servieren', 'Teller aus der Durchreiche holen und zum richtigen Tisch bringen.'], ['Abräumen', 'Dreckige Teller in die Klappe an der Wand werfen.']],
+  service: [['Bestellung', 'Nur du hörst, was der Gast will. Tipp das Gericht an, Extrawünsche werden von selbst notiert.'], ['Servieren', 'Teller aus der Durchreiche holen und zum richtigen Tisch bringen.'], ['Abräumen', 'Dreckige Teller in die Klappe an der Wand werfen.']],
   till: [['Hinsetzen', 'Gäste an der Tür abholen und an einen sauberen Tisch führen. Ab drei Personen muss es ein großer sein.'], ['Kassieren', 'Wechselgeld ausrechnen. Wer zu wenig gibt, bekommt Ärger.'], ['Beruhigen', 'Bei wütenden Gästen den grünen Knopf halten.']],
 };
 const SIGNS: Record<Job, () => SVGElement> = { kitchen: () => signIcon('fire'), front: () => signIcon('order'), prep: () => icon('zwiebel'), cook: () => signIcon('fire'), service: () => signIcon('order'), till: () => signIcon('pay') };
@@ -73,24 +73,36 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     return h('div.news.floor', null, n.list.length ? n.list.map((x) => h('span', { class: x.hot ? 'hot' : '' }, x.table ? h('b', null, `${seat} ${x.table}`) : null, x.what)) : h('b', null, 'Gerade ist alles gut.'));
   }
 
+  /** One tap on the dish, and that was it. */
   function order(f: Extract<Form, { k: 'order' }>) {
-    const menu = menuOf(f.place);
-    let [dish, wish, level]: [number | null, WishId | null, Level | null] = [null, null, null];
-    const go = h('button.slab.go', { onclick: () => ctx.send({ t: 'order', dish, wish, level }) }, f.place === 'bar' ? 'Mixen wir!' : 'An die Küche');
-    const box = h('div.options');
-    const pick = (label: string, on: boolean, tap: () => void) => h('button', { 'aria-pressed': String(on), onclick: () => (tap(), draw()) }, label);
-    const row = (name: string, list: HTMLElement[]) => h('div.opts', { role: 'group', 'aria-label': name }, list);
-    function draw() {
-      const d = dish === null ? null : menu.dishes[dish]!;
-      box.replaceChildren(
-        row(f.place === 'bar' ? 'Getränk' : 'Gericht', menu.dishes.map((x, i) => pick(x.name, dish === i, () => ([dish, wish, level] = [i, null, isSteak(x) ? level : null])))),
-        ...(d && isSteak(d) ? [row('Garstufe', LEVELS.map((l) => pick(l.name, level === l.id, () => (level = l.id))))] : []),
-        ...(d ? [row('Extrawunsch', [pick('ganz normal', wish === null, () => (wish = null)), ...d.wishes.map((w) => pick(WISHES[w].name, wish === w, () => (wish = w)))])] : []),
-      );
-      go.disabled = !d || (isSteak(d) && !level);
+    const bar = f.place === 'bar';
+    // What matters is highlighted; the marks follow each other in the text.
+    let left = f.text;
+    const said = f.marks.flatMap((w) => {
+      const at = left.indexOf(w);
+      if (at < 0) return [];
+      const before = left.slice(0, at);
+      left = left.slice(at + w.length);
+      return [before, h('mark', null, w)];
+    });
+    const buttons = menuOf(f.place).dishes.map((d, dish) => h('button', { onclick: () => {
+      ctx.send({ t: 'order', dish });
+      rest(1500);
+    } }, h('span', null, d.parts.map((p) => icon(p === 'steak' ? 'fleisch' : p))), h('b', null, d.name)));
+    // For a moment nothing can be tapped, or a double tap would order for the next guest as well.
+    let wake: ReturnType<typeof setTimeout> | undefined;
+    function rest(ms: number) {
+      clearTimeout(wake);
+      for (const b of buttons) b.disabled = true;
+      wake = setTimeout(() => {
+        for (const b of buttons) b.disabled = false;
+      }, ms);
     }
-    draw();
-    return h('div.form.order', null, h('section', null, h('small', null, `${seatWord(f.place)} ${f.table} · ${f.who}`), h('q', null, f.text)), box, h('div.send', null, h('button.slab', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier'), go));
+    rest(350);
+    return h('div.form.order', null,
+      h('section', null, h('small', null, `${seatWord(f.place)} ${f.table} · ${f.who}`), h('q', null, said, left), h('p', null, `${bar ? 'Getränk' : 'Gericht'} antippen, fertig. Extrawünsche werden von selbst notiert.`)),
+      h('div.dishes', { role: 'group', 'aria-label': bar ? 'Getränk' : 'Gericht' }, buttons),
+      h('div.send', null, h('button.slab', { onclick: () => ctx.send({ t: 'cancel' }) }, 'Weg hier')));
   }
   function cash(f: Extract<Form, { k: 'cash' }>) {
     let sum = 0;

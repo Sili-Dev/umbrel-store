@@ -239,13 +239,13 @@ describe('guests', () => {
       tap(t, 2, 'secondTap');
       expect(p.mode?.k).toBe('order');
       // Nonsense changes nothing.
-      for (const d of [null, 'x', {}, { dish: 9 }, { dish: 0, wish: 'ananas' }, { dish: 0, level: 'rare' }, { dish: 0.5 }]) expect(t.type(p, d)).toBe(false);
-      expect(t.type(p, { dish: 0, wish: null, level: null })).toBe(true);
+      for (const d of [null, 'x', {}, { dish: 9 }, { dish: -1 }, { dish: '0' }, { dish: 0.5 }]) expect(t.type(p, d)).toBe(false);
+      expect(t.type(p, { dish: 2 })).toBe(true);
       expect(p.stats.typos).toBe(1);
       expect(g.state).toBe('wait');
       // Asked again and put right.
       tap(t, 2, 'secondTap');
-      t.type(p, doener);
+      t.type(p, { dish: 0 });
       expect(t.tickets).toHaveLength(1);
       expect(t.tickets[0]!.parts).toContain('scharf');
       t.clean--;
@@ -364,7 +364,7 @@ describe('phones', () => {
     expect((form(t, p) as { text: string }).text).toContain('GEHEIM');
     for (const o of t.players) if (o !== p) expect(JSON.stringify([form(t, o), news(t, o), hint(t, o)])).not.toContain('GEHEIM');
     t.type(p, { dish: 2, wish: null, level: null });
-    expect(rail(t)).toMatchObject([{ table: 1, parts: ['pommes'], wish: null }]);
+    expect(rail(t)).toMatchObject([{ table: 1, parts: ['pommes', 'scharf'], wish: 'mit scharf' }]);
     expect(shopping(t)).toEqual([{ food: 'kartoffel', n: 1 }]);
     t.players[0]!.item = t.make('kartoffel');
     expect(shopping(t)).toEqual([]);
