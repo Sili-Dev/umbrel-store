@@ -1,7 +1,7 @@
 import { GUESTS, PAYS } from './guests.ts';
 import { CHECKS } from './nights.ts';
 import { FOOD, HEAT, PARTS, partsOf, SOURCE, WISHES, wrong, type Food, type Part } from './menu.ts';
-import { EMBER, isPlate, nameOf, state, type Item, type Player, type Shift } from './sim.ts';
+import { EMBER, isPlate, nameOf, PARTY, state, type Item, type Player, type Shift } from './sim.ts';
 import type { Form, News } from './view.ts';
 
 // What a phone tells its player. No DOM in here.
@@ -33,6 +33,7 @@ const cooking = (t: Shift) => t.tickets.map((k) => ({ table: k.table, dish: t.me
 function floor(t: Shift, p: Player) {
   const out: { table: number | null; what: string; hot: boolean }[] = [];
   if (t.door().mad > 0) out.push({ table: null, what: 'Eingang freischaufeln', hot: true });
+  if (t.party?.cake && !t.party.cake.by) out.push({ table: null, what: 'Torte zum rosa Kreis tragen', hot: true });
   if (t.has(p, 'service')) {
     const food = t.stations.filter((s) => s.kind === 'hatch' && s.item).length;
     // Those at the belt help themselves.
@@ -82,6 +83,10 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   if (p.down > 0) return say('Autsch!', true);
   if (kitchen && t.dark()) return say('Alles dunkel! Zum gelben Sicherungskasten!', true);
   if (t.bouquet && !kitchen) return say(p.item ? 'Der Brautstrauß fliegt! Nur leere Hände fangen ihn.' : 'Der Brautstrauß fliegt! In den rosa Kreis!', true);
+  if (t.carries(p)) return say(Math.hypot(p.x - t.party!.x, p.z - t.party!.z) < PARTY.goal ? 'Jetzt hinstellen!' : 'Zum rosa Kreis! Kommt ein Kind, bleib stehen.', true);
+  if (t.party?.cake && !t.party.cake.by && !kitchen && !p.item && !p.lead) return say('Die Torte ist da! Sie muss zum rosa Kreis.', t.party.cake.t < 3);
+  const other = kitchen && t.tickets.find((k) => k.fresh !== undefined && t.time - k.fresh < 3.5);
+  if (other) return say(`Tisch ${other.table} will jetzt lieber: ${t.menu.dishes[other.order.dish]!.name}!`, true);
   if (t.match?.kick != null && !kitchen) return say('Elfmeter! Raus aus den roten Kreisen!', true);
   if (t.ceiling.some((c) => c.t < 1.8 && Math.hypot(c.x - p.x, c.z - p.z) < 1.4)) return say('Teig von oben! Weg da!', true);
   if (t.bull && Math.abs(t.bull.z - p.z) < 1.3 && !kitchen) return say('Rosi kommt! Weg da!', true);
@@ -126,7 +131,7 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   if (s === 'cut') return say(`Jetzt heiß machen: ${HEAT[f.heat!].name}.`);
   return say(i.k === 'teig' || !t.tickets.some((k) => k.parts.includes('teig')) ? 'Fertig. Auf einen Teller damit.' : 'Fertig. Auf den Teig oder auf einen Teller.');
 }
-export const hands = (p: Player) => p.item && nameOf(p.item);
+export const hands = (t: Shift, p: Player) => t.carries(p) ? 'Geburtstagstorte' : p.item && nameOf(p.item);
 
 export function form(t: Shift, p: Player): Form | null {
   const m = p.mode;
@@ -138,4 +143,4 @@ export function form(t: Shift, p: Player): Form | null {
   return { k: 'order', key: `o${g.id}/${m.guest}/${t.ticketOf(g, m.guest) ? 1 : 0}`, place: t.place.id, table: g.table?.no ?? 0, who: g.guests.length > 1 ? `${kind.name} ${m.guest + 1} von ${g.guests.length}` : kind.name, text: `${kind.hello[x.look % kind.hello.length]} ${x.text}` };
 }
 /** For the big screen: what is right is never shown there, only what was typed in. */
-export const rail = (t: Shift) => t.tickets.map((k) => ({ id: k.id, table: k.table, dish: t.menu.dishes[k.order.dish]!.name, parts: k.parts, add: k.order.wish ? partsOf(t.menu, k.order).find((p) => p === (WISHES[k.order.wish!] as { add?: Part }).add) ?? null : null, wish: k.order.wish && WISHES[k.order.wish].name, late: k.t > 75 ? 2 : k.t > 45 ? 1 : 0 }));
+export const rail = (t: Shift) => t.tickets.map((k) => ({ id: k.id, table: k.table, dish: t.menu.dishes[k.order.dish]!.name, parts: k.parts, add: k.order.wish ? partsOf(t.menu, k.order).find((p) => p === (WISHES[k.order.wish!] as { add?: Part }).add) ?? null : null, wish: k.order.wish && WISHES[k.order.wish].name, late: k.t > 75 ? 2 : k.t > 45 ? 1 : 0, fresh: k.fresh !== undefined && t.time - k.fresh < 6 }));

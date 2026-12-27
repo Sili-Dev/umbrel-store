@@ -9,7 +9,7 @@ const CLOTHES = ['#4f97ff', '#ff5a47', '#35a37a', '#b086ff', '#ff963a', '#2f6a8a
 
 export type Person = ReturnType<typeof person>;
 /** A guest: looks to +x, stands on 0, about a metre and a bit tall. */
-/** `n` is the place in the group: the bride comes first. */
+/** `n` is the place in the group: the bride comes first; whoever has birthday is -1. */
 export function person(kind: GuestKind | 'amt', look: number, n = 0) {
   const group = new THREE.Group();
   const up = limb(group);
@@ -19,7 +19,7 @@ export function person(kind: GuestKind | 'amt', look: number, n = 0) {
   const bride = kind === 'paar' && n === 0;
   // At a wedding every other one wears a dress.
   const gown = bride || (kind === 'feier' && look % 2 === 0);
-  const wear = P({ paar: bride ? '#ffffff' : '#20222e', feier: gown ? pick(['#ff9ab8', '#8fd0c0', '#ffc46a', '#b9a2ee'], 3) : pick(['#2b3648', '#4a3a5a', '#33506a'], 3), rot: '#e0322a', blau: '#2a62d8', amt: '#8d9499', normal: pick(CLOTHES, 3), influencer: '#ff5fb0', oma: '#8a6bb8', eilig: '#2b3648', kritiker: '#3a2f3a', party: pick(['#19e0c8', '#ffe53a', '#ff4fd8'], 3) }[kind]);
+  const wear = P({ paar: bride ? '#ffffff' : '#20222e', feier: gown ? pick(['#ff9ab8', '#8fd0c0', '#ffc46a', '#b9a2ee'], 3) : pick(['#2b3648', '#4a3a5a', '#33506a'], 3), rot: '#e0322a', blau: '#2a62d8', amt: '#8d9499', normal: pick(CLOTHES, 3), influencer: '#ff5fb0', oma: '#8a6bb8', eilig: '#2b3648', kritiker: '#3a2f3a', party: pick(['#19e0c8', '#ffe53a', '#ff4fd8'], 3), kind: pick(['#ff5a47', '#35b8e0', '#ffc928', '#6cc04a', '#b086ff'], 3), eltern: pick(['#7f8f9f', '#9a8a76', '#5f7f78'], 3) }[kind]);
   const ink = P('#17131c', 0.3);
   if (gown) turned([[0, 0.06], [bride ? 0.42 : 0.33, 0.06], [bride ? 0.36 : 0.28, 0.2], [0.24, 0.42], [0.21, 0.56], [0.12, 0.7], [0, 0.72]], wear, up, 22);
   else turned([[0, 0.22], [0.2, 0.22], [0.25, 0.34], [0.23, 0.56], [0.12, 0.7], [0, 0.72]], wear, up, 20);
@@ -98,6 +98,35 @@ export function person(kind: GuestKind | 'amt', look: number, n = 0) {
       ball(0.1, white, -0.03, 1.3, 0, up);
     }
     for (const s of [-1, 1]) ball(0.05, wear, 0.19, 0.84, s * 0.13, up, 0.5, 0.7, 1);
+  } else if (kind === 'kind') {
+    ball(0.24, hair, -0.045, 0.985, 0, up, 0.98, 0.9, 1.04);
+    if (look % 2) for (const s of [-1, 1]) ball(0.1, hair, -0.08, 0.98, s * 0.27, up, 0.9, 1.3, 0.9);
+    // Pointed hats, except for whoever it is all about.
+    if (n < 0) {
+      const gold = P('#ffc928', 0.3);
+      rod(0.2, 0.19, 0.1, gold, -0.02, 1.2, 0, up, 20);
+      for (let i = 0; i < 7; i++) put(new THREE.ConeGeometry(0.06, 0.17, 6), gold, -0.02 + Math.cos(i * 0.9) * 0.16, 1.32, Math.sin(i * 0.9) * 0.16, up);
+      box(0.03, 0.2, 0.17, P('#ffffff'), 0.225, 0.48, 0, up, 0.02);
+      // A seven, in case somebody has not heard yet.
+      box(0.02, 0.025, 0.09, P('#e0322a'), 0.246, 0.54, 0, up, 0.004);
+      box(0.02, 0.13, 0.025, P('#e0322a'), 0.246, 0.48, 0.015, up, 0.004).rotation.x = 0.35;
+    } else {
+      const [a, b] = [P(pick(['#ff5fb0', '#35c0b0', '#ffe53a', '#4f97ff'], 5)), P('#ffffff')];
+      put(new THREE.ConeGeometry(0.17, 0.42, 16), a, -0.02, 1.36, 0, up);
+      hoop(0.115, 0.02, b, -0.02, 1.3, 0, up).rotation.x = Math.PI / 2;
+      ball(0.06, b, -0.02, 1.58, 0, up);
+    }
+    // Chocolate. Probably.
+    ball(0.045, P('#6a3a1e'), 0.225, 0.81, 0.07, up, 0.4, 0.6, 1);
+  } else if (kind === 'eltern') {
+    ball(0.24, hair, -0.045, 0.985, 0, up, 0.98, 0.9, 1.04);
+    if (look % 2) ball(0.12, hair, -0.17, 1.13, 0, up);
+    // Awake since five.
+    for (const s of [-1, 1]) ball(0.035, P('#a98a9a'), 0.21, 0.885, s * 0.09, up, 0.5, 0.45, 1.2);
+    // A small rucksack that belongs to somebody else, and the mug that keeps them alive.
+    box(0.17, 0.32, 0.3, P(pick(['#ff8cc0', '#6cc04a', '#ffc928'], 5)), -0.27, 0.5, 0, up, 0.06);
+    for (const s of [-1, 1]) ball(0.06, P('#ffffff'), -0.34, 0.68, s * 0.1, up);
+    rod(0.05, 0.045, 0.11, P('#ffffff'), 0.29, 0.45, 0.2, up, 12);
   } else if (kind === 'amt') {
     // A vest, a cap, a clipboard. He is prepared.
     turned([[0.262, 0.3], [0.268, 0.4], [0.25, 0.56], [0.15, 0.69]], new THREE.MeshStandardMaterial({ color: '#e4ff2a', emissive: '#8aa000', emissiveIntensity: 0.5, side: THREE.DoubleSide }), up, 20);

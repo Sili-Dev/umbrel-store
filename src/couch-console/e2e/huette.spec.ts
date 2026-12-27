@@ -236,7 +236,7 @@ test('the leader picks a special evening, and a surprise stays one until the doo
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await expect(host.locator('.panel .goal')).toContainText('Auftrag:');
   await expect(host.locator('.panel .tonight')).toHaveCount(0);
-  for (const [name, tip] of [['Hochzeit', 'Brautstrauß'], ['Stromausfall', 'Sicherung'], ['Fußballabend', 'Elfmeter'], ['Kontrolle vom Ordnungsamt', 'Stempel']] as const) {
+  for (const [name, tip] of [['Hochzeit', 'Brautstrauß'], ['Stromausfall', 'Sicherung'], ['Fußballabend', 'Elfmeter'], ['Kontrolle vom Ordnungsamt', 'Stempel'], ['Kindergeburtstag', 'Torte']] as const) {
     await anna.getByRole('button', { name, exact: true }).click();
     await expect(host.locator('.panel .tonight')).toContainText(`Heute: ${name}`);
     await expect(anna.locator('.closet .tonight')).toContainText(tip);

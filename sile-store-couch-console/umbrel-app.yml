@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.22.0"
+version: "0.23.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -41,6 +41,14 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Volle Hütte has a fifth special evening: a children's birthday party. Children
+  run about between the tables, and whoever runs into one falls over. They
+  change their orders while they wait; the ticket changes by itself and blinks.
+  Towards the end the cake has to be carried across the room in one piece. It
+  works in all seven places, in the career and in a single shift.
+
+
+  New in 0.22.0:
   Two new places in Volle Hütte, for a single shift and in the career. In the
   mountain hut the stove eats wood: let it go out, and nothing gets done. Now and
   then an avalanche buries the entrance, until somebody shovels it free and all who

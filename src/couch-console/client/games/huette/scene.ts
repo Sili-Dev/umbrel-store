@@ -18,7 +18,7 @@ import { next, shows } from './recipes.ts';
 import { dress, flakes, type Decor } from './decor.ts';
 import type { NightId } from './nights.ts';
 import { CHAIR, lies, ROAD, room, STYLES, styleOf, TABLE, TOP } from './rooms.ts';
-import { DT, EMBER, KICK, seatsOf, SNEEZE, SNOW, THROW, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
+import { DT, EMBER, KICK, PARTY, seatsOf, SNEEZE, SNOW, THROW, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 const { sin, cos, PI, min, max, abs } = Math;
 /** How large the crew is, compared to the wrestlers. */
@@ -39,6 +39,8 @@ export function dispose(o: THREE.Object3D, paint = false) {
   });
 }
 
+/** How tall children are, compared with others. */
+const SMALL = 0.76;
 /** One hat for each job, so that one sees from the sofa who does what. Stands on 0. */
 function hat(role: Role, color: string) {
   const g = new THREE.Group();
@@ -73,6 +75,7 @@ function apron(char: number, night: NightId | null) {
   put(new THREE.CylinderGeometry(r * 0.92, r * 1.18, s.chest - s.hip + 0.12, 18, 1, true, PI / 2 - 0.95, 1.9), cloth, 0, (s.hip + s.chest) / 2 - 0.12, 0, g);
   // Dressed up a little.
   if (night === 'hochzeit') for (const k of [-1, 1]) ball(0.075, P('#f0628f'), r + 0.03, s.chest - 0.02, k * 0.08, g, 0.7, 0.8, 1.2);
+  if (night === 'geburtstag') for (let i = 0; i < 5; i++) ball(0.045, P(['#ff5a47', '#ffc928', '#35b8e0', '#6cc04a', '#ff5fb0'][i]!), r + 0.035 - Math.abs(i - 2) * 0.012, s.chest - 0.06 - (i % 2) * 0.05, (i - 2) * 0.1, g, 0.4);
   if (night === 'amt') box(0.02, 0.1, 0.16, P('#ffffff'), r + 0.05, s.chest - 0.08, 0.1, g, 0.005);
   return g;
 }
@@ -294,10 +297,14 @@ export class Scene {
     if (e.kind === 'light') this.burst(x, 1.5, z, 16, '#fff6c0', 2.4, 0.07);
     if (e.kind === 'bouquet') for (const c of ['#f0628f', '#ffffff', '#ffb3cb']) this.burst(x, 1.3, z, 12, c, 3, 0.09, 4);
     if (e.kind === 'missed') this.burst(x, 0.3, z, 14, '#ffb3cb', 2, 0.08, 4);
+    if (e.kind === 'oops') this.burst(x, 1, z, 10, '#ffe53a', 2, 0.07, 1);
+    if (e.kind === 'cake') this.burst(x, 1.1, z, 16, '#ffd3e0', 2.2, 0.08);
+    if (e.kind === 'hurra') for (const c of ['#ff5a47', '#ffc928', '#35b8e0', '#6cc04a', '#ff5fb0']) this.burst(x, 1.3, z, 14, c, 3.6, 0.1, 3);
+    if (e.kind === 'flop') for (const c of ['#ffffff', '#ff9ab8', '#8a4a26']) this.burst(x, 0.4, z, 14, c, 2.8, 0.12);
     if (e.kind === 'goal') this.shake = 0.6;
     if (e.kind === 'stamp') this.burst(x, 1.2, z, 14, '#8fd14a', 2.4, 0.08);
     if (e.kind === 'fine') this.burst(x, 1.2, z, 14, '#ff5a47', 2.4, 0.08);
-    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam', 'sneeze', 'snatch', 'cold'].includes(e.kind) ? '.loud' : '', 1.75);
+    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : ['warn', 'whistle', 'goal', 'throw', 'dark', 'exam', 'sneeze', 'snatch', 'cold', 'cake', 'hurra', 'flop'].includes(e.kind) ? '.loud' : '', 1.75);
   }
 
   // ---- Where something is in the picture, 0 to 1
@@ -605,7 +612,7 @@ export class Scene {
     };
     if (!down && !s.over) {
       const beat = sin(this.t * 24 + p.who.id);
-      if (p.item) arms(0.5, z.chest - 0.22, 0.2);
+      if (p.item || s.carries(p)) arms(0.5, z.chest - 0.22, 0.2);
       if (p.busy === 'chop') {
         a.pose.handR = [0.5, z.chest - 0.1 + beat * 0.2, 0.1];
         a.pose.elbowR = [0.25, z.chest + beat * 0.1, 0.32];
@@ -660,6 +667,7 @@ export class Scene {
         let v = this.guests.get(x);
         if (!v) {
           v = { p: person(g.kind, x.look + i * 13, i), walk: x.look };
+          if (g.kind === 'kind') v.p.group.scale.setScalar(SMALL);
           this.guests.set(x, v);
           this.scene.add(v.p.group);
         }
@@ -671,7 +679,7 @@ export class Scene {
         const fidget = face === 0 && g.state !== 'leave' ? sin(t * 21 + i) * 0.05 : 0;
         // Nobody stays seated after a goal.
         const joy = s.match && s.match.cheer > 0 && s.match.side === g.kind && g.state !== 'leave' ? abs(sin(t * 9 + x.look)) * 0.42 : 0;
-        group.position.set(x.x + fidget, (sits ? CHAIR - 0.2 : 0) + joy, x.z);
+        group.position.set(x.x + fidget, (sits ? CHAIR - (g.kind === 'kind' ? 0.08 : 0.2) : 0) + joy, x.z);
         const turn = Math.atan2(sin(-x.heading - group.rotation.y), cos(-x.heading - group.rotation.y));
         group.rotation.y += turn * min(1, 10 * dt);
         up.position.y = abs(sin(v.walk)) * 0.06 * step + 0.01 * sin(t * 2.4 + x.look);
@@ -700,6 +708,28 @@ export class Scene {
       });
       this.bubble(g, bubbles);
     }
+    s.party?.kids.forEach((k, i) => {
+      now.add(k);
+      let v = this.guests.get(k);
+      if (!v) {
+        // The first one is Emil.
+        v = { p: person('kind', k.look, i ? i : -1), walk: i };
+        v.p.group.scale.setScalar(SMALL * 1.06);
+        this.guests.set(k, v);
+        this.scene.add(v.p.group);
+      }
+      const { group, up, arms, feet } = v.p;
+      v.walk += dt * (k.moving ? 16 : 7);
+      const fun = !k.moving && !!s.party!.end;
+      group.position.set(k.x, fun && s.party!.end === 'heil' ? abs(sin(t * 7 + i)) * 0.22 : 0, k.z);
+      const turn = Math.atan2(sin(-k.heading - group.rotation.y), cos(-k.heading - group.rotation.y));
+      group.rotation.y += turn * min(1, 12 * dt);
+      up.position.y = abs(sin(v.walk)) * (k.moving ? 0.1 : 0.03);
+      // Leans into it when running, and into the icing if it lies on the floor.
+      up.rotation.z = k.moving ? -0.22 : fun && s.party!.end === 'platt' ? -0.55 - 0.2 * sin(t * 8 + i) : 0;
+      arms.forEach((a, n) => (a.rotation.z = k.moving || fun ? 2.5 + 0.5 * sin(v!.walk + n * PI) : 0.3));
+      feet.forEach((f, n) => (f.rotation.z = k.moving ? sin(v!.walk + n * PI) * 1.1 : 0));
+    });
     // The two of them only have eyes for each other.
     s.dance?.guests.forEach((x, i) => {
       now.add(x);
@@ -822,6 +852,10 @@ export class Scene {
     if (s.match?.kick != null) for (const g of s.groups) if (g.kind === s.match.side && g.table && g.state !== 'pay' && g.state !== 'leave') spots.push({ x: g.table.x, z: g.table.z, r: KICK.near * (0.94 + 0.06 * sin(t * 20)) });
     // Pink is where one wants to be.
     if (s.bouquet) spots.unshift({ x: s.bouquet.tx, z: s.bouquet.tz, r: THROW.near * (0.9 + 0.1 * sin(t * 12)) });
+    // Whoever runs is not to be run into.
+    if (s.party && !s.party.end) for (const k of s.party.kids) if (k.moving) spots.push({ x: k.x, z: k.z, r: PARTY.near * (0.9 + 0.1 * sin(t * 18)) });
+    const goal = s.party?.cake ? s.party : null;
+    if (goal) spots.unshift({ x: goal.x, z: goal.z, r: PARTY.goal * (0.9 + 0.1 * sin(t * 6)) });
     for (let i = n; i < this.lumps.length; i++) this.lumps[i]!.visible = false;
     while (this.marks.length < spots.length) {
       const m = put(new THREE.CircleGeometry(1, 30).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#d3140c', transparent: true, opacity: 0.35, depthWrite: false }), 0, 0.03, 0, this.scene);
@@ -834,7 +868,7 @@ export class Scene {
       if (!p) return;
       m.position.set(p.x, 0.03, p.z);
       m.scale.setScalar(p.r);
-      const good = !i && !!s.bouquet;
+      const good = !i && (!!s.bouquet || !!goal);
       (m.material as THREE.MeshBasicMaterial).color.set(good ? '#ff3f8a' : '#d3140c');
       (m.material as THREE.MeshBasicMaterial).opacity = good ? 0.65 : 0.35;
     });

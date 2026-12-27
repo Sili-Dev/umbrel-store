@@ -302,6 +302,16 @@ export function helpers(rng: () => number = Math.random) {
   // The end of the chain first, so that nothing piles up.
   const RANK: Role[] = ['till', 'service', 'cook', 'prep'];
 
+  /** Where to go with the cake, or to get it. People may try first; there is only one. */
+  function bake(t: Shift, p: Player): { x: number; z: number } | null {
+    const y = t.party;
+    if (t.carries(p)) return y;
+    const c = y?.cake;
+    const can = (x: Player) => !x.item && !x.lead && !x.mode && x.down <= 0 && x.roles.some((r) => r === 'service' || r === 'till');
+    if (!c || c.by || !can(p) || (c.t < 20 && t.players.some((x) => !x.bot && x.roles.some((r) => r === 'service' || r === 'till')))) return null;
+    const far = (x: Player) => t.way(x, c.x, c.z, false).left;
+    return t.players.some((x) => x !== p && x.bot && can(x) && far(x) < far(p)) ? null : c;
+  }
   function deed(t: Shift, p: Player): Deed {
     let m = minds.get(p.who.id);
     if (!m) minds.set(p.who.id, (m = { wait: 0, think: 0, stuck: 0, x: p.x, z: p.z, dodge: 0, side: 1 }));
@@ -322,6 +332,22 @@ export function helpers(rng: () => number = Math.random) {
     for (const r of RANK) if (!plan && does(t, p, r) && allowed(p, r)) plan = JOBS[r](t, p);
     // Took over with something in the hands that is not its share: that has to go first.
     if (!plan && (p.item || p.lead)) for (const r of RANK) if (!plan && t.has(p, r) && allowed(p, r)) plan = JOBS[r](t, p);
+    const out = t.floorAt(p.x, p.z) === 2;
+    /** Is a child about to run into them on the way there? Then they wait until it has turned around. */
+    const child = (x: number, z: number) => out && !!t.party && !t.party.end && t.party.kids.some((k) => {
+      const [dx, dz] = [k.x - p.x, k.z - p.z];
+      return k.moving && Math.hypot(dx, dz) < 1.15 && dx * x + dz * z > -0.1;
+    });
+    const cake = bake(t, p);
+    if (cake) {
+      const w = t.way(p, cake.x, cake.z, t.carries(p));
+      if (Math.hypot(cake.x - p.x, cake.z - p.z) < 0.5) {
+        if (m.wait > 0) return { input: REST };
+        m.wait = 0.35;
+        return { input: { ...REST, mainTap: true } };
+      }
+      return child(w.x, w.z) ? { input: REST } : { input: { ...REST, x: w.x * 0.92, z: w.z * 0.92 } };
+    }
     if (!plan) return { input: REST };
     const s = plan.at;
     const to = reach(t, p, s);
@@ -331,6 +357,7 @@ export function helpers(rng: () => number = Math.random) {
       // Close enough already?
       if (act?.at !== s) {
         const w = t.way(p, to.x, to.z, false);
+        if (child(w.x, w.z)) return { input: REST };
         // Two who want to pass each other step aside. To which side is a matter of luck, or they do it at the same time forever.
         m.stuck = Math.hypot(p.x - m.x, p.z - m.z) < 0.008 ? m.stuck + DT : Math.max(0, m.stuck - DT);
         [m.x, m.z] = [p.x, p.z];

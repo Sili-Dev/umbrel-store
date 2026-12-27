@@ -35,6 +35,8 @@ export const SNOW = { warn: 3, near: 2, melt: 45, dig: 4.5 };
 export const EMBER = { last: { firebox: 70, dragon: 80 }, log: 0.5, food: 0.3, coal: 0.45, low: 0.25 };
 /** The dragon: how long it tickles, and where the fire comes down, seen from his mouth. */
 export const SNEEZE = { warn: 2.8, spots: [{ z: 1.1, r: 0.95 }, { z: 2.4, r: 1.1 }], full: 0.7 };
+/** A birthday: how fast children run, how near is too near, when somebody counts as running, how often they change their minds, and when the cake comes. */
+export const PARTY = { speed: 2.3, near: 0.5, run: 1.6, whim: [11, 9], most: 2, cake: SHIFT - 58, carry: 0.6, reach: 0.95, goal: 1, money: 2000, weight: 3 };
 export const EXAM = { first: 26, long: 15, gap: 13, money: 500, weight: 3 };
 
 export const ROLES = ['prep', 'cook', 'service', 'till'] as const;
@@ -121,7 +123,7 @@ export interface Station extends Spot {
   no: number;
 }
 export type Mode = { k: 'order'; group: Group; guest: number } | { k: 'cash'; group: Group } | null;
-export interface Stats { cuts: number; washed: number; plated: number; burnt: number; fires: number; orders: number; typos: number; served: number; cleared: number; seated: number; cashed: number; calmed: number; falls: number; caught: number; missed: number; tips: number; steps: number; /** Logs and bites for the fire, and avalanches cleared away. */ fed: number; dug: number }
+export interface Stats { cuts: number; washed: number; plated: number; burnt: number; fires: number; orders: number; typos: number; served: number; cleared: number; seated: number; cashed: number; calmed: number; falls: number; caught: number; missed: number; tips: number; steps: number; /** Logs and bites for the fire, and avalanches cleared away. */ fed: number; dug: number; /** Cakes that arrived in one piece. */ cakes: number }
 export interface Player {
   who: Who;
   roles: Role[];
@@ -139,7 +141,11 @@ export interface Player {
   stats: Stats;
 }
 export type Mood = 'queue' | 'follow' | 'read' | 'order' | 'wait' | 'eat' | 'pay' | 'leave';
-export interface Guest { x: number; z: number; heading: number; order: Order; text: string; got: 'right' | 'nearly' | null; plate: Part[]; look: number; moving: boolean }
+export interface Guest { x: number; z: number; heading: number; order: Order; text: string; got: 'right' | 'nearly' | null; plate: Part[]; look: number; moving: boolean; /** How often a child has changed its mind. */ whims?: number }
+/** Runs around between the tables. */
+export interface Kid { x: number; z: number; heading: number; moving: boolean; look: number; to: { x: number; z: number }; rest: number }
+/** The cake is no plate and nobody can put it on a counter: it has rules of its own. */
+export interface Party { x: number; z: number; kids: Kid[]; whim: number; cake: { x: number; z: number; by: Player | null; t: number } | null; end: 'heil' | 'platt' | null }
 export interface Group {
   id: number;
   kind: GuestKind;
@@ -154,8 +160,8 @@ export interface Group {
   given: number;
   log: { nearly: number; refused: number; calmed: number; short: boolean; angry: boolean; paid: boolean; tip: number; level: boolean };
 }
-export interface Ticket { id: number; group: Group; guest: number; table: number; order: Order; parts: Part[]; t: number }
-export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come' | 'curve' | 'burp' | 'grab' | 'dark' | 'light' | 'throw' | 'bouquet' | 'missed' | 'whistle' | 'goal' | 'wide' | 'heckle' | 'exam' | 'stamp' | 'fine' | 'snow' | 'dug' | 'stoke' | 'feed' | 'sneeze' | 'snatch' | 'cold';
+export interface Ticket { id: number; group: Group; guest: number; table: number; order: Order; parts: Part[]; t: number; /** When a child changed its mind. */ fresh?: number }
+export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come' | 'curve' | 'burp' | 'grab' | 'dark' | 'light' | 'throw' | 'bouquet' | 'missed' | 'whistle' | 'goal' | 'wide' | 'heckle' | 'exam' | 'stamp' | 'fine' | 'snow' | 'dug' | 'stoke' | 'feed' | 'sneeze' | 'snatch' | 'cold' | 'oops' | 'whim' | 'cake' | 'hurra' | 'flop';
 export interface Event { kind: Happening; x: number; z: number; text?: string; char?: number; money?: number; to?: { x: number; z: number } }
 
 export interface Act { label: string; at: Station | null; tap?: () => void; hold?: (dt: number) => void; busy?: string; /** Only if nothing else is within reach. */ weak?: boolean }
@@ -246,6 +252,8 @@ export class Shift {
   readonly tally = { broken: 0, angry: 0, burnt: 0, wrong: 0, tips: 0, paid: 0, falls: 0, change: 0, critic: 0 };
   /** The dish of the wedding. */
   readonly feast: number | null;
+  /** The birthday: the children that run around, and the spot for the cake. */
+  party: Party | null = null;
   /** The two of them once they have eaten: they dance until the end. */
   dance: { guests: Guest[]; x: number; z: number; t: number } | null = null;
   bouquet: { x: number; z: number; tx: number; tz: number; t: number } | null = null;
@@ -292,6 +300,7 @@ export class Shift {
     this.feast = this.night === 'hochzeit' ? place.id.length % this.menu.dishes.length : null;
     if (this.night === 'fussball') this.match = { rot: 0, blau: 0, side: 'rot', kick: null, cheer: 0, next: 30 };
     if (this.night === 'amt') this.clerk = { ...this.door(), heading: 0, moving: false, to: this.spot(), check: null, left: EXAM.first, good: 0, all: 0, ran: false };
+    if (this.night === 'geburtstag') this.party = { ...this.stage(), whim: PARTY.whim[0]!, cake: null, end: null, kids: Array.from({ length: crew.length < 3 ? 2 : 3 }, (_, i) => ({ ...this.spot(2), heading: 0, moving: false, look: i * 137 + 5, to: this.spot(2), rest: 4 + i * 2 })) };
     // On a special evening the house itself behaves better.
     this.trouble = (38 + rng() * 12) * (this.night ? 1.7 : 1);
     for (const c of crew) this.join(c.who, c.roles, c.bot);
@@ -307,7 +316,7 @@ export class Shift {
     const at = free.reduce((a, b) => (far(b) > far(a) + 0.01 ? b : a), free[Math.floor(free.length / 2)]!);
     const p: Player = {
       who, roles, bot, x: at.x, z: at.z, vx: 0, vz: 0, heading: Math.PI / 2, item: null, mode: null, lead: null, down: 0, dash: 0, tired: 0, busy: null,
-      stats: { cuts: 0, washed: 0, plated: 0, burnt: 0, fires: 0, orders: 0, typos: 0, served: 0, cleared: 0, seated: 0, cashed: 0, calmed: 0, falls: 0, caught: 0, missed: 0, tips: 0, steps: 0, fed: 0, dug: 0 },
+      stats: { cuts: 0, washed: 0, plated: 0, burnt: 0, fires: 0, orders: 0, typos: 0, served: 0, cleared: 0, seated: 0, cashed: 0, calmed: 0, falls: 0, caught: 0, missed: 0, tips: 0, steps: 0, fed: 0, dug: 0, cakes: 0 },
     };
     this.players.push(p);
     return p;
@@ -315,6 +324,8 @@ export class Shift {
   leave(id: number) {
     const p = this.players.find((x) => x.who.id === id);
     if (!p) return;
+    // A phone that is gone is no reason to lose the cake.
+    if (this.carries(p)) this.unload(p);
     this.lose(p);
     this.players = this.players.filter((x) => x !== p);
   }
@@ -411,6 +422,7 @@ export class Shift {
   private lose(p: Player) {
     if (p.item) this.drop(p.item, p);
     p.item = null;
+    if (this.carries(p)) this.flop();
     p.mode = null;
     if (p.lead) {
       // The guests go back and wait again.
@@ -481,6 +493,7 @@ export class Shift {
   }
   acts(p: Player): { main: Act | null; second: Act | null } {
     if (p.down > 0 || p.mode) return { main: null, second: null };
+    if (this.carries(p)) return { main: this.cakeAt(p), second: null };
     const near = this.near(p);
     let [main, second]: (Act | null)[] = [null, null];
     let weak: Act | null = null;
@@ -490,12 +503,15 @@ export class Shift {
       else main ??= a;
       second ??= this.secondAt(p, s);
     }
+    // Right at the cake it goes first, otherwise only if there is nothing else to do.
+    const cake = this.cakeAt(p);
+    if (cake && (!main || Math.hypot(this.party!.cake!.x - p.x, this.party!.cake!.z - p.z) < 0.65)) main = cake;
     main ??= weak;
     return { main, second };
   }
   offer(p: Player): Offer {
     const { main, second } = this.acts(p);
-    return { main: main?.label ?? '–', second: second?.label ?? 'Flitzen', hold: !!second?.hold };
+    return { main: main?.label ?? '–', second: second?.label ?? (this.carries(p) ? 'Vorsichtig!' : 'Flitzen'), hold: !!second?.hold };
   }
 
   private mainAt(p: Player, s: Station): Act | null {
@@ -906,16 +922,17 @@ export class Shift {
   private arrive() {
     // The two of them come first; and a critic there is to please has to come at all.
     const couple = this.night === 'hochzeit' && !this.lastKind;
+    const class1b = this.night === 'geburtstag' && !this.lastKind;
     const judge = this.goal === 'kritiker' && !this.critic && this.time > 45;
     if (judge) this.critic = true;
-    const kind = couple ? 'paar' : judge ? 'kritiker' : think.kind(this.place.id, this.rush, this.lastKind, this.rng, this.night);
+    const kind = couple ? 'paar' : class1b ? 'kind' : judge ? 'kritiker' : think.kind(this.place.id, this.rush, this.lastKind, this.rng, this.night);
     this.lastKind = kind;
     const solo = this.few() && this.time < 60;
     // Never more large groups than large tables: if there is no room for them, somebody has put a small one there.
     const large = this.tables.filter((s) => s.seats === 4).length > this.groups.filter((g) => g.guests.length > 2 && g.state !== 'pay' && g.state !== 'leave').length;
     const most = !large || this.players.length < 2 ? 2 : this.few() ? 3 : 4;
     const r = this.rng();
-    const size = couple ? 2 : GUESTS[kind].alone || solo ? 1 : Math.min(most, r < (kind === 'feier' ? 0.08 : 0.2) ? 1 : r < 0.5 ? 2 : r < 0.75 ? 3 : 4);
+    const size = couple ? 2 : class1b ? Math.max(1, Math.min(most, this.players.length + 1)) : GUESTS[kind].alone || solo ? 1 : Math.min(most, r < (kind === 'feier' ? 0.08 : 0.2) ? 1 : r < 0.5 ? 2 : r < 0.75 ? 3 : 4);
     const { x, z } = this.door();
     const out = x > this.ground.w / 2 ? 1 : -1;
     const guests = Array.from({ length: size }, (_, i): Guest => {
@@ -925,7 +942,7 @@ export class Shift {
     this.groups.push({ id: this.ids++, kind, state: 'queue', t: 0, mood: 1, guests, table: null, calm: 0, bill: 0, given: 0, log: { nearly: 0, refused: 0, calmed: 0, short: false, angry: false, paid: false, tip: 0, level: false } });
     return size;
   }
-  private walk(g: Guest, x: number, z: number, dt: number, speed = 2.3) {
+  private walk(g: Pick<Guest, 'x' | 'z' | 'heading' | 'moving'>, x: number, z: number, dt: number, speed = 2.3) {
     // Through the door there is no floor to follow.
     const d = this.floorAt(x, z) === 2 ? this.way(g, x, z) : { x: Math.sign(x - g.x), z: 0, left: Math.abs(x - g.x) };
     const l = Math.hypot(x - g.x, z - g.z);
@@ -1024,6 +1041,107 @@ export class Shift {
     if (this.night === 'hochzeit') this.wedding(dt);
     if (this.match) this.derby(this.match, dt);
     if (this.clerk) this.inspect(this.clerk, dt);
+    if (this.party) this.birthday(this.party, dt);
+  }
+  private birthday(y: Party, dt: number) {
+    y.kids.forEach((k, i) => this.romp(y, k, i, dt));
+    if ((y.whim -= dt) < 0) y.whim = this.whim() ? PARTY.whim[0]! + this.rng() * PARTY.whim[1]! : 2;
+    if (!y.cake && !y.end && this.time > PARTY.cake) {
+      // As far away as possible. Of course.
+      const f = this.field(y.x, y.z);
+      const i = f.reduce((a, l, n) => (l < 9999 && l > f[a]! ? n : a), y.z * this.ground.w + y.x);
+      y.cake = { x: i % this.ground.w, z: Math.floor(i / this.ground.w), by: null, t: 0 };
+      this.say('cake', y.cake, { text: 'Die Torte ist da!' });
+    }
+    if (!y.cake) return;
+    y.cake.t += dt;
+    if (y.cake.by) Object.assign(y.cake, { x: y.cake.by.x, z: y.cake.by.z });
+  }
+  /** A child runs somewhere, stops, and runs somewhere else. Whoever stands still is no fun. */
+  private romp(y: Party, k: Kid, i: number, dt: number) {
+    if (y.end) {
+      // Peace at last: they stand around the cake, or around what is left of it.
+      const a = (i / y.kids.length) * 2 * Math.PI + 0.6;
+      const at = { x: y.x + Math.cos(a) * 0.75, z: y.z + Math.sin(a) * 0.75 };
+      if (this.walk(k, ...(this.floorAt(at.x, at.z) === 2 ? [at.x, at.z] as const : [y.x, y.z] as const), dt, PARTY.speed)) k.heading = a + Math.PI;
+      return;
+    }
+    k.moving = false;
+    if ((k.rest -= dt) > 0) return;
+    const [hx, hz] = [Math.cos(k.heading), Math.sin(k.heading)];
+    for (const p of this.players) {
+      const [dx, dz] = [p.x - k.x, p.z - k.z];
+      const l = Math.hypot(dx, dz);
+      if (p.down > 0 || l > 0.85) continue;
+      if (Math.hypot(p.vx, p.vz) < PARTY.run) {
+        if (dx * hx + dz * hz <= 0) continue;
+        k.to = this.spot(2);
+        k.rest = 0.5;
+        return;
+      }
+      // Nobody is knocked over from behind: only whoever runs into a child goes down.
+      if (l > PARTY.near || p.vx * dx + p.vz * dz > 0) continue;
+      this.fall(p, 0.8, k);
+      this.say('oops', k, { text: ['Fang mich doch!', 'Hihihi!', 'Du bist!', 'Hoppla!'][Math.floor(this.rng() * 4)]! });
+      k.to = this.spot(2);
+      k.rest = 3;
+      return;
+    }
+    if (this.walk(k, k.to.x, k.to.z, dt, PARTY.speed)) {
+      k.to = this.spot(2);
+      k.rest = 0.8 + this.rng() * 2.2;
+    }
+  }
+  /** One of the children wants something else after all, unless its plate is ready. */
+  private whim() {
+    const made = [...this.stations, ...this.players].flatMap((x) => (isPlate(x.item) && x.item.on.length ? [x.item.on] : []));
+    const all = this.tickets.filter((k) => k.group.kind === 'kind' && k.group.state === 'wait' && k.t > 4 && (k.group.guests[k.guest]!.whims ?? 0) < PARTY.most && !made.some((on) => !wrong(on, k.parts)));
+    const k = all[Math.floor(this.rng() * all.length)];
+    if (!k) return false;
+    const x = k.group.guests[k.guest]!;
+    let o = think.order(this.menu, this.rng);
+    for (let i = 0; i < 20 && !wrong(partsOf(this.menu, o.order), partsOf(this.menu, x.order)); i++) o = think.order(this.menu, this.rng);
+    Object.assign(x, o, { whims: (x.whims ?? 0) + 1 });
+    Object.assign(k, { order: o.order, parts: partsOf(this.menu, o.order), fresh: this.time });
+    // They know very well whose fault it is.
+    k.group.mood = Math.min(1, k.group.mood + 0.12);
+    this.say('whim', x, { text: `Nee, doch lieber ${this.menu.dishes[o.order.dish]!.name}!` });
+    return true;
+  }
+  carries = (p: Player) => this.party?.cake?.by === p;
+  private cakeAt(p: Player): Act | null {
+    const y = this.party;
+    const c = y?.cake;
+    if (!c || this.floorAt(p.x, p.z) !== 2) return null;
+    if (c.by === p) return Math.hypot(p.x - y.x, p.z - y.z) < PARTY.goal ? { label: 'Torte hinstellen', at: null, tap: () => this.present(p) } : { label: 'Abstellen', at: null, tap: () => this.unload(p) };
+    if (c.by || p.item || p.lead || Math.hypot(p.x - c.x, p.z - c.z) > PARTY.reach) return null;
+    return { label: 'Torte nehmen', at: null, tap: () => {
+      c.by = p;
+      this.say('take', c);
+    } };
+  }
+  private unload(p: Player) {
+    const c = this.party!.cake!;
+    c.by = null;
+    // In the kitchen only cooks would find it again.
+    Object.assign(c, this.floorAt(p.x, p.z) === 2 ? { x: p.x, z: p.z } : this.spot(2));
+    this.say('put', c);
+  }
+  private present(p: Player) {
+    const y = this.party!;
+    y.cake = null;
+    y.end = 'heil';
+    p.stats.cakes++;
+    this.money += PARTY.money;
+    for (const g of this.groups) if (g.state !== 'leave') g.mood = Math.min(1, g.mood + 0.3);
+    this.say('hurra', y, { text: 'Hoch soll er leben! +20 €' });
+  }
+  private flop() {
+    const y = this.party!;
+    // They meet where it lies, if children get there.
+    if (this.floorAt(y.cake!.x, y.cake!.z) === 2) Object.assign(y, { x: Math.round(y.cake!.x), z: Math.round(y.cake!.z) });
+    Object.assign(y, { cake: null, end: 'platt' });
+    this.say('flop', y, { text: 'Egal! Schmeckt auch vom Boden!' });
   }
   private wedding(dt: number) {
     const d = this.dance;
@@ -1330,7 +1448,7 @@ export class Shift {
         to.item = i;
       } else {
         if (!this.floorAt(x, z)) continue;
-        const by = this.players.find((p) => !p.item && !p.lead && !p.mode && p.down <= 0 && Math.hypot(p.x - x, p.z - z) < 0.95);
+        const by = this.players.find((p) => !p.item && !this.carries(p) && !p.lead && !p.mode && p.down <= 0 && Math.hypot(p.x - x, p.z - z) < 0.95);
         if (by) {
           by.item = i;
           by.stats.caught++;
@@ -1415,14 +1533,14 @@ export class Shift {
         else if (second?.hold && i.second) {
           p.busy = second.busy ?? null;
           second.hold(dt);
-        } else if (!second && i.secondTap && p.tired <= 0) {
+        } else if (!second && i.secondTap && p.tired <= 0 && !this.carries(p)) {
           p.dash = 0.22;
           p.tired = 0.75;
           this.say('dash', p);
         }
         if (second?.busy === 'toss' && second.at?.toss !== null) p.busy = 'toss';
       }
-      const speed = still || p.busy ? 0 : SPEED * (this.own.has('schuhe') ? 1.15 : 1) * (p.dash > 0 ? 2.3 : 1) * (p.item?.k === 'dreck' ? 0.92 : 1);
+      const speed = still || p.busy ? 0 : SPEED * (this.own.has('schuhe') ? 1.15 : 1) * (p.dash > 0 ? 2.3 : 1) * (p.item?.k === 'dreck' ? 0.92 : 1) * (this.carries(p) ? PARTY.carry : 1);
       const k = Math.min(1, 14 * dt);
       p.vx += (i.x * speed - p.vx) * k;
       p.vz += (i.z * speed - p.vz) * k;
@@ -1518,6 +1636,10 @@ export class Shift {
     if (this.clerk?.all) {
       sum += EXAM.weight * (this.clerk.good / this.clerk.all);
       all += EXAM.weight;
+    }
+    if (this.party?.end === 'heil') {
+      sum += PARTY.weight;
+      all += PARTY.weight;
     }
     return all ? sum / all : 0;
   }

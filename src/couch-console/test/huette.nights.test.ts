@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import type { GuestKind } from '../client/games/huette/guests.ts';
-import { FOOD } from '../client/games/huette/menu.ts';
-import { hint } from '../client/games/huette/news.ts';
+import { order, type GuestKind } from '../client/games/huette/guests.ts';
+import { FOOD, partsOf, wrong } from '../client/games/huette/menu.ts';
+import { hands, hint, rail } from '../client/games/huette/news.ts';
 import { CHECK_IDS, CHECKS, goalOf, goalText, GOAL_IDS, NIGHT_IDS, nightOf, NIGHTS, PRIZE, score, type NightId } from '../client/games/huette/nights.ts';
 import { PLACES } from '../client/games/huette/places.ts';
-import { DT, EXAM, KICK, REST, Shift, THROW, type Extras, type Group, type Role, type Station } from '../client/games/huette/sim.ts';
+import { DT, EXAM, KICK, PARTY, REST, Shift, THROW, type Extras, type Group, type Role, type Station } from '../client/games/huette/sim.ts';
 import { evening, seeded, who } from './huette.play.ts';
 
 const shift = (id: string, extras: Extras, seed = 3) => {
@@ -26,7 +26,7 @@ const said = (t: Shift, kind: string) => t.events.some((e) => e.kind === kind);
 
 describe('which evening it is', () => {
   test('in a career the first two are quiet, then every third is special and all have their turn', () => {
-    expect(Array.from({ length: 15 }, (_, i) => nightOf(i))).toEqual([null, null, 'hochzeit', null, null, 'strom', null, null, 'fussball', null, null, 'amt', null, null, 'hochzeit']);
+    expect(Array.from({ length: 15 }, (_, i) => nightOf(i))).toEqual([null, null, 'hochzeit', null, null, 'strom', null, null, 'fussball', null, null, 'amt', null, null, 'geburtstag']);
     expect(new Set(Array.from({ length: 9 }, (_, i) => goalOf(i))).size).toBe(GOAL_IDS.length);
   });
   test('the fuse box takes the place of a wall that can be reached from the kitchen', () => {
@@ -49,6 +49,7 @@ describe('every evening in every place', () => {
     expect(t.plates() + t.eaten).toBe(t.dishes);
     if (night === 'hochzeit') expect([kinds.has('paar'), kinds.has('feier'), !!t.dance]).toEqual([true, true, true]);
     if (night === 'fussball') expect([kinds.has('rot'), kinds.has('blau')]).toEqual([true, true]);
+    if (night === 'geburtstag') expect([kinds.has('kind'), t.party!.end === null]).toEqual([true, false]);
     if (night === 'amt') expect(t.clerk!.all).toBeGreaterThan(5);
   });
 });
@@ -172,6 +173,122 @@ describe('the clerk', () => {
     expect(hint(t, t.players[0]!).hint).toContain('Kontrolle');
     run(t, EXAM.long);
     expect([t.clerk!.good, t.clerk!.all, t.money]).toEqual([1, 2, 0]);
+  });
+});
+
+describe('the birthday', () => {
+  const party = (seed = 3) => {
+    const t = shift('doener', { night: 'geburtstag' }, seed);
+    Object.assign(t.party!, { whim: 1e6 });
+    // One child is enough here.
+    t.party!.kids.length = 1;
+    const p = t.players[1]!;
+    const kid = Object.assign(t.party!.kids[0]!, { x: p.x + 0.7, z: p.z, heading: Math.PI, to: { x: p.x, z: p.z }, rest: 0 });
+    return { t, p, kid };
+  };
+  test('the first guests are children', () => {
+    const t = new Shift(PLACES[0]!, [], seeded(4), { night: 'geburtstag' });
+    while (!t.groups.length) t.step(DT, []);
+    expect(t.groups[0]!.kind).toBe('kind');
+  });
+  test('most guests are children, and the parents are there, too', () => {
+    const rng = seeded(8);
+    const all = Array.from({ length: 400 }, () => order.kind('pizza', false, null, rng, 'geburtstag'));
+    const share = (k: GuestKind) => all.filter((x) => x === k).length / all.length;
+    expect(share('kind')).toBeGreaterThan(0.5);
+    expect(share('eltern')).toBeGreaterThan(0.2);
+  });
+  test('whoever runs into a child falls, whoever stands still does not', () => {
+    const still = party();
+    run(still.t, 3);
+    expect(still.p.stats.falls).toBe(0);
+    const { t, p } = party();
+    p.vx = 3;
+    for (let i = 0; i < 0.5 / DT; i++) t.step(DT, [REST, { ...REST, x: 1 }]);
+    expect(p.stats.falls).toBe(1);
+    expect(said(t, 'oops')).toBe(true);
+  });
+  test('nobody is knocked over from behind', () => {
+    const { t, p } = party();
+    p.vx = -2;
+    for (let i = 0; i < 0.3 / DT; i++) t.step(DT, [REST, { ...REST, x: -0.55 }]);
+    expect(p.stats.falls).toBe(0);
+  });
+  const hungry = () => {
+    const { t, kid } = party();
+    kid.rest = 1e6;
+    const g = sit(t, 'kind', t.tables[0]!);
+    const order = g.guests[0]!.order;
+    const k = { id: 1, group: g, guest: 0, table: 1, order, parts: partsOf(t.menu, order), t: 10 };
+    t.tickets.push(k);
+    t.party!.whim = 0;
+    return { t, g, k, was: k.parts };
+  };
+  test('children change their minds, the ticket follows, and not for ever', () => {
+    const { t, g, k, was } = hungry();
+    run(t, DT);
+    expect(wrong(was, k.parts)).toBeGreaterThan(0);
+    expect(k.order).toEqual(g.guests[0]!.order);
+    expect(g.guests[0]!.text).not.toBe('');
+    expect(rail(t)[0]!.fresh).toBe(true);
+    expect(hint(t, t.players[0]!).hint).toContain('jetzt lieber');
+    for (let i = 0; i < 5; i++) {
+      t.party!.whim = 0;
+      run(t, DT);
+    }
+    expect(g.guests[0]!.whims).toBe(PARTY.most);
+  });
+  test('a plate that is ready gets eaten', () => {
+    const { t, k, was } = hungry();
+    t.stations.find((s) => s.kind === 'hatch')!.item = { ...t.make('teller'), on: [...was] };
+    run(t, DT);
+    expect(k.parts).toEqual(was);
+  });
+  const served = () => {
+    const { t, p, kid } = party();
+    kid.rest = 1e6;
+    t.time = PARTY.cake;
+    run(t, DT);
+    const c = t.party!.cake!;
+    Object.assign(p, { x: c.x, z: c.z });
+    expect(t.offer(p).main).toBe('Torte nehmen');
+    t.step(DT, [REST, { ...REST, mainTap: true }]);
+    expect([t.carries(p), hands(t, p)]).toEqual([true, 'Geburtstagstorte']);
+    return { t, p };
+  };
+  test('the cake arrives in one piece', () => {
+    const { t, p } = served();
+    Object.assign(p, { x: t.party!.x, z: t.party!.z });
+    expect(t.offer(p).main).toBe('Torte hinstellen');
+    t.step(DT, [REST, { ...REST, mainTap: true }]);
+    expect([t.party!.end, t.party!.cake, t.money, p.stats.cakes]).toEqual(['heil', null, PARTY.money, 1]);
+  });
+  test('it can be put down and picked up again, and nobody dashes with it', () => {
+    const { t, p } = served();
+    t.step(DT, [REST, { ...REST, secondTap: true }]);
+    expect(p.dash).toBe(0);
+    t.step(DT, [REST, { ...REST, mainTap: true }]);
+    expect([t.carries(p), !!t.party!.cake]).toEqual([false, true]);
+    t.step(DT, [REST, { ...REST, mainTap: true }]);
+    expect(t.carries(p)).toBe(true);
+  });
+  test('whoever falls has carried it for the last time; whoever leaves puts it down', () => {
+    const { t, p } = served();
+    t.fall(p, 1);
+    expect([t.party!.end, t.party!.cake, t.money]).toEqual(['platt', null, 0]);
+    expect(said(t, 'flop')).toBe(true);
+    const u = served();
+    u.t.leave(u.p.who.id);
+    expect([u.t.party!.end, u.t.party!.cake?.by]).toEqual([null, null]);
+  });
+  test.each(PLACES.map((p, i) => [p.id, i] as const))('%s: there is a way for the cake', (_, i) => {
+    const t = shift(PLACES[i]!.id, { night: 'geburtstag' });
+    t.time = PARTY.cake;
+    run(t, DT);
+    const { x, z, cake } = t.party!;
+    const { left } = t.way(cake!, x, z);
+    expect(left).toBeGreaterThan(4);
+    expect(left).toBeLessThan(40);
   });
 });
 

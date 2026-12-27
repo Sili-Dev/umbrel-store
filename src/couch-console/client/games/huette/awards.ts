@@ -23,6 +23,7 @@ const PRIZES: { of: (s: Stats) => number; from: number; name: string; why: (v: n
   { of: (s) => s.calmed, from: 1, name: 'Friedensnobelpreis', why: (v) => `${n(v, 'Gast', 'Gäste')} beruhigt` },
   { of: (s) => s.fed, from: 2, name: 'Feuermeister', why: (v) => `${n(v, 'Mal', 'Mal')} für Hitze gesorgt` },
   { of: (s) => s.dug, from: 1, name: 'Schneepflug', why: (v) => `${n(v, 'Lawine', 'Lawinen')} weggeschaufelt` },
+  { of: (s) => s.cakes, from: 1, name: 'Tortentransport', why: () => 'die Torte heil durch alle Kinder getragen' },
   { of: (s) => s.falls, from: 3, name: 'Bodenkontrolle', why: (v) => `${n(v, 'Mal', 'Mal')} hingefallen` },
   { of: (s) => Math.round(s.steps), from: 350, name: 'Marathon mit Schürze', why: (v) => `${n(v, 'Meter', 'Meter')} gelaufen` },
 ];
@@ -56,6 +57,8 @@ const NAMES: Record<Group['kind'], string[]> = {
   feier: ['Tante Gisela', 'Onkel Herbert', 'Trauzeuge Tim', 'Cousine Conny'],
   rot: ['Frikadellen-Fred', 'Ultra_Ute', 'Kurve Rot'],
   blau: ['Senf-Siggi', 'BlauerBernd', 'Block B'],
+  kind: ['Emil (7)', 'Klasse 1b', 'Mia, fast sieben', 'FinnDerDrache'],
+  eltern: ['Mama von Finn', 'Papa von Mia', 'Elternbeirat 1b'],
 };
 const pick = <T>(l: readonly T[], g: Group) => l[(g.id * 7 + g.guests[0]!.look) % l.length]!;
 /** What a group writes afterwards. */
@@ -79,6 +82,8 @@ export function review(g: Group): Review {
       feier: ['Beim Essen mehr geweint als bei der Trauung.', 'Habe zweimal getanzt und dreimal gegessen.'],
       rot: ['Auswärtssieg für meinen Magen!', 'Das Essen war ein Volltreffer. Der Schiri nicht.'],
       blau: ['Ohne Senf ist alles nichts. Hier war alles alles.', 'Zu Hause schmeckt mir das Spiel nie so gut.'],
+      kind: ['Mama tippt das für mich. Es war SUPER.', 'Ich habe meine Gabel behalten. Die ist jetzt mein Freund.'],
+      eltern: ['Ich habe sieben Minuten am Stück gesessen. Fünf Sterne.', 'Kind satt, Teppich fremd, Abend gerettet.'],
     } satisfies Record<Group['kind'], string[]>)[g.kind];
   return { name: pick(NAMES[g.kind], g), kind: g.kind, stars: Math.max(1, Math.min(5, Math.round(1 + g.mood * 4.3))), text: pick(says, g) };
 }

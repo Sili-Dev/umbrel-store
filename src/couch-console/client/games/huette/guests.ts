@@ -1,7 +1,7 @@
 import type { NightId } from './nights.ts';
 import { LEVELS, WISHES, isSteak, type Menu, type MenuId, type Order, type Wish } from './menu.ts';
 
-export type GuestKind = 'normal' | 'influencer' | 'oma' | 'eilig' | 'kritiker' | 'party' | 'paar' | 'feier' | 'rot' | 'blau';
+export type GuestKind = 'normal' | 'influencer' | 'oma' | 'eilig' | 'kritiker' | 'party' | 'paar' | 'feier' | 'rot' | 'blau' | 'kind' | 'eltern';
 interface Kind {
   name: string;
   /** How much longer they wait than others. */
@@ -26,6 +26,8 @@ export const GUESTS: Record<GuestKind, Kind> = {
   feier: { name: 'Hochzeitsgast', patience: 1.15, tip: 1.4, weight: 1, eats: 8, hello: ['Ich habe in der Kirche geweint. Vor Hunger.', 'Ich bin der Onkel. Von wem, weiß ich nicht.', 'Wann gibt es Torte? Ach so.', 'Schöne Braut. Und jetzt Essen!'] },
   rot: { name: 'Fan vom FC Frikadelle', patience: 1, tip: 1.1, weight: 1, eats: 7, hello: ['FRI-KA-DEL-LE!', 'Schnell, sonst verpasse ich das Tor!', 'Der Schiri braucht eine Brille!', 'Blau ist keine Farbe, Blau ist ein Zustand.'] },
   blau: { name: 'Fan vom SV Senf', patience: 1, tip: 1.1, weight: 1, eats: 7, hello: ['OHNE SENF IST ALLES NICHTS!', 'Das war nie im Leben Abseits!', 'Schnell, gleich ist Ecke!', 'Setz mich bloß nicht neben die Roten.'] },
+  kind: { name: 'Kind', patience: 1.25, tip: 0.8, weight: 1, eats: 6, hello: ['Ich bin schon sechsdreiviertel!', 'Ich darf heute ALLES!', 'Warum hast du eine Schürze an? Warum?', 'Ich muss mal. Nee, doch nicht.'] },
+  eltern: { name: 'Elternteil', patience: 1.3, tip: 1.6, weight: 1, eats: 7, hello: ['Finn, lass das! Entschuldigung.', 'Haben Sie auch etwas ganz ohne Kinder?', 'Ich bin seit fünf Uhr wach.', 'Wem gehört das Kind da? Oh. Mir.'] },
 };
 
 const pick = <T>(list: readonly T[], rng: () => number) => list[Math.floor(rng() * list.length)]!;
@@ -33,6 +35,7 @@ export const order = {
   kind(place: MenuId, rush: boolean, last: GuestKind | null, rng: () => number, night: NightId | null = null): GuestKind {
     if (night === 'hochzeit' && rng() < 0.85) return 'feier';
     if (night === 'fussball' && rng() < 0.9) return rng() < (last === 'rot' ? 0.3 : last === 'blau' ? 0.7 : 0.5) ? 'rot' : 'blau';
+    if (night === 'geburtstag' && rng() < 0.9) return rng() < 0.65 ? 'kind' : 'eltern';
     if (rush && !night && place === 'doener' && rng() < 0.75) return 'party';
     const r = rng();
     const k: GuestKind = r < 0.52 ? 'normal' : r < 0.65 ? 'oma' : r < 0.78 ? 'influencer' : r < 0.9 ? 'eilig' : 'kritiker';
@@ -72,4 +75,6 @@ export const PAYS: Record<GuestKind, string[]> = {
   feier: ['Ich zahle! Nein, ich! Na gut, ich.', 'Das Geschenk war teurer als gedacht.'],
   rot: ['Auf den Sieg!', 'Schnell, die zweite Halbzeit!'],
   blau: ['Hier. Und Senf gibt es gratis, ja?', 'Schnell, es gibt Ecke!'],
+  kind: ['Ich zahle! Mit Mamas Geld!', 'Reichen auch drei Murmeln?'],
+  eltern: ['Egal, was es kostet. Hauptsache, sie sitzen.', 'Der Rest ist für Ihre Nerven.'],
 };

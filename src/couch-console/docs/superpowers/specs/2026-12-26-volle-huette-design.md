@@ -75,3 +75,13 @@ Each place needs a mishap that asks for something new from the crew, so these tw
 - Berghütte „Zur letzten Lawine“, 22 stars: the stove eats wood, which the preparation fetches from the other end of the kitchen. After a warning an avalanche closes the entrance and knocks over whoever stands there. Nobody comes or goes until it is shovelled away (it also melts, slowly); then everybody who waited outside comes at once.
 - Burgschänke „Zum satten Drachen“, 30 stars: a dragon heats grill and pots. He eats anything from the kitchen, burnt things fill him most. Fed too much he sneezes: red circles, then whoever stands there falls and a pan is on fire. Now and then he sneezes anyway, or, if he is hungry, takes what lies about. The dining room goes around the kitchen on three sides.
 - Computers fetch wood, feed him before he is hungry, never too much, and shovel.
+
+## A fifth special evening: the birthday (0.23.0)
+
+Works in all seven places. The first group is always children; two in three tables are children, the rest mostly their parents.
+
+- Two or three children run between the tables, with a red circle under them while they run. Whoever walks into one falls. Whoever stands still, or is caught up from behind, does not: the child turns around. So nobody can be knocked over while typing an order.
+- A child that waits changes its mind, at most twice. The ticket changes by itself, blinks on the big screen and is announced to the kitchen. A plate that is already complete for its ticket is safe.
+- 58 seconds before the doors close the cake appears at the far end of the dining room from the pink circle. It is carried in both hands, slowly, without dashing, and may be put down. In one piece it is worth 20 €, good moods and weight for the stars; dropped, the children eat it off the floor, and nothing is lost but the bonus. Either way they stop running.
+- The cake is no item of the kitchen: counters, bins, belt, bends and dragon know nothing of it.
+- Computers wait for children to turn around. If a person could fetch the cake, they leave it for twenty seconds.

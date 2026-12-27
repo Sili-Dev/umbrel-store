@@ -148,6 +148,92 @@ export function dress(t: Shift, night: NightId): Decor {
     });
   }
 
+  if (night === 'geburtstag') {
+    const paint = ['#ff5a47', '#ffc928', '#35b8e0', '#6cc04a', '#ff5fb0'];
+    const all = paint.map((c) => P(c, 0.6));
+    const [white, brown, icing] = [P('#ffffff', 0.5), P('#8a4a26', 0.8), P('#ff9ab8', 0.5)];
+    arcs(2.4, (x, y, i) => {
+      const o = put(new THREE.ConeGeometry(0.17, 0.34, 3), all[i % 5]!, x, y - 0.12, 0.6, still);
+      o.rotation.set(PI, 0, 0);
+      o.scale.z = 0.15;
+    }, (x, i) => {
+      for (let k = 0; k < 3; k++) ball(0.17, all[(i + k) % 5]!, x + (k - 1) * 0.15, 1.72 + (k % 2) * 0.16, 0.62, still, 1, 1.15, 1);
+    });
+    const rnd = dice(5);
+    for (const s of t.tables) {
+      // Streamers and a bit of everything.
+      for (let i = 0; i < 9; i++) box(0.05, 0.008, 0.035, all[i % 5]!, s.x + (rnd() - 0.5) * 0.7, TABLE + 0.012, s.z + (rnd() - 0.5) * (s.seats === 4 ? 1.1 : 0.5), still, 0.002).rotation.y = rnd() * 3;
+      rod(0.06, 0.05, 0.13, all[s.no % 5]!, s.x, TABLE + 0.07, s.z - 0.06, still, 12);
+      rod(0.01, 0.01, 0.2, white, s.x + 0.02, TABLE + 0.17, s.z - 0.06, still, 5).rotation.z = -0.3;
+    }
+    // What was brought along, and nobody may open yet.
+    const pile = limb(group, wall, front.y, front.z);
+    pile.scale.setScalar(front.k);
+    ([[-0.75, 0, 0.62, 0.55, 0], [0.05, 0, 0.8, 0.72, 2], [0.85, 0, 0.55, 0.42, 3], [0.1, 0.72, 0.5, 0.4, 4], [-0.72, 0.55, 0.4, 0.3, 1]] as const).forEach(([x, y, l, h, c], i) => {
+      const o = limb(pile, x, y, 0);
+      o.rotation.y = (i % 2 ? -1 : 1) * 0.2;
+      box(l, h, l, all[c]!, 0, h / 2, 0, o, 0.03);
+      const ribbon = all[(c + 1) % 5]!;
+      box(l + 0.015, h + 0.015, 0.09, ribbon, 0, h / 2, 0, o, 0.01);
+      box(0.09, h + 0.015, l + 0.015, ribbon, 0, h / 2, 0, o, 0.01);
+      for (const s of [-1, 1]) ball(0.09, ribbon, s * 0.09, h + 0.06, 0, o, 1.2, 0.7, 0.6);
+    });
+    melt(pile);
+    float([x0 - 0.4, x0 + 0.25, x1 - 0.2, x1 + 0.4, wall - 1.8, wall + 1.8].map((x, i) => balloon(x, front.y + 1.35 + (i % 2) * 0.35, front.z, paint[i % 5]!, 'ball')));
+    const f = flakes(t, 70, paint, 0.11, 0.14);
+    group.add(f.m);
+    ticks.push((_, time) => f.tick(time));
+    // The cake: with a trolley under it while it waits, without one in somebody's arms.
+    const cake = limb(group);
+    rod(0.42, 0.42, 0.03, white, 0, 0.015, 0, cake, 26);
+    [[0.35, 0.2], [0.24, 0.17]].reduce((y, [r, h], i) => {
+      rod(r!, r!, h!, i ? icing : brown, 0, y + h! / 2, 0, cake, 26);
+      rod(r! + 0.015, r! + 0.015, 0.05, i ? white : icing, 0, y + h!, 0, cake, 26);
+      const n = i ? 9 : 13;
+      for (let k = 0; k < n; k++) ball(0.04, all[k % 5]!, cos((k / n) * 2 * PI) * r!, y + h! + 0.03, sin((k / n) * 2 * PI) * r!, cake);
+      return y + h!;
+    }, 0.03);
+    const fire = new THREE.MeshBasicMaterial({ color: '#ffb52e', toneMapped: false });
+    for (let k = 0; k < 7; k++) {
+      const [x, z] = k ? [cos(k * 1.05) * 0.15, sin(k * 1.05) * 0.15] : [0, 0];
+      rod(0.016, 0.016, 0.15, all[k % 5]!, x, 0.5, z, cake, 6);
+      ball(0.028, fire, x, 0.61, z, cake, 1, 1.6, 1);
+    }
+    melt(cake);
+    const cart = limb(group);
+    box(0.85, 0.04, 0.65, white, 0, 0.5, 0, cart, 0.02);
+    box(0.8, 0.03, 0.6, all[2]!, 0, 0.2, 0, cart, 0.02);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      rod(0.02, 0.02, 0.46, P('#c9d2da', 0.3), a * 0.37, 0.28, b * 0.27, cart, 6);
+      ball(0.045, P('#22222c'), a * 0.37, 0.045, b * 0.27, cart);
+    }
+    melt(cart);
+    // The other way it can end.
+    const mess = limb(group);
+    for (let i = 0; i < 12; i++) ball(0.1 + rnd() * 0.12, [brown, icing, white][i % 3]!, (rnd() - 0.5) * 0.8, 0.02, (rnd() - 0.5) * 0.8, mess, 1.3, 0.35, 1.1);
+    for (let k = 0; k < 4; k++) rod(0.016, 0.016, 0.15, all[k]!, (rnd() - 0.5) * 0.6, 0.09, (rnd() - 0.5) * 0.6, mess, 6).rotation.set(1.3, k, 0.4);
+    melt(mess);
+    ticks.push((s, time) => {
+      const y = s.party!;
+      const by = y.cake?.by;
+      const at = y.cake ?? y;
+      cake.visible = !!y.cake || y.end === 'heil';
+      cart.visible = cake.visible && !by;
+      mess.visible = y.end === 'platt';
+      mess.position.set(y.x, 0, y.z);
+      cart.position.set(at.x, 0, at.z);
+      if (by) {
+        // It wobbles, and that is all it does. Usually.
+        const l = Math.min(1, Math.hypot(by.vx, by.vz));
+        cake.position.set(by.x + cos(by.heading) * 0.5, 0.72, by.z + sin(by.heading) * 0.5);
+        cake.rotation.set(sin(time * 9) * 0.07 * l, -by.heading, sin(time * 7) * 0.09 * l);
+      } else {
+        cake.position.set(at.x, 0.52, at.z);
+        cake.rotation.set(0, 0, 0);
+      }
+    });
+  }
+
   if (night === 'fussball') {
     const [red, blue, white] = [P('#e0322a', 0.6), P('#2a62d8', 0.6), P('#fffaf0', 0.7)];
     // The dining room is a pitch.

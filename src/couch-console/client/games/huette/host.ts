@@ -404,6 +404,7 @@ export default function create(ctx: HostCtx): HostGame {
       }
       el.classList.toggle('late', b.late === 1);
       el.classList.toggle('hot', b.late === 2);
+      el.classList.toggle('fresh', b.fresh);
       return el;
     }), ...(more > 0 ? [h('li.more', null, h('b', null, `+${more}`))] : []));
   }
@@ -452,7 +453,7 @@ export default function create(ctx: HostCtx): HostGame {
       return { phase: 'lobby', char: charOf(id), split, job: jobOf(id), place: where, crew, bots: botsView(), night: extras().night, tonight, goal: `${goalText(goal(), team().length)}. Bringt ${euro(PRIZE)}, wenn der Abend mindestens einen Stern schafft.`, career: mode === 'career' ? journey() : null };
     }
     if (phase === 'results') return { phase, char: p.who.char, stars: shift.stars(), money: shift.money, award: prizes.get(id) ?? null, goal: result(), career: mode === 'career' ? { opened, shop: offers(career).some((p) => mayBuy(career, p)) } : null };
-    return { phase: 'play', char: p.who.char, place: shift.place.id, job: titleOf(split, p.roles), offer: shift.offer(p), hands: hands(p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
+    return { phase: 'play', char: p.who.char, place: shift.place.id, job: titleOf(split, p.roles), offer: shift.offer(p), hands: hands(shift, p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
   }
 
   toLobby();

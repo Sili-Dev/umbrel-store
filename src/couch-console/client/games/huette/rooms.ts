@@ -28,6 +28,7 @@ const DRESS: Record<NightId, Partial<Style>> = {
   hochzeit: { cloth: '#ffffff', chair: '#f7a9c1', brick: ['#fff4f5', '#f7dfe6'], cap: '#edc25a', sky: '#ffcbd9', fog: '#ffdbe5', sun: '#ffeedd', power: 2.6, soft: 1.35, shade: '#e6a8bd', ground: '#a9d592', dining: 'planks', dine: ['#f1dcc6', '#e8ceb4'] },
   fussball: { cloth: '#fffaf0', chair: '#22303a', brick: ['#f0ede2', '#d5d2c4'], cap: '#22303a', sky: '#1f3f6a', fog: '#2b5580', sun: '#ffffff', power: 2.6, soft: 1.25, shade: '#5a8a6a', ground: '#357f3c', dining: 'tiles', dine: ['#55b05a', '#479f4e'] },
   amt: { cloth: '#cfd6da', chair: '#66727b', brick: ['#cdd1d3', '#b7bdc1'], cap: '#6f7a82', sky: '#aebac2', fog: '#c5cfd5', sun: '#eef3ff', power: 2.1, soft: 1.4, shade: '#8a949c', ground: '#8f989d', dining: 'tiles', dine: ['#d5d2c6', '#c2bfb2'] },
+  geburtstag: { cloth: '#fff3b0', chair: '#ff7a59', brick: ['#fff6df', '#ffe3a8'], cap: '#35b8e0', sky: '#8fdcf5', fog: '#b4e8f7', sun: '#fff4d6', power: 2.7, soft: 1.35, shade: '#c9a24a', ground: '#8fd45f', dining: 'tiles', dine: ['#ffe9b8', '#bfe8ee'] },
   strom: { sky: '#060914', fog: '#060914', ground: '#1c2742' },
 };
 // No wedding melts the snow.
