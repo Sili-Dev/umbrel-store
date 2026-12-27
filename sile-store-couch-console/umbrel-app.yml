@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.19.0"
+version: "0.20.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -29,7 +29,8 @@ description: >-
   players, all together): a crew of sea birds hauls an old fishing cutter on wheels across a
   dune, with anchor winch, planks and a lot of pushing. Volle Hütte (1 to 8
   players, all together): run a restaurant, from the chopping board to the till,
-  in a kebab shop, a pizzeria or a steakhouse.
+  in a kebab shop, a pizzeria, a steakhouse, a snack truck or a sushi bar, for
+  one shift or as a career.
 
 
   In every game but Stille Kritzelpost you choose whether computers play along,
@@ -40,7 +41,43 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
-  In Helden unter Strom every hero now has an attack of their own on the first
+  Volle Hütte has a career now. Every shift earns stars and money. Stars open the
+  next place, and between two shifts everybody votes on the phone on what to buy:
+  another stove, faster shoes, a fire extinguisher or a dish washer that now and
+  then eats a plate. After good evenings more guests come. The career is kept in
+  the browser of the big screen; choose "Karriere" on the phone of whoever leads
+  the menu.
+
+
+  Two new places, in the career and for a single shift: a snack truck that drives
+  while you cook, so whatever lies about slides away in every bend, and a sushi
+  bar where a belt carries the plates past the guests.
+
+
+  Volle Hütte now has two jobs instead of four: the kitchen and the service.
+  Whoever is in the kitchen fetches, chops, cooks and washes up; the service
+  seats the guests, takes orders, serves and works out the change. Stick and
+  buttons stay the same. If you prefer the four jobs, whoever leads the menu
+  chooses "4 Rollen" on the phone.
+
+
+  The kitchen now has recipes: tap "Rezepte" or an order on the phone and it
+  tells step by step what has to be done. The line above the stick says what is
+  missing on your plate. On the big screen every crate has a name, and
+  everything that lies about or is carried shows what it is and whether it has
+  to be cut or heated next. A plate that is ready for an order turns green.
+
+
+  Guests now come in groups of up to four, and there are small and large tables.
+  Three or more need a large one. A couple may sit there too, but then the next
+  family has to wait at the door.
+
+
+  The computers in Volle Hütte share the work when they do the same job, and no
+  longer let finished pizzas burn while they top the next one.
+
+
+  New in 0.19.0: in Helden unter Strom every hero now has an attack of their own on the first
   button, and the button bears its name. Titan Zero shoots up to his enemies,
   Webstrike pulls them over with a whip of web, Deadeye fires small arrows from
   afar, Black Venom slips through and hits harder from behind, Gammageddon hits

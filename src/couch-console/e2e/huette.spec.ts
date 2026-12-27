@@ -31,7 +31,19 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   await shot(host, 'huette-menu');
   await anna.getByRole('button', { name: 'Los geht’s' }).click();
   await expect(host.locator('.panel.lobby')).toContainText('Anna startet.');
-  await anna.getByRole('button', { name: /^Service/ }).click();
+  // Two jobs to begin with, and both are taken. Whoever changes to four stays on their side.
+  await expect(anna.locator('.jobs button')).toHaveCount(2);
+  await anna.locator('.jobs').getByRole('button', { name: /^Service/ }).click();
+  await ben.locator('.jobs').getByRole('button', { name: /^Küche/ }).click();
+  await expect(host.locator('.panel.lobby')).toContainText('Ohne Computer.');
+  await expect(host.locator('.name')).toHaveCount(2);
+  await shot(anna, 'phone-huette-two'); await shot(ben, 'phone-huette-two-portrait');
+  await expect(ben.getByRole('button', { name: '4 Rollen' })).toHaveCount(0);
+  await anna.getByRole('button', { name: '4 Rollen' }).click();
+  await expect(ben.locator('.jobs button')).toHaveCount(4);
+  await expect(ben.locator('.jobs [aria-pressed=true]')).toHaveText(/Vorbereitung|Herd/);
+  await expect(anna.locator('.jobs [aria-pressed=true]')).toHaveText(/Service|Kasse/);
+  await anna.locator('.jobs').getByRole('button', { name: /^Service/ }).click();
   await ben.getByRole('button', { name: /^Vorbereitung/ }).click();
   await ben.getByRole('button', { name: 'Bertha Rumms' }).click();
   await expect(ben.locator('.closet h1')).toHaveText('Bertha Rumms');
@@ -39,7 +51,7 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   // Two computers do the two jobs that are left.
   await expect(host.locator('.panel.lobby')).toContainText('2 Computer helfen mit.');
   await expect(host.locator('.name')).toHaveCount(4);
-  for (const place of ['Steakhouse', 'Pizzeria', 'Dönerladen']) {
+  for (const place of ['Imbisswagen', 'Sushi-Bar', 'Steakhouse', 'Pizzeria', 'Dönerladen']) {
     await anna.getByRole('button', { name: new RegExp(place) }).click();
     await expect(host.locator('.where')).toContainText(place);
     await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
@@ -92,4 +104,98 @@ test('two phones choose jobs, take an order and open the kitchen', async ({ brow
   await anna.getByRole('button', { name: 'Menü' }).click();
   await anna.getByRole('button', { name: 'Spiel für alle beenden' }).click();
   await expect(host.locator('.home')).toBeVisible();
+});
+
+test('with two jobs a late guest joins, and alone one does everything', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const host = await openHost(browser);
+  const anna = await join(browser, 'Anna');
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.locator('.jobs').getByRole('button', { name: /^Küche/ }).click();
+  await expect(host.locator('.panel.lobby')).toContainText('1 Computer hilft mit.');
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(anna.locator('.job')).toHaveText('Küche');
+  await expect(anna.locator('.news')).toHaveCount(2);
+  // A look at the recipes, and back to work.
+  await anna.getByRole('button', { name: 'Rezepte' }).click();
+  await expect(anna.locator('.book .recipe')).toHaveCount(3);
+  await expect(anna.locator('.stick')).toBeHidden();
+  await shot(anna, 'phone-huette-recipes');
+  await anna.getByRole('button', { name: 'Zurück an die Arbeit' }).click();
+  await expect(anna.locator('.stick')).toBeVisible();
+  await expect(host.locator('.crate')).toHaveCount(4);
+  // The computer takes an order; tapping it tells how this one is made.
+  await anna.getByRole('button', { name: /^Rezept für Tisch/ }).first().click({ timeout: 60_000 });
+  await expect(anna.locator('.recipe.now')).toContainText('Tisch');
+  await shot(anna, 'phone-huette-ticket');
+  await anna.getByRole('button', { name: 'Zurück an die Arbeit' }).click();
+  const ben = await join(browser, 'Ben');
+  await expect(ben.locator('.job')).toHaveText('Service');
+  await expect(ben.getByRole('button', { name: 'Rezepte' })).toBeHidden();
+  await expect(host.locator('.name')).toHaveCount(2);
+  await shot(anna, 'phone-huette-kitchen');
+  await anna.getByRole('button', { name: 'Menü' }).click();
+  await anna.getByRole('button', { name: 'Spiel für alle beenden' }).click();
+  await expect(host.locator('.home')).toBeVisible();
+  await ben.context().close();
+  // The leader does without computers.
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await anna.getByRole('button', { name: 'Keine', exact: true }).click();
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(anna.locator('.job')).toHaveText('Küche + Service');
+  await shot(anna, 'phone-huette-solo');
+});
+
+test('in a career the crew votes on what to buy, and keeps it', async ({ browser }) => {
+  test.setTimeout(120_000);
+  // They have worked before: enough for the second place, and for some shopping.
+  const host = await openHost(browser, (p) => p.addInitScript(() => localStorage.getItem('huette-karriere') || localStorage.setItem('huette-karriere', JSON.stringify({ nights: 2, stars: 5, money: 90_000, own: [], at: { doener: { won: 2, best: 3 } } }))));
+  const anna = await join(browser, 'Anna');
+  const ben = await join(browser, 'Ben', true);
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(anna.locator('.closet .purse')).toHaveCount(0);
+  await anna.getByRole('button', { name: 'Karriere' }).click();
+  await expect(host.locator('.path li')).toHaveCount(5);
+  await expect(host.locator('.path .shut')).toHaveCount(3);
+  await expect(host.locator('.where')).toContainText('Pizzeria');
+  await expect(anna.getByRole('button', { name: /^Steakhouse/ })).toBeDisabled();
+  await expect(ben.locator('.closet .purse')).toContainText('900,00');
+  await expect(ben.getByRole('button', { name: 'Einkaufen gehen' })).toHaveCount(0);
+  await host.waitForTimeout(process.env.SHOTS ? 1200 : 0);
+  await shot(host, 'huette-career'); await shot(anna, 'phone-huette-career');
+  await anna.getByRole('button', { name: 'Einkaufen gehen' }).click();
+  await expect(host.locator('.wares li')).toHaveCount(4);
+  const first = anna.locator('.wares button').first();
+  const name = (await first.locator('b').textContent())!;
+  await first.click();
+  await expect(host.locator('.faces .face')).toHaveCount(1);
+  await expect(anna.locator('.ready')).toContainText('Abstimmung beenden');
+  await ben.locator('.wares button').first().click();
+  await expect(host.locator('.faces .face')).toHaveCount(2);
+  await shot(host, 'huette-shop'); await shot(anna, 'phone-huette-shop'); await shot(ben, 'phone-huette-shop-land');
+  await expect(host.locator('.panel h1')).toHaveText(`Gekauft: ${name}!`);
+  await expect(host.locator('.panel h1')).toHaveText('Was kaufen wir?');
+  await expect(host.locator('.wares')).not.toContainText(name);
+  // The leader does not wait for the last vote.
+  await anna.getByRole('button', { name: /^Sparen/ }).click();
+  await anna.getByRole('button', { name: 'Abstimmung beenden' }).click();
+  await expect(host.locator('.panel.lobby')).toBeVisible();
+  await expect(anna.locator('.closet .purse')).toContainText(name);
+  await anna.getByRole('button', { name: 'Laden auf!' }).click();
+  await expect(ben.locator('.job')).toBeVisible();
+  // The television remembers it, even after it was switched off.
+  expect(await host.evaluate(() => JSON.parse(localStorage.getItem('huette-karriere')!).own.length)).toBe(1);
+  await anna.getByRole('button', { name: 'Menü' }).click();
+  await anna.getByRole('button', { name: 'Spiel für alle beenden' }).click();
+  await anna.getByRole('button', { name: 'Volle Hütte' }).click();
+  await anna.getByRole('button', { name: 'Los geht’s' }).click();
+  await expect(anna.locator('.closet .purse')).toContainText(name);
+  await anna.getByRole('button', { name: 'Karriere neu anfangen' }).click();
+  await expect(anna.locator('.closet .purse')).toContainText(name);
+  await anna.getByRole('button', { name: /^Wirklich/ }).click();
+  await expect(anna.locator('.closet .purse')).toContainText('0 Sterne');
+  await expect(host.locator('.path .shut')).toHaveCount(4);
 });

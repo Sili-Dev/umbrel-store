@@ -9,31 +9,53 @@ import { portrait } from '../wrestle/faces.ts';
 import { Band } from '../wrestle/music.ts';
 import { awards, reviews } from './awards.ts';
 import { helpers, obey } from './bots.ts';
-import { icon, signIcon } from './icons.ts';
+import { ahead, BONUS, buy, cleanCareer, crowd, earn, fresh, isOpen, mayBuy, offers, PATH, rankOf, SHOP, tally, type Vote } from './career.ts';
+import { local } from '../../lib/store.ts';
+import { FACE, icon, signIcon } from './icons.ts';
 import { euro } from './menu.ts';
 import { form, hands, hint, news, rail } from './news.ts';
 import { Noisemaker, TUNES, type NoiseName } from './noises.ts';
 import { PLACES } from './places.ts';
 import { Scene } from './scene.ts';
-import { assign, cleanStick, DT, REST, ROLES, SHIFT, Shift, type Input, type Role } from './sim.ts';
-import { clock, type Award, type HuetteView } from './view.ts';
+import { cleanStick, DT, JOB, REST, ROLE, SHIFT, Shift, SPLITS, staff, titleOf, type Input, type Job, type Split } from './sim.ts';
+import { clock, type Award, type HuetteView, type Journey } from './view.ts';
 
 const MAX = 8;
+/** So many orders fit next to each other at the top; the kitchen has all of them on the phone. */
+const RAIL = 14;
 const BOTS = ['Gustl', 'Moni', 'Detlef', 'Uschi', 'Ronny', 'Gerda', 'Fritz'];
 /** Who comes without a wish gets the first of these that is free. */
-const FIRST: Role[] = ['cook', 'service', 'prep', 'till'];
+const FIRST: Record<Split, Job[]> = { 2: ['kitchen', 'front'], 4: ['cook', 'service', 'prep', 'till'] };
+const roomOf = (j: Job) => ROLE[JOB[j].roles[0]!].room;
 
 interface Pad { x: number; z: number; second: boolean; mainTaps: number; secondTaps: number }
 
 // For the whole evening, until the page is loaded anew.
 const chosen = new Map<number, number>();
-const jobs = new Map<number, Role>();
+const jobs = { 2: new Map<number, Job>(), 4: new Map<number, Job>() };
+let split: Split = 2;
 let bots: Bots = 'auto';
 let where = 0;
+/** One evening, or one after the other with everything that was earned. */
+let mode: 'single' | 'career' = 'single';
+const SAVE = 'huette-karriere';
 
 export default function create(ctx: HostCtx): HostGame {
   const scene = new Scene();
-  let phase: 'lobby' | 'play' | 'closed' | 'results' = 'lobby';
+  let phase: 'lobby' | 'play' | 'closed' | 'results' | 'shop' = 'lobby';
+  let career = cleanCareer(local.get(SAVE));
+  const keep = (c: typeof career) => {
+    career = c;
+    local.set(SAVE, JSON.stringify(c));
+  };
+  let opened: string | null = null;
+  const votes = new Map<number, Vote>();
+  /** Seconds until the votes count, and until the next round. */
+  let closing = 0;
+  let sold = 0;
+  let bought: string | null = null;
+  const nameOf = (id: string) => PLACES.find((p) => p.id === id)!.name;
+  const extras = () => (mode === 'career' ? { own: career.own, crowd: crowd(career, PLACES[where]!.id) } : {});
   let shift = new Shift(PLACES[where]!, []);
   let minds = helpers();
   let lineup = '';
@@ -80,9 +102,14 @@ export default function create(ctx: HostCtx): HostGame {
     return c;
   }
   function jobOf(id: number) {
-    let r = jobs.get(id);
-    if (!r) jobs.set(id, (r = rarest(FIRST, here().map((p) => jobs.get(p.id)))));
-    return r;
+    let j = jobs[split].get(id);
+    if (!j) {
+      // Whoever chose a job with the other number of jobs stays on that side of the house.
+      const was = jobs[split === 2 ? 4 : 2].get(id);
+      const list = FIRST[split].filter((x) => !was || roomOf(x) === roomOf(was));
+      jobs[split].set(id, (j = rarest(list, here().map((p) => jobs[split].get(p.id)))));
+    }
+    return j;
   }
   const who = (p: { id: number; name: string; color: number }) => ({ id: p.id, name: p.name, color: p.color, char: charOf(p.id) });
 
@@ -90,7 +117,7 @@ export default function create(ctx: HostCtx): HostGame {
     const people = here();
     const max = MAX - people.length;
     // As many as there are jobs that nobody wants.
-    const auto = ROLES.length - new Set(people.map((p) => jobOf(p.id))).size;
+    const auto = SPLITS[split].length - new Set(people.map((p) => jobOf(p.id))).size;
     return { want: bots, n: howMany(bots, { auto, min: 0, max }), min: 0, max, note: 'Auto heißt: Computer übernehmen, was niemand machen will. Ohne Computer bekommt ihr die freien Jobs dazu.' };
   }
   /** Everybody who will work, with their jobs. */
@@ -99,13 +126,15 @@ export default function create(ctx: HostCtx): HostGame {
     const colors = PAWNS.map((_, i) => i).filter((c) => !people.some((p) => p.color === c));
     const want = people.map((p) => jobOf(p.id));
     const crew = Array.from({ length: botsView().n }, (_, i) => {
-      want.push(rarest(FIRST, want));
+      want.push(rarest(FIRST[split], want));
       return { id: -1 - i, name: BOTS[i]!, color: colors[i % colors.length] ?? 0, char: (people.length + i * 3 + 1) % CHARS.length };
     });
-    return [...people.map(who), ...crew].map((w, i) => ({ who: w, roles: assign(want)[i]!, bot: w.id < 0 }));
+    const roles = staff(split, want);
+    return [...people.map(who), ...crew].map((w, i) => ({ who: w, roles: roles[i]!, bot: w.id < 0 }));
   }
 
   function toLobby() {
+    if (mode === 'career' && !isOpen(career, PLACES[where]!.id)) where = 0;
     phase = 'lobby';
     band.song('pause');
     lineup = '';
@@ -117,12 +146,13 @@ export default function create(ctx: HostCtx): HostGame {
   }
   function showLobby() {
     const t = team();
-    const key = JSON.stringify([where, t]);
+    const key = JSON.stringify([where, t, mode, mode === 'career' && career]);
     if (key === lineup) return;
     lineup = key;
     const place = PLACES[where]!;
-    if (shift.place !== place || shift.time > 0 || scene.lobby === false) {
-      shift = new Shift(place, []);
+    const has = mode === 'career' ? career.own : [];
+    if (shift.place !== place || shift.time > 0 || scene.lobby === false || String([...shift.own]) !== String(has)) {
+      shift = new Shift(place, [], Math.random, extras());
       scene.load(shift);
     }
     // Everybody already stands where they are going to work.
@@ -133,14 +163,24 @@ export default function create(ctx: HostCtx): HostGame {
     panel.className = 'panel lobby';
     panel.replaceChildren(
       h('h1', null, 'Volle Hütte'),
+      ...(mode === 'career' ? [path()] : []),
       h('p.where', null, h('b', null, place.name), place.about),
       h('p.how', null, 'Such dir auf dem Handy ein Tier und einen Job aus.', h('br'), `${boss?.name ?? 'Jemand'} startet.`, h('small', null, computers(botsView().n, 'hilft mit', 'helfen mit'))),
     );
   }
 
+  /** All places in a row: those that are open with their best evening, the others with what they cost. */
+  function path() {
+    return h('div.path', null,
+      h('p', null, h('b', null, rankOf(career)), h('span', null, signIcon('star'), String(career.stars)), h('span', null, signIcon('pay'), euro(career.money))),
+      h('ol', null, PATH.map(({ id, stars: need }) => {
+        const open = isOpen(career, id);
+        return h('li', { class: `${id} ${open ? '' : 'shut'} ${PLACES[where]!.id === id ? 'now' : ''}` }, icon(FACE[id]), open ? stars(career.at[id]?.best ?? 0, 3) : h('span.need', null, signIcon('lock'), `${need} Sterne`));
+      })));
+  }
   function begin() {
     if (!here().length) return;
-    shift = new Shift(PLACES[where]!, team());
+    shift = new Shift(PLACES[where]!, team(), Math.random, extras());
     minds = helpers();
     pads.clear();
     sent.clear();
@@ -174,15 +214,93 @@ export default function create(ctx: HostCtx): HostGame {
     count.classList.remove('long');
     band.song('pause');
     prizes = awards(shift.players);
+    opened = null;
+    if (mode === 'career') {
+      const e = earn(career, shift.place.id, shift.stars(), shift.money);
+      keep(e.career);
+      opened = e.opened && nameOf(e.opened);
+    }
     const says = ['Das Ordnungsamt hat Fragen.', 'Man kann hier essen. Muss man aber nicht.', 'Richtig guter Laden!', 'Die Leute stehen bis zur Autobahn!'][shift.stars()]!;
     panel.className = 'panel results';
     panel.replaceChildren(
-      h('div.verdict', null, stars(shift.stars(), 3), h('h1', null, says), h('p', null, `${euro(shift.money)} in der Kasse, ${shift.past.filter((g) => g.log.paid).length} von ${shift.past.length} Gruppen haben bezahlt`)),
+      h('div.verdict', null, stars(shift.stars(), 3), h('h1', null, says), h('p', null, `${euro(shift.money)} in der Kasse, ${shift.past.filter((g) => g.log.paid).length} von ${shift.past.length} Gruppen haben bezahlt`),
+        mode === 'career' ? h(`p.${opened ? 'opened' : 'gain'}` as 'p', null, opened ? `Neu eröffnet: ${opened}!` : gain()) : null),
       h('ul.reviews', null, reviews(shift).map((r) => h('li', null, stars(r.stars, 5), h('q', null, r.text), h('cite', null, r.name)))),
       h('ol', null, shift.players.map((b, i) => h('li', { style: { '--pawn': pawnHex(b.who.color), 'animation-delay': `${i * 90}ms` } }, portrait(b.who.color, b.who.char), h('span', null, b.who.name), h('b', null, prizes.get(b.who.id)!.name), h('small', null, prizes.get(b.who.id)!.why)))),
       h('p', null, 'Weiter geht es auf dem Handy.'),
     );
     ctx.refresh();
+  }
+
+  const gain = () => {
+    const next = ahead(career);
+    return `${shift.stars() ? `Dazu ${euro(shift.stars() * BONUS)} für die Sterne. ` : ''}Teamkasse: ${euro(career.money)}. ${next ? `Noch ${next.stars - career.stars} ${next.stars - career.stars === 1 ? 'Stern' : 'Sterne'} bis: ${nameOf(next.id)}` : `Euer Titel: ${rankOf(career)}`}`;
+  };
+
+  // ---- Between two evenings
+
+  function toShop() {
+    phase = 'shop';
+    votes.clear();
+    closing = sold = 0;
+    bought = null;
+    count.textContent = '';
+    count.classList.remove('long');
+    band.song('pause');
+    showShop();
+    ctx.refresh();
+  }
+  /** Only those who are here count. */
+  const cast = () => here().flatMap((p) => (votes.has(p.id) ? [votes.get(p.id)!] : []));
+  function showShop() {
+    const faces = (v: Vote) => h('div.faces', null, here().filter((p) => votes.get(p.id) === v).map((p) => portrait(p.color, charOf(p.id))));
+    const list = offers(career);
+    panel.className = 'panel shop';
+    panel.replaceChildren(
+      h('h1', null, bought ? `Gekauft: ${bought}!` : 'Was kaufen wir?'),
+      h('p.purse', null, signIcon('pay'), h('b', null, euro(career.money)), 'in der Teamkasse'),
+      h('ul.wares', null, list.map((p) => h('li', { class: mayBuy(career, p) ? '' : 'dear' }, h('b', null, SHOP[p].name), h('span', null, SHOP[p].does), h('em', null, SHOP[p].about), h('strong', null, euro(SHOP[p].price)), faces(p))),
+        h('li.save', null, h('b', null, list.length ? 'Sparen' : 'Alles gekauft!'), h('span', null, list.length ? 'Das Geld bleibt in der Teamkasse, und weiter geht es.' : 'Mehr passt nicht in den Laden.'), faces('sparen'))),
+      h('p', null, 'Stimmt auf dem Handy ab.'),
+    );
+  }
+  function vote(id: number, v: unknown) {
+    if (sold > 0 || (v !== 'sparen' && !mayBuy(career, v))) return;
+    votes.set(id, v as Vote);
+    voted();
+  }
+  function voted() {
+    // A moment to change one's mind once everybody has voted.
+    closing = here().length > 0 && here().every((p) => votes.has(p.id)) ? 1.6 : 0;
+    showShop();
+    ctx.refresh();
+  }
+  function decide() {
+    closing = 0;
+    const { vote: v } = tally(cast());
+    if (v === 'sparen' || !mayBuy(career, v)) return toLobby();
+    keep(buy(career, v));
+    bought = SHOP[v].name;
+    votes.clear();
+    sold = 2.2;
+    play('cash');
+    showShop();
+    ctx.refresh();
+  }
+  function shopping(dt: number) {
+    if (closing > 0 && (closing -= dt) <= 0) return decide();
+    if (sold > 0 && (sold -= dt) <= 0) {
+      sold = 0;
+      // Once nothing can be paid any more there is nothing left to vote on.
+      if (!offers(career).some((p) => mayBuy(career, p))) return toLobby();
+      bought = null;
+      showShop();
+      ctx.refresh();
+    }
+  }
+  function journey(): Journey {
+    const next = ahead(career);
+    return { nights: career.nights, stars: career.stars, money: career.money, rank: rankOf(career), own: career.own, open: PLACES.map((p) => isOpen(career, p.id)), best: PLACES.map((p) => career.at[p.id]?.best ?? 0), need: next && { stars: next.stars - career.stars, place: nameOf(next.id) }, more: offers(career).some((p) => mayBuy(career, p)) };
   }
 
   const reading = (id: number): Input => {
@@ -224,18 +342,20 @@ export default function create(ctx: HostCtx): HostGame {
     // Those that hang there already stay the same elements, so that only new ones drop in.
     const old = new Map([...bons.children].map((e) => [(e as HTMLElement).dataset.id, e as HTMLElement]));
     bons.classList.toggle('many', list.length > 7);
-    bons.replaceChildren(...list.map((b) => {
-      const look = JSON.stringify([b.parts, b.wish]);
+    bons.classList.toggle('crowd', list.length > 9);
+    const more = list.length - RAIL;
+    bons.replaceChildren(...list.slice(0, RAIL).map((b) => {
+      const look = JSON.stringify([b.parts, b.wish, b.dish]);
       let el = old.get(String(b.id));
       if (!el || el.dataset.look !== look) {
-        const fresh = h('li', { 'data-id': String(b.id), 'data-look': look }, h('b', null, `Tisch ${b.table}`), h('div', null, b.parts.map((p) => icon(p, p === b.add ? 'extra' : ''))), b.wish ? h('small', null, b.wish) : null);
+        const fresh = h('li', { 'data-id': String(b.id), 'data-look': look }, h('b', null, `Tisch ${b.table}`), h('em', null, b.dish), h('div', null, b.parts.map((p) => icon(p, p === b.add ? 'extra' : ''))), b.wish ? h('small', null, b.wish) : null);
         if (el) fresh.classList.add('changed');
         el = fresh;
       }
       el.classList.toggle('late', b.late === 1);
       el.classList.toggle('hot', b.late === 2);
       return el;
-    }));
+    }), ...(more > 0 ? [h('li.more', null, h('b', null, `+${more}`))] : []));
   }
 
   function loop(t: number) {
@@ -249,6 +369,7 @@ export default function create(ctx: HostCtx): HostGame {
       if (shift.over) close();
     }
     if (phase === 'closed' && (after += dt) > 3) showResults();
+    if (phase === 'shop') shopping(dt);
     if (sound.desk) band.tick(sound.desk);
     scene.render(dt);
     if (phase !== 'play') return;
@@ -265,12 +386,16 @@ export default function create(ctx: HostCtx): HostGame {
 
   function viewFor(id: number): HuetteView {
     const p = shift.players.find((x) => x.who.id === id);
-    if (phase === 'lobby' || !p) {
-      const crew = Object.fromEntries(ROLES.map((r) => [r, here().filter((x) => x.id !== id && jobOf(x.id) === r).map((x) => x.name)])) as Record<Role, string[]>;
-      return { phase: 'lobby', char: charOf(id), role: jobOf(id), place: where, crew, bots: botsView() };
+    if (phase === 'shop') {
+      const n = (v: Vote) => cast().filter((x) => x === v).length;
+      return { phase, char: charOf(id), money: career.money, offers: offers(career).map((o) => ({ id: o, can: mayBuy(career, o), votes: n(o) })), save: n('sparen'), mine: votes.get(id) ?? null, open: here().filter((x) => !votes.has(x.id)).length, bought };
     }
-    if (phase === 'results') return { phase, char: p.who.char, stars: shift.stars(), money: shift.money, award: prizes.get(id) ?? null };
-    return { phase: 'play', char: p.who.char, roles: p.roles, offer: shift.offer(p), hands: hands(p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
+    if (phase === 'lobby' || !p) {
+      const crew = Object.fromEntries(SPLITS[split].map((j) => [j, here().filter((x) => x.id !== id && jobOf(x.id) === j).map((x) => x.name)]));
+      return { phase: 'lobby', char: charOf(id), split, job: jobOf(id), place: where, crew, bots: botsView(), career: mode === 'career' ? journey() : null };
+    }
+    if (phase === 'results') return { phase, char: p.who.char, stars: shift.stars(), money: shift.money, award: prizes.get(id) ?? null, career: mode === 'career' ? { opened, shop: offers(career).some((p) => mayBuy(career, p)) } : null };
+    return { phase: 'play', char: p.who.char, place: shift.place.id, job: titleOf(split, p.roles), offer: shift.offer(p), hands: hands(p), ...hint(shift, p), news: news(shift, p), form: form(shift, p) };
   }
 
   toLobby();
@@ -281,25 +406,42 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown; r?: unknown; c?: unknown } | null;
+      const m = d as { t?: unknown; i?: unknown; b?: unknown; n?: unknown; j?: unknown; c?: unknown } | null;
       if (!m || typeof m !== 'object') return;
       const boss = id === ctx.leader();
       if (phase === 'lobby') {
         if (m.t === 'char' && Number.isInteger(m.i) && CHARS[m.i as number]) chosen.set(id, m.i as number);
-        else if (m.t === 'role' && ROLES.includes(m.r as Role)) jobs.set(id, m.r as Role);
+        else if (m.t === 'job' && SPLITS[split].includes(m.j as Job)) jobs[split].set(id, m.j as Job);
+        else if (boss && m.t === 'split' && (m.n === 2 || m.n === 4)) split = m.n;
         else if (boss && m.t === 'bots') bots = cleanBots(m.n) ?? bots;
-        else if (boss && m.t === 'place' && Number.isInteger(m.i) && PLACES[m.i as number]) where = m.i as number;
+        else if (boss && m.t === 'place' && Number.isInteger(m.i) && PLACES[m.i as number] && (mode === 'single' || isOpen(career, PLACES[m.i as number]!.id))) where = m.i as number;
+        else if (boss && m.t === 'mode' && (m.n === 'single' || m.n === 'career')) {
+          mode = m.n;
+          // The newest place is the one they want to see.
+          if (mode === 'career') where = PLACES.findIndex((p) => p.id === PATH.findLast((x) => isOpen(career, x.id))!.id);
+        } else if (boss && m.t === 'anew' && mode === 'career') {
+          keep(fresh());
+          where = 0;
+        }
         else {
           if (boss && m.t === 'start') begin();
+          if (boss && m.t === 'shop' && mode === 'career') toShop();
           return;
         }
         showLobby();
         ctx.refresh();
         return;
       }
+      if (phase === 'shop') {
+        if (m.t === 'vote') vote(id, m.i);
+        // Somebody has fallen asleep over it.
+        if (boss && m.t === 'count' && !sold) decide();
+        return;
+      }
       if (phase === 'results') {
         if (!boss) return;
         if (m.t === 'again') toLobby();
+        if (m.t === 'shop' && mode === 'career') toShop();
         if (m.t === 'menu') ctx.end();
         return;
       }
@@ -325,16 +467,18 @@ export default function create(ctx: HostCtx): HostGame {
         ctx.refresh();
         return;
       }
+      if (phase === 'shop' && !sold) return voted();
       if (phase !== 'play') return;
       const all = ctx.players();
       for (const p of here()) {
         if (shift.players.some((b) => b.who.id === p.id)) continue;
         // Whoever comes later relieves a computer, best the one with the wanted job, or helps where the fewest are.
         const spare = shift.players.filter((b) => b.who.id < 0 || !all.some((x) => x.id === b.who.id));
-        const old = spare.find((b) => b.roles[0] === jobs.get(p.id)) ?? spare.at(-1);
+        const wish = jobs[split].get(p.id);
+        const old = spare.find((b) => wish && b.roles[0] === JOB[wish].roles[0]) ?? spare.at(-1);
         if (old) shift.leave(old.who.id);
         else if (shift.players.length >= MAX) continue;
-        shift.join(who(p), old?.roles ?? [jobs.get(p.id) ?? rarest(FIRST, shift.players.flatMap((b) => b.roles))]);
+        shift.join(who(p), old?.roles ?? JOB[wish ?? rarest(FIRST[split], shift.players.flatMap((b) => FIRST[split].filter((j) => b.roles.includes(JOB[j].roles[0]!))))].roles);
       }
       // While a phone is away, a computer does its work.
       for (const b of shift.players) {

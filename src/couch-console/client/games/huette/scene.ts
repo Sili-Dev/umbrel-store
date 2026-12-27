@@ -10,11 +10,13 @@ import { aim, type Doer } from '../wrestle/poses.ts';
 import { Ragdoll } from '../wrestle/ragdoll.ts';
 import { sizes } from '../wrestle/rig.ts';
 import { itemModel, look, P, washBrushes } from './food.ts';
-import { moodFace, moodOf, signIcon, type Sign } from './icons.ts';
-import { HEAT, LEVELS } from './menu.ts';
+import { icon, moodFace, moodOf, signIcon, type Sign } from './icons.ts';
+import { FOOD, HEAT, LEVELS } from './menu.ts';
+import { plateFor } from './news.ts';
 import { bullModel, person, type Person } from './people.ts';
-import { CHAIR, lies, room, STYLES, TABLE, TOP } from './rooms.ts';
-import { DT, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
+import { next, shows } from './recipes.ts';
+import { CHAIR, lies, ROAD, room, STYLES, TABLE, TOP } from './rooms.ts';
+import { DT, seatsOf, state, type Event, type Group, type Item, type Player, type Role, type Shift, type Station } from './sim.ts';
 
 const { sin, cos, PI, min, max, abs } = Math;
 /** How large the crew is, compared to the wrestlers. */
@@ -93,6 +95,8 @@ export class Scene {
   private bubbles = new Map<object, Bubble>();
   private gauges = new Map<Station, { el: HTMLElement; bar: HTMLElement; key: string }>();
   private numbers: { el: HTMLElement; s: Station }[] = [];
+  private crates: { el: HTMLElement; s: Station }[] = [];
+  private chips = new Map<number, { el: HTMLElement; key: string }>();
   private dust: THREE.InstancedMesh;
   private bits: Bit[] = [];
   private marks: THREE.Mesh[] = [];
@@ -103,6 +107,9 @@ export class Scene {
   private rest = 0;
   private slow = 0;
   private shake = 0;
+  private lean = 0;
+  private brake = 0;
+  private far = 0;
   private sharp = min(devicePixelRatio, 1.75);
   private wide = { w: 0, h: 0 };
   private tmp = V(0, 0, 0);
@@ -153,7 +160,9 @@ export class Scene {
     this.sun.target.position.set(w / 2, 0, d / 2);
     this.floor = [{ x: w / 2, z: d / 2, top: 0, hx: 40, hz: 40, h: 5, look: '', dx: 0, dz: 0 }];
     this.numbers = t.tables.map((s) => ({ s, el: h('i.no', null, s.no) }));
-    this.over.append(...this.numbers.map((n) => n.el));
+    // From the sofa a tomato looks like a salami: every crate says what is in it.
+    this.crates = t.stations.filter((s) => s.kind === 'crate').map((s) => ({ s, el: h('div.crate', null, icon(s.food!), h('b', null, FOOD[s.food!].name)) }));
+    this.over.append(...[...this.numbers, ...this.crates].map((n) => n.el));
   }
   private clear() {
     for (const c of this.crew.values()) this.dismiss(c);
@@ -172,6 +181,7 @@ export class Scene {
     this.plates.clear();
     this.bubbles.clear();
     this.gauges.clear();
+    this.chips.clear();
     this.marks = [];
     this.lumps = [];
     this.bits = [];
@@ -213,10 +223,12 @@ export class Scene {
     if (e.kind === 'serve' || e.kind === 'calm') this.burst(x, 1.4, z, 9, '#ff8cc0', 1.5, 0.07, -1.5);
     if (e.kind === 'dash') this.burst(x, 0.1, z, 5, '#fffaf0', 1.3, 0.08);
     if (e.kind === 'stick') this.word(e, 'Klebt!', '', 2.6);
-    if (e.kind === 'mad') this.word(e, 'Der Spieß dreht durch!', '.loud', 2.4);
-    if (e.kind === 'warn') this.word({ x: x + 2.6, z }, 'Rosi kommt! Weg da!', '.loud', 1.6);
+    if (e.kind === 'mad') this.word(e, this.shift?.belt.length ? 'Das Band spinnt!' : 'Der Spieß dreht durch!', '.loud', 2.4);
+    if (e.kind === 'burp') this.burst(x, 1, z, 12, '#b5e354', 1.4, 0.09, -1);
+    if (e.kind === 'grab') this.burst(x, TOP + 0.2, z, 6, '#ffd23c', 1.6, 0.05);
+    if (e.kind === 'warn' && !e.text) this.word({ x: x + 2.6, z }, 'Rosi kommt! Weg da!', '.loud', 1.6);
     if (e.kind === 'bull') this.shake = 0.7;
-    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : '', 1.75);
+    if (e.text && e.kind !== 'rush' && e.kind !== 'last') this.word(e, e.text, e.kind === 'angry' ? '.angry' : e.kind === 'warn' ? '.loud' : '', 1.75);
   }
 
   // ---- Where something is in the picture, 0 to 1
@@ -231,17 +243,25 @@ export class Scene {
   }
 
   private camera(dt: number) {
+    const truck = this.shift!.place.id === 'truck';
     const { w, d } = this.shift!.ground;
+    // The truck leans into the bend, and its engine is worth seeing.
+    const b = this.shift!.bend;
+    const k = !b || b.t < 3 ? 0 : min(1, (b.t - 3) * 2, (5.4 - b.t) * 3);
+    this.lean += ((b?.dz ?? 0) * k - this.lean) * min(1, 5 * dt);
+    this.brake += ((b?.dx ?? 0) * k - this.brake) * min(1, 6 * dt);
     const { aspect } = this.cam;
     const tan = Math.tan((this.cam.fov * PI) / 360);
     const pitch = 0.98;
     // The front is nearer and so wider. Above there is room for the orders.
-    const far = max((w / 2 + 0.4) / tan / aspect + d * 0.27, (d * 0.5 + 1.6) / tan / 1.05);
+    const far = max((w / 2 + (truck ? 1.9 : 0.4)) / tan / aspect + d * 0.27, (d * 0.5 + 1.6) / tan / 1.05);
     this.shake = max(0, this.shake - dt * 1.3);
     const q = this.shake ** 2 * 0.3;
-    const [cx, cz] = [w / 2 - 0.5 + (Math.random() - 0.5) * q, d / 2 - 0.95 + (Math.random() - 0.5) * q];
+    const [cx, cz] = [w / 2 - (truck ? 0 : 0.5) + (Math.random() - 0.5) * q, d / 2 - 0.95 + (Math.random() - 0.5) * q];
     this.cam.position.set(cx, sin(pitch) * far, cz + cos(pitch) * far);
     this.cam.lookAt(cx, 0, cz);
+    this.cam.rotateZ(-this.lean * 0.055);
+    this.cam.rotateX(-abs(this.brake) * 0.018);
     const f = this.scene.fog as THREE.Fog;
     f.near = far + 8;
     f.far = far + 34;
@@ -277,6 +297,8 @@ export class Scene {
       this.scene.remove(o.g);
       dispose(o.g);
       this.items.delete(id);
+      this.chips.get(id)?.el.remove();
+      this.chips.delete(id);
     }
     this.fly(dt);
     this.gl.render(this.scene, this.cam);
@@ -302,12 +324,23 @@ export class Scene {
 
   private showHouse(s: Shift, dt: number) {
     const { t } = this;
+    // The truck stands still; it is the world that drives.
+    this.far += dt * 6.5 * (1 - 0.93 * this.brake);
+    for (const { o, x } of this.house!.road) o.position.x = ((((x - this.far) % ROAD) + ROAD) % ROAD) - ROAD / 2 + s.ground.w / 2;
     for (const l of this.house!.live) {
       const st = l.s;
       if (l.flaps) {
         const near = s.players.find((p) => Math.hypot(p.x - st.x, p.z - st.z) < 0.9);
         l.flaps.forEach((f, i) => (f.rotation.y += ((near ? (i ? -1 : 1) * 1.2 * Math.sign(near.vx + near.vz || 1) : 0) - f.rotation.y) * min(1, 9 * dt)));
         continue;
+      }
+      // The paint on the belt moves as far as the plates do.
+      if (l.run) l.run.position.set(st.x + st.to![0] * (s.along % 0.5 - 0.25), l.run.position.y, st.z + st.to![1] * (s.along % 0.5 - 0.25));
+      if (l.wheel) l.wheel.rotation.z -= dt * (st.mad > 0 ? 30 : 3);
+      if (l.wash) {
+        const on = st.work > 0 ? 1 : 0;
+        l.wash.position.y = on * abs(sin(t * 17)) * 0.03;
+        l.wash.rotation.z = on * sin(t * 23) * 0.025;
       }
       if (l.spit) l.spit.rotation.y += dt * (st.mad > 0 ? 24 : 1.1);
       if (l.spit) l.spit.rotation.z = st.mad > 0 ? sin(t * 31) * 0.09 : 0;
@@ -329,7 +362,9 @@ export class Scene {
           o.scale.set(wide, 1 / wide, wide);
         } else if (st.caught) o.scale.set(1.35, 0.6, 1.35);
         else if (st.kind === 'heat') y += abs(sin(t * 9 + st.x)) * 0.012;
-        o.position.set(st.x, y, st.z);
+        const [x, z] = this.rides(s, st);
+        o.position.set(x, y, z);
+        if (st.toss === null) this.chip(s, st.item, x, st.kind === 'heat' ? TOP - 0.1 : TOP + (st.work > 0 ? 0.85 : 0.5), st.kind === 'heat' ? z + 0.75 : z);
       }
       if (st.fire && Math.random() < dt * 34) {
         this.burst(st.x + (Math.random() - 0.5) * 0.6, TOP + 0.1, st.z + (Math.random() - 0.5) * 0.5, 1, Math.random() < 0.5 ? '#ff7a1f' : '#ffd23c', 1.1, 0.19, -6);
@@ -344,7 +379,35 @@ export class Scene {
         this.gauges.delete(st);
       }
     });
-    for (const { el, s: st } of this.numbers) this.pin(el, st.x, TABLE, st.z + 0.55, '-50%, -30%');
+    for (const { el, s: st } of this.numbers) this.pin(el, st.x, TABLE, st.z + (st.seats === 4 ? 0.8 : 0.55), '-50%, -30%');
+    for (const { el, s: st } of this.crates) this.pin(el, st.x, TOP, st.z + 0.25, '-50%, -50%');
+  }
+  /** On the belt: the first half of the way comes from the part before. */
+  private rides(s: Shift, st: Station): [number, number] {
+    if (!st.to) return [st.x, st.z];
+    const k = s.along - 0.5;
+    const [a, b] = k < 0 ? s.belt.at(s.belt.indexOf(st) - 1)!.to! : st.to;
+    return [st.x + a * k, st.z + b * k];
+  }
+  /** What it is, and what comes next: under the knife or on the heat. Green is a plate that somebody has ordered. */
+  private chip(s: Shift, i: Item, x: number, y: number, z: number) {
+    const parts = shows(i);
+    const then = next(i);
+    const fits = i.k === 'teller' && i.on.length > 0 && plateFor(s, i.on) !== null;
+    const key = `${parts}/${then}/${fits}`;
+    let c = this.chips.get(i.id);
+    if (!c) {
+      c = { el: h('div.chip'), key: '' };
+      this.over.append(c.el);
+      this.chips.set(i.id, c);
+    }
+    if (c.key !== key) {
+      c.key = key;
+      c.el.className = `chip ${fits ? 'fits' : ''}`;
+      c.el.hidden = !parts.length;
+      c.el.replaceChildren(...parts.map((p) => icon(p)), ...(then ? [signIcon(then === 'cut' ? 'cut' : 'fire', 'then')] : []));
+    }
+    this.pin(c.el, x, y, z);
   }
   /** A bar above whatever is being worked on or cooked. */
   private gauge(st: Station) {
@@ -462,6 +525,7 @@ export class Scene {
       g.position.set(p.x + cos(p.heading) * 0.42, 0.66 * char.build.height + 0.03 * sin(this.t * 9) * min(1, Math.hypot(p.vx, p.vz)), p.z + sin(p.heading) * 0.42);
       g.rotation.set(0, -p.heading, 0);
       g.scale.setScalar(1);
+      if (this.shift) this.chip(this.shift, p.item, p.x, 2.4, p.z);
     }
     if (p.busy === 'spray' && Math.random() < dt * 40) {
       this.burst(p.x + cos(p.heading) * 0.6, 0.9, p.z + sin(p.heading) * 0.6, 1, '#ffffff', 0.9, 0.14, -1);
@@ -513,7 +577,8 @@ export class Scene {
             this.plates.set(x.plate, o);
             this.scene.add(o);
           }
-          o.position.set(g.table.x + (i ? 0.24 : -0.24), TABLE + 0.01, g.table.z + 0.05);
+          const c = seatsOf(g.table)[i]!;
+          o.position.set(g.table.x + Math.sign(c.x) * 0.24, TABLE + 0.01, g.table.z + c.z + 0.05);
         }
       });
       this.bubble(g, bubbles);
@@ -539,9 +604,9 @@ export class Scene {
     if (!what || this.lobby) return;
     const a = g.guests[0]!;
     const [x, z] = g.table && g.state !== 'pay' ? [g.table.x, g.table.z] : [a.x, a.z];
-    this.sign(g, what, g.mood, x, g.table && g.state !== 'pay' ? 1.35 : 1.5, z, live);
+    this.sign(g, what, g.mood, x, g.table && g.state !== 'pay' ? 1.35 : 1.5, z, live, g.state === 'queue' ? g.guests.length : 0);
   }
-  private sign(k: object, what: Sign, mood: number | null, x: number, y: number, z: number, live: Set<object>) {
+  private sign(k: object, what: Sign, mood: number | null, x: number, y: number, z: number, live: Set<object>, heads = 0) {
     live.add(k);
     let b = this.bubbles.get(k);
     if (!b) {
@@ -550,11 +615,11 @@ export class Scene {
       this.bubbles.set(k, b);
     }
     const face = mood === null ? null : moodOf(mood);
-    const key = `${what}${face}`;
+    const key = `${what}${face}${heads}`;
     if (b.key !== key) {
       b.key = key;
       b.el.className = `wish ${what} ${face === 0 ? 'hot' : ''}`;
-      b.el.replaceChildren(h('span', null, signIcon(what), face === null ? null : moodFace(face)));
+      b.el.replaceChildren(h('span', null, heads ? h('b', null, String(heads)) : null, signIcon(what), face === null ? null : moodFace(face)));
     }
     this.pin(b.el, x, y, z);
   }

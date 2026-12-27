@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ball, box, dice, hoop, melt, paint, put, rod, turned, tube, V } from '../kutter/parts.ts';
-import type { Part } from './menu.ts';
+import { FOOD, isSauce, type Part } from './menu.ts';
 import { levelOf, state, type Item } from './sim.ts';
 
 // Everything that is carried about, small enough for one hand and one square of a counter.
@@ -50,8 +50,8 @@ const RAW: Record<string, (g: G) => void> = {
   },
   salat: lettuce,
   zwiebel: (g) => {
-    ball(0.17, P('#c0447a', 0.4), 0, 0.17, 0, g, 1, 0.9, 1);
-    put(new THREE.ConeGeometry(0.06, 0.16, 10), P('#d98aa8'), 0, 0.36, 0, g);
+    ball(0.17, P('#8a3fae', 0.4), 0, 0.17, 0, g, 1, 0.9, 1);
+    put(new THREE.ConeGeometry(0.06, 0.16, 10), P('#d9b3ea'), 0, 0.36, 0, g);
   },
   tomate: (g) => {
     ball(0.18, P('#e8392a', 0.3), 0, 0.17, 0, g, 1, 0.88, 1);
@@ -74,7 +74,7 @@ const RAW: Record<string, (g: G) => void> = {
   pilze: (g) => {
     for (const [x, z, k] of [[-0.1, 0, 1], [0.12, 0.07, 0.8], [0.05, -0.13, 0.7]] as const) {
       rod(0.05 * k, 0.065 * k, 0.17 * k, P('#fff3e0'), x, 0.08 * k, z, g, 10);
-      ball(0.13 * k, P('#c89a72'), x, 0.17 * k, z, g, 1, 0.68, 1);
+      ball(0.13 * k, P('#8a5a3c'), x, 0.17 * k, z, g, 1, 0.68, 1);
     }
   },
   ananas: pineapple,
@@ -84,7 +84,52 @@ const RAW: Record<string, (g: G) => void> = {
     hoop(0.085, 0.022, P('#e8452f'), 0, 0.1, 0, g);
   },
   fleisch: (g) => steak(g, '#d8434a', '#fff0e6'),
+  reis: (g) => {
+    // A little sack, open at the top.
+    ball(0.2, P('#e6d3a8', 0.95), 0, 0.15, 0, g, 1, 0.85, 1);
+    ball(0.13, P('#ffffff', 0.9), 0, 0.29, 0, g, 1, 0.5, 1);
+    hoop(0.135, 0.022, P('#d8432f'), 0, 0.27, 0, g).rotation.x = PI / 2;
+  },
+  lachs: (g) => {
+    ball(0.2, P('#ff8a5c', 0.4), 0, 0.12, 0, g, 1.5, 0.55, 0.75);
+    put(new THREE.ConeGeometry(0.15, 0.2, 4), P('#6f8fa8', 0.4), -0.34, 0.12, 0, g).rotation.set(0, 0, -PI / 2);
+    ball(0.12, P('#6f8fa8', 0.4), 0.24, 0.13, 0, g, 1, 0.75, 0.9);
+    for (const s of [-1, 1]) ball(0.03, P('#ffffff', 0.3), 0.29, 0.18, s * 0.08, g);
+  },
+  nori: (g) => {
+    for (let i = 0; i < 4; i++) box(0.42, 0.018, 0.34, P(i % 2 ? '#1f4a3a' : '#17382d', 0.9), 0, 0.03 + i * 0.03, 0, g, 0.004).rotation.y = i * 0.16;
+  },
+  gurke: (g) => {
+    rod(0.09, 0.09, 0.46, P('#3f8f3a', 0.5), 0, 0.11, 0, g).rotation.z = PI / 2;
+    for (const s of [-1, 1]) ball(0.09, P('#2f7a30', 0.5), s * 0.23, 0.11, 0, g, 0.7, 1, 1);
+  },
+  avocado: (g) => {
+    ball(0.19, P('#3a5a2a', 0.8), 0, 0.17, 0, g, 1, 1, 1);
+    ball(0.12, P('#466a32', 0.8), 0.1, 0.27, 0, g, 1, 1, 1);
+  },
+  garnele: (g) => shrimp(g, '#ff9a8a', '#ffd0c4'),
+  wurst: (g) => sausages(g, '#f0a08a'),
+  hack: (g) => {
+    ball(0.2, P('#e0606a', 0.6), 0, 0.14, 0, g, 1.1, 0.7, 1);
+    crumbs(g, 10, 0.16, 0.2, 5, (x, y, z) => ball(0.045, P('#f2a0a4', 0.6), x, y, z, g));
+  },
 };
+function shrimp(g: G, shell: string, light: string) {
+  for (const [x, z, k] of [[-0.09, -0.07, 1], [0.1, 0.09, 0.9]] as const) {
+    for (let i = 0; i < 6; i++) {
+      const a = i * 0.62;
+      ball((0.075 - i * 0.007) * k, P(i % 2 ? light : shell, 0.5), x + cos(a) * 0.13 * k, 0.07, z + sin(a) * 0.13 * k, g);
+    }
+    const tail = put(new THREE.ConeGeometry(0.06 * k, 0.12 * k, 3), P('#e8392a', 0.5), x + cos(3.6) * 0.14 * k, 0.07, z + sin(3.6) * 0.14 * k, g);
+    tail.rotation.set(PI / 2, 0, 0.4);
+  }
+}
+function sausages(g: G, skin: string) {
+  for (const s of [-1, 1]) {
+    tube([V(-0.24, 0.1, s * 0.08), V(-0.1, 0.09, s * 0.12), V(0.1, 0.09, s * 0.12), V(0.24, 0.1, s * 0.08)], 0.075, P(skin, 0.4), g);
+    for (const e of [-1, 1]) ball(0.073, P(skin, 0.4), e * 0.24, 0.1, s * 0.08, g);
+  }
+}
 function steak(g: G, meat: string, fat: string) {
   const s = new THREE.Shape();
   s.moveTo(-0.22, 0.02);
@@ -114,7 +159,7 @@ const HEAP: Record<Part, (g: G) => void> = {
     ball(0.25, P('#eab96c'), -0.09, 0.2, 0, g, 0.95, 0.24, 1).rotation.z = 0.55;
   },
   salat: (g) => crumbs(g, 13, 0.17, 0.04, 5, (x, y, z, i) => ball(0.085, P(['#6fb53a', '#8fce4a', '#a8d95a'][i % 3]!), x, y, z, g, 1.2, 0.35, 0.9)),
-  zwiebel: (g) => crumbs(g, 9, 0.16, 0.05, 8, (x, y, z, i) => hoop(0.05 + (i % 3) * 0.012, 0.013, P(i % 2 ? '#d886b0' : '#f7dcea'), x, y, z, g)),
+  zwiebel: (g) => crumbs(g, 9, 0.16, 0.05, 8, (x, y, z, i) => hoop(0.05 + (i % 3) * 0.012, 0.013, P(i % 2 ? '#9a4fc0' : '#f0dcfa'), x, y, z, g)),
   tomate: (g) => around(5, 0.11, (x, z, i) => {
     disc(0.085, 0.03, P('#e8392a', 0.35), x, 0.04 + i * 0.006, z, g);
     disc(0.055, 0.034, P('#ff8a6a', 0.35), x, 0.042 + i * 0.006, z, g);
@@ -142,6 +187,40 @@ const HEAP: Record<Part, (g: G) => void> = {
   pommes: (g) => crumbs(g, 17, 0.14, 0.06, 6, (x, y, z) => box(0.2, 0.034, 0.034, P('#ffcf3f'), x, y, z, g, 0.006)),
   scharf: (g) => {
     tube([V(-0.16, 0.12, 0.08), V(-0.05, 0.16, -0.08), V(0.03, 0.17, 0.08), V(0.12, 0.14, -0.06), V(0.18, 0.1, 0.05)], 0.02, P('#d3140c', 0.25), g);
+  },
+  // Everything else lies on it.
+  reis: (g) => crumbs(g, 26, 0.17, 0.05, 31, (x, y, z) => ball(0.05, P('#ffffff', 0.9), x, y, z, g, 1.3, 0.75, 0.8)),
+  lachs: (g) => {
+    for (const [i, s] of [-1, 0, 1].entries()) {
+      box(0.32, 0.05, 0.1, P('#ff8a5c', 0.35), 0, 0.07 + i * 0.012, s * 0.11, g, 0.02).rotation.y = 0.12;
+      for (const x of [-0.09, 0, 0.09]) box(0.016, 0.054, 0.1, P('#ffd9c4', 0.5), x, 0.071 + i * 0.012, s * 0.11, g, 0.004).rotation.y = 0.5;
+    }
+  },
+  nori: (g) => {
+    for (const s of [-1, 1]) box(0.36, 0.02, 0.13, P('#17382d', 0.9), 0, 0.06 + s * 0.008, s * 0.08, g, 0.004).rotation.y = s * 0.2;
+  },
+  gurke: (g) => around(6, 0.12, (x, z, i) => {
+    disc(0.075, 0.028, P('#2f7a30', 0.5), x, 0.04 + i * 0.006, z, g);
+    disc(0.06, 0.032, P('#c9ef9a', 0.5), x, 0.041 + i * 0.006, z, g);
+  }),
+  avocado: (g) => around(5, 0.09, (x, z, i) => {
+    const o = ball(0.12, P('#4f7a34', 0.7), x, 0.05 + i * 0.012, z, g, 1.1, 0.28, 0.5);
+    const n = ball(0.105, P('#e2ef8a', 0.6), x, 0.063 + i * 0.012, z, g, 1.1, 0.28, 0.45);
+    o.rotation.y = n.rotation.y = i * 1.2;
+  }),
+  garnele: (g) => shrimp(g, '#e8a23c', '#ffd98a'),
+  wurst: (g) => sausages(g, '#a8452a'),
+  hack: (g) => {
+    disc(0.23, 0.08, P('#6b3a22', 0.7), 0, 0.07, 0, g);
+    for (const z of [-0.09, 0, 0.09]) box(0.36, 0.012, 0.02, P('#3a2014'), 0, 0.113, z, g, 0.003);
+  },
+  wasabi: (g) => {
+    ball(0.075, P('#9ad64a', 0.6), 0.2, 0.09, 0.14, g, 1, 0.9, 1);
+    ball(0.045, P('#b5e86a', 0.6), 0.2, 0.15, 0.14, g);
+  },
+  curry: (g) => {
+    ball(0.21, P('#c8381a', 0.25), 0, 0.1, 0, g, 1.1, 0.3, 0.8);
+    crumbs(g, 8, 0.16, 0.14, 7, (x, y, z) => ball(0.016, P('#ffc93a'), x, y, z, g));
   },
   'steak-rare': (g) => steak(g, '#9c3b38', '#c98a5a'),
   'steak-medium': (g) => steak(g, '#7f4526', '#b8763f'),
@@ -192,7 +271,7 @@ export function itemModel(i: Item): THREE.Group {
     const rest = i.on.filter((p) => p !== 'teig');
     if (i.on.includes('teig')) pie(o, rest, 'done');
     else {
-      const wide = rest.filter((p) => p !== 'scharf');
+      const wide = rest.filter((p) => !isSauce(p));
       wide.forEach((p, k) => {
         const s = new THREE.Group();
         const n = wide.length;
@@ -202,7 +281,7 @@ export function itemModel(i: Item): THREE.Group {
         HEAP[p](s);
         o.add(s);
       });
-      if (rest.includes('scharf')) HEAP.scharf(o);
+      for (const p of rest) if (isSauce(p)) HEAP[p](o);
     }
   } else {
     const s = state(i);
@@ -217,8 +296,10 @@ export function itemModel(i: Item): THREE.Group {
       if (s === 'raw') RAW.kartoffel!(g);
       else if (s === 'done') HEAP.pommes(g);
       else crumbs(g, 15, 0.14, 0.06, 6, (x, y, z) => box(0.2, 0.04, 0.04, P('#f3e3a2'), x, y, z, g, 0.006));
-    } else if (i.k === 'nudeln') (s === 'done' ? HEAP.nudeln : RAW.nudeln!)(g);
-    else if (i.k === 'doener') HEAP.doener(g);
+    } else if (FOOD[i.k].heat) {
+      (s === 'done' ? HEAP[i.k as Part] : RAW[i.k]!)(g);
+      if (i.cut && s !== 'done') g.scale.set(1.15, 0.6, 1.15);
+    } else if (!FOOD[i.k].cut) (RAW[i.k] ?? HEAP[i.k as Part])(g);
     else (i.cut ? HEAP[i.k as Part] : RAW[i.k]!)(g);
   }
   return melt(g);
