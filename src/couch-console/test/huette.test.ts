@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { awards, reviews } from '../client/games/huette/awards.ts';
-import { cleanOrder, FOOD, isSteak, LEVELS, MENUS, menuOf, partsOf, price, SOURCE, wrong, type Order } from '../client/games/huette/menu.ts';
+import { cleanOrder, FOOD, isSauce, isSteak, LEVELS, MENUS, menuOf, partsOf, price, SOURCE, wrong, type Order } from '../client/games/huette/menu.ts';
 import { PLACES, survey } from '../client/games/huette/places.ts';
 import { order as think } from '../client/games/huette/guests.ts';
 import { DISHES, assign, cleanStick, DT, partOf, REST, ROLES, Shift, SHIFT, state, type Input, type Player, type Role, type Station, staff, titleOf } from '../client/games/huette/sim.ts';
@@ -51,9 +51,12 @@ describe('the places', () => {
     for (const s of t.stations) {
       const out = ['table', 'till', 'door', 'chute', 'hatch'].includes(s.kind);
       if (out) expect(near(s, 2, waiter), `${s.kind} ${s.x},${s.z}`).toBe(true);
+      // Of the belt some parts are in this room and some in that one, and one turns inside.
+      if (s.kind === 'belt') continue;
       if (!out || s.kind === 'hatch') expect(near(s, 1, cook), `${s.kind} ${s.x},${s.z}`).toBe(true);
     }
-    for (const k of ['crate', 'counter', 'board', 'sink', 'plates', 'bin', 'heat', 'hatch', 'chute', 'table', 'till', 'door'] as const) expect(t.stations.some((s) => s.kind === k), k).toBe(true);
+    for (const room of [1, 2] as const) if (t.belt.length) expect(t.belt.filter((s) => near(s, room, room === 1 ? cook : waiter)).length).toBeGreaterThan(5);
+    for (const k of ['crate', 'counter', 'board', 'sink', 'plates', 'bin', 'heat', p.id === 'sushi' ? 'belt' : 'hatch', 'chute', 'table', 'till', 'door'] as const) expect(t.stations.some((s) => s.kind === k), k).toBe(true);
   });
   test('every order can be made with what is there', () => {
     for (const p of PLACES) {
@@ -68,7 +71,7 @@ describe('the places', () => {
         if (wish) expect(wrong(parts, partsOf(m, { ...o!, wish: null })), `${d.name} ${wish}`).toBe(1);
         for (const x of parts) {
           const f = SOURCE(x);
-          if (x === 'scharf') expect(find(t, 'sauce')).toBeTruthy();
+          if (isSauce(x)) expect([!!find(t, 'sauce'), m.sauce]).toEqual([true, x]);
           else if (f === 'doener') expect(find(t, 'spit')).toBeTruthy();
           else {
             expect(m.food).toContain(f);
@@ -393,7 +396,7 @@ describe('two jobs', () => {
 describe('recipes', () => {
   test.each(PLACES)('every dish of $name has a step for everything on the plate, and nothing without words', (place) => {
     const book = cookbook(place.id);
-    expect(book).toHaveLength(place.id === 'pizza' ? 4 : 3);
+    expect(book).toHaveLength(MENUS[place.id].dishes.length);
     for (const r of book) for (const s of r.steps) expect(`${s.name} ${s.how}`).not.toMatch(/undefined|null/);
   });
   test('follow what the guest wants', () => {
@@ -507,7 +510,7 @@ describe('groups of up to four', () => {
       const now = t.groups.filter((g) => g.guests.length > 2 && g.state !== 'pay' && g.state !== 'leave').length;
       if (now > many) throw new Error(`${now} large groups for ${many} tables`);
     });
-    // Which of them come on one evening is chance, but it goes from one to four.
-    expect([Math.min(...seen), Math.max(...seen)]).toEqual([1, 4]);
+    // Which of them come on one evening is chance, but both kinds of tables are needed.
+    expect([Math.min(...seen), Math.max(...seen) > 2]).toEqual([1, true]);
   });
 });

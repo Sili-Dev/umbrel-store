@@ -33,6 +33,11 @@ function floor(t: Shift, p: Player) {
   const out: { table: number | null; what: string; hot: boolean }[] = [];
   if (t.has(p, 'service')) {
     const food = t.stations.filter((s) => s.kind === 'hatch' && s.item).length;
+    // Those at the belt help themselves.
+    for (const s of t.belt) {
+      const k = s.item && t.tickets.find((x) => !wrong(s.item!.on, x.parts));
+      if (k && !t.byBelt(k.group.table!) && !out.some((x) => x.table === k.table)) out.push({ table: k.table, what: 'Essen ist auf dem Band', hot: true });
+    }
     if (food) out.push({ table: null, what: food > 1 ? `${food} Teller stehen in der Durchreiche` : 'Essen steht in der Durchreiche', hot: true });
     for (const s of t.tables) {
       const g = t.mine(s);
@@ -76,7 +81,8 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   if (t.ceiling.some((c) => c.t < 1.8 && Math.hypot(c.x - p.x, c.z - p.z) < 1.4)) return say('Teig von oben! Weg da!', true);
   if (t.bull && Math.abs(t.bull.z - p.z) < 1.3 && !kitchen) return say('Rosi kommt! Weg da!', true);
   if (kitchen && t.stations.some((s) => s.fire)) return say('Es brennt! Löschen!', true);
-  if (kitchen && t.stations.some((s) => s.mad > 0)) return say('Der Spieß dreht durch! Festhalten!', true);
+  if (kitchen && t.stations.some((s) => s.mad > 0)) return say(t.belt.length ? 'Das Band spinnt! Zum roten Motor!' : 'Der Spieß dreht durch! Festhalten!', true);
+  if (t.bend && t.bend.t < 4.9) return say(t.own.has('matten') ? 'Kurve! Die Matten halten alles.' : kitchen ? 'Kurve! Nimm mit, was herumliegt!' : 'Kurve! Gegenhalten!', true);
   if (p.lead) {
     const n = p.lead.guests.length;
     const s = t.tableFor(p.lead);
@@ -90,7 +96,7 @@ export function hint(t: Shift, p: Player): { hint: string; loud: boolean } {
   if (isPlate(i)) {
     if (!i.on.length) return say('Was kommt drauf?');
     const no = plateFor(t, i.on);
-    if (no) return say(kitchen ? 'Fertig! Ab in die Durchreiche.' : `Das ist für Tisch ${no}.`);
+    if (no) return say(kitchen ? t.belt.length ? 'Fertig! Ab aufs Band.' : 'Fertig! Ab in die Durchreiche.' : `Das ist für Tisch ${no}.`);
     if (!kitchen) return say('Das hat so niemand bestellt.');
     const miss = lacks(t, i.on);
     return say(miss ? `Da fehlt noch: ${names(miss)}.` : 'Das hat so niemand bestellt.');

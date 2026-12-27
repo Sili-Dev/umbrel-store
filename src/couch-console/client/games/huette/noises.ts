@@ -77,6 +77,13 @@ const NOISES: Partial<Record<Happening, Noise>> = {
   dash: (k) => k.noise({ type: 'bandpass', from: 500, to: 1500, long: 0.14, vol: 0.35, attack: 0.02 }),
   bin: (k) => tock(k, 0, 0.8),
   sauce: (k) => k.noise({ type: 'bandpass', from: 700, to: 300, long: 0.3, vol: 0.5, attack: 0.05 }),
+  // Tyres, and everything that is not screwed down.
+  curve: (k) => {
+    k.tone({ wave: 'sawtooth', from: 900, to: 620, long: 1.3, vol: 0.28, attack: 0.08, mouth: 1700, shake: [13, 40] });
+    k.noise({ type: 'bandpass', from: 1800, to: 900, long: 1.4, vol: 0.5, attack: 0.1 });
+  },
+  burp: (k) => k.tone({ wave: 'sawtooth', from: 130, to: 62, long: 0.55, vol: 0.8, attack: 0.04, mouth: 480, shake: [24, 18] }),
+  grab: (k) => k.noise({ type: 'bandpass', from: 700, to: 2300, long: 0.12, vol: 0.45 }),
   come: (k) => mutter(k, [280, 320], 1300),
 };
 export type NoiseName = Happening;
@@ -117,6 +124,18 @@ export const TUNES = {
     compBar: '..3.5.8...3.5.8.', lowBar: '1.......5.......', kick: 'x.......x.......', snare: '....x.......x..x', hat: 'x.x.x.xxx.x.x.xx',
     a: { chords: 'D D G A', tune: 'd5.2 e5.2 f#5.2 a5.2 f#5.4 d5.4 | a4.2 d5.2 f#5.2 e5.2 d5.4 a4.4 | b4.2 d5.2 g5.4 f#5.2 e5.2 d5.4 | c#5.2 e5.2 a5.4 g5.2 e5.2 c#5.4' },
     b: { chords: 'G D A D', tune: 'g5.4 b5.2 g5.2 d5.4 b4.4 | f#5.4 a5.2 f#5.2 d5.4 a4.4 | e5.2 c#5.2 a4.2 c#5.2 e5.4 g5.4 | f#5.2 e5.2 d5.4 d5.4 -.4' },
+  },
+  truck: {
+    bpm: 138, swing: 0.16, lead: 'banjo', second: 'fiddle', comp: 'guitar', low: 'bass',
+    compBar: '..x...x...x...xx', lowBar: '1...5...1.3.5...', kick: 'x...x...x...x...', snare: '..x...x...x...x.', hat: 'x.x.x.x.x.x.x.x.',
+    a: { chords: 'G G C D', tune: 'g4.2 b4.2 d5.2 b4.2 g5.4 d5.4 | e5.2 d5.2 b4.2 d5.2 g4.6 -.2 | c5.2 e5.2 g5.2 e5.2 c5.4 e5.4 | d5.2 f#5.2 a5.2 f#5.2 d5.4 a4.4' },
+    b: { chords: 'Em C D G', tune: 'e5.4 g5.2 e5.2 b4.4 e5.4 | c5.4 e5.2 g5.2 e5.4 c5.4 | d5.2 e5.2 f#5.2 a5.2 g5.2 f#5.2 e5.2 d5.2 | b4.2 d5.2 g5.4 g5.4 -.4' },
+  },
+  sushi: {
+    bpm: 112, swing: 0.08, lead: 'chime', second: 'pluck', comp: 'pluck', low: 'bass',
+    compBar: '..x..x....x..x..', lowBar: '1.....5.1.....5.', kick: 'x.....x...x.....', snare: '....x.......x...', hat: '..x...x...x.x.x.',
+    a: { chords: 'Am Am Em Am', tune: 'e5.4 g5.2 a5.2 g5.4 e5.4 | d5.2 e5.2 g5.4 e5.2 d5.2 a4.4 | b4.4 d5.2 e5.2 g5.4 e5.4 | d5.2 b4.2 a4.4 a4.6 -.2' },
+    b: { chords: 'C G Am Em', tune: 'g5.2 a5.2 c6.4 a5.2 g5.2 e5.4 | d5.2 e5.2 g5.4 d5.4 b4.4 | a4.2 c5.2 e5.4 g5.2 e5.2 c5.4 | b4.2 e5.2 g5.4 e5.6 -.2' },
   },
   andrang: {
     bpm: 152, lead: 'lead', second: 'fiddle', comp: 'guitar', low: 'bass',

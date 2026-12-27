@@ -29,7 +29,8 @@ description: >-
   players, all together): a crew of sea birds hauls an old fishing cutter on wheels across a
   dune, with anchor winch, planks and a lot of pushing. Volle Hütte (1 to 8
   players, all together): run a restaurant, from the chopping board to the till,
-  in a kebab shop, a pizzeria or a steakhouse.
+  in a kebab shop, a pizzeria, a steakhouse, a snack truck or a sushi bar, for
+  one shift or as a career.
 
 
   In every game but Stille Kritzelpost you choose whether computers play along,
@@ -40,6 +41,19 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Volle Hütte has a career now. Every shift earns stars and money. Stars open the
+  next place, and between two shifts everybody votes on the phone on what to buy:
+  another stove, faster shoes, a fire extinguisher or a dish washer that now and
+  then eats a plate. After good evenings more guests come. The career is kept in
+  the browser of the big screen; choose "Karriere" on the phone of whoever leads
+  the menu.
+
+
+  Two new places, in the career and for a single shift: a snack truck that drives
+  while you cook, so whatever lies about slides away in every bend, and a sushi
+  bar where a belt carries the plates past the guests.
+
+
   Volle Hütte now has two jobs instead of four: the kitchen and the service.
   Whoever is in the kitchen fetches, chops, cooks and washes up; the service
   seats the guests, takes orders, serves and works out the change. Stick and

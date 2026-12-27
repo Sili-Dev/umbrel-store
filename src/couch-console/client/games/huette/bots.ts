@@ -44,7 +44,7 @@ export function helpers(rng: () => number = Math.random) {
       const [x, z] = [s.x + a, s.z + b];
       if (!t.mayStand(p, x, z) || t.floorAt(x, z) === 3) continue;
       // From the right side of the wall.
-      const outside = ['chute', 'table', 'till', 'door'].includes(s.kind) || (s.kind === 'hatch' && t.has(p, 'service') && !p.item);
+      const outside = ['chute', 'table', 'till', 'door'].includes(s.kind) || ((s.kind === 'hatch' || s.kind === 'belt') && t.has(p, 'service') && !p.item);
       if ((t.floorAt(x, z) === 2) !== outside) continue;
       const way = t.way(p, x, z, false);
       if (way.left < best) [best, to] = [way.left, { x, z }];
@@ -53,7 +53,8 @@ export function helpers(rng: () => number = Math.random) {
   }
 
   /** Lies somewhere in the kitchen and nobody else is after it. */
-  const lying = (t: Shift) => t.stations.filter((s) => s.item && !s.fire && s.toss === null && s.kind !== 'hatch');
+  const away = (s: Station) => s.kind === 'hatch' || s.kind === 'belt';
+  const lying = (t: Shift) => t.stations.filter((s) => s.item && !s.fire && s.toss === null && !away(s));
   const items = (t: Shift) => [...t.stations.flatMap((s) => (s.item ? [s.item] : [])), ...t.players.flatMap((p) => (p.item ? [p.item] : []))];
 
   /** Orders for which there is no full plate yet, the oldest first; each plate counts for one. */
@@ -123,16 +124,16 @@ export function helpers(rng: () => number = Math.random) {
   function add(t: Shift, p: Player, base: Item, want: Part[]): Plan | null {
     // What belongs on a pizza goes there before it is baked, not on the plate.
     const pie = want.includes('teig');
-    // First the pasta, then what goes on it: a sauce alone only takes the tomato away from a pizza.
-    const bare = want.includes('nudeln') && !holds(base).includes('nudeln');
-    const lack = missing(want, holds(base)).filter((x) => !bare || x === 'nudeln').filter((x) => (base.k === 'teig' ? TOPS.includes(x) : !pie || !TOPS.includes(x)));
-    const s = at(t, p, (x) => !!x.item && !x.fire && x.toss === null && x.kind !== 'hatch' && !isPlate(x.item) && !!partOf(x.item) && lack.includes(partOf(x.item)!) && x.item.on.every((y) => want.includes(y))
+    // First the pasta or the rice, then what goes on it: a sauce alone only takes the tomato away from a pizza.
+    const bare = (['nudeln', 'reis'] as const).find((x) => want.includes(x) && !holds(base).includes(x));
+    const lack = missing(want, holds(base)).filter((x) => !bare || x === bare).filter((x) => (base.k === 'teig' ? TOPS.includes(x) : !pie || !TOPS.includes(x)));
+    const s = at(t, p, (x) => !!x.item && !x.fire && x.toss === null && !away(x) && !isPlate(x.item) && !!partOf(x.item) && lack.includes(partOf(x.item)!) && x.item.on.every((y) => want.includes(y))
       // A pizza that is baked must be the right one.
       && (x.item.k !== 'teig' || want.filter((y) => y !== 'teig' && TOPS.includes(y)).every((y) => x.item!.on.includes(y))));
     if (s) return go(s, 'main');
     if (base.k === 'teig') return null;
     if (lack.includes('doener')) return go(at(t, p, (x) => x.kind === 'spit' && x.mad <= 0), 'second', true);
-    if (lack.length === 1 && lack[0] === 'scharf') return go(at(t, p, (x) => x.kind === 'sauce'), 'main');
+    if (lack.length === 1 && lack[0] === t.menu.sauce) return go(at(t, p, (x) => x.kind === 'sauce'), 'main');
     return null;
   }
 
@@ -180,7 +181,7 @@ export function helpers(rng: () => number = Math.random) {
     if (h && h.k !== 'dreck') {
       if (urgent && h.k === 'teig' && !h.heat && t.clean && free(t, p)) return go(free(t, p), 'main');
       if (isPlate(h)) {
-        if (h.on.length && full(h)) return go(at(t, p, (s) => s.kind === 'hatch' && !s.item), 'main') ?? go(free(t, p), 'main');
+        if (h.on.length && full(h)) return go(at(t, p, (s) => away(s) && !s.item), 'main') ?? go(free(t, p), 'main');
         const g = goal(h);
         if (!g) return h.on.length ? go(bin(t, p), 'main') : go(at(t, p, (s) => s.kind === 'plates'), 'main');
         return add(t, p, h, g.parts) ?? trouble(t, p) ?? go(free(t, p), 'main');
@@ -195,7 +196,7 @@ export function helpers(rng: () => number = Math.random) {
       }
       const part = partOf(h);
       if (part) {
-        const dish = at(t, p, (s) => !!s.item && isPlate(s.item) && s.kind !== 'hatch' && !!goal(s.item)?.parts.includes(part) && !s.item.on.includes(part));
+        const dish = at(t, p, (s) => !!s.item && isPlate(s.item) && !away(s) && !!goal(s.item)?.parts.includes(part) && !s.item.on.includes(part));
         if (dish) return go(dish, 'main');
       }
       return go(free(t, p), 'main') ?? go(bin(t, p), 'main');
@@ -212,10 +213,10 @@ export function helpers(rng: () => number = Math.random) {
     const cooks = t.players.filter((x) => does(t, x, 'cook')).length;
     if (loads.length && pans.filter((s) => s.item && !s.fire).length < 2 * cooks) return go(at(t, p, (s) => loads.includes(s)), 'main');
     // A pizza that waits for its toppings.
-    const pie = at(t, p, (s) => !!s.item && s.item.k === 'teig' && s.item.cut && !s.item.heat && s.kind !== 'hatch' && !!goal(s.item) && !!add(t, p, s.item, goal(s.item)!.parts));
+    const pie = at(t, p, (s) => !!s.item && s.item.k === 'teig' && s.item.cut && !s.item.heat && !away(s) && !!goal(s.item) && !!add(t, p, s.item, goal(s.item)!.parts));
     if (pie) return go(pie, 'main');
     const started = at(t, p, (s) => {
-      if (!isPlate(s.item) || s.kind === 'hatch') return false;
+      if (!isPlate(s.item) || away(s)) return false;
       if (full(s.item)) return true;
       const g = goal(s.item);
       if (!s.item.on.length) return !!g;
@@ -252,7 +253,9 @@ export function helpers(rng: () => number = Math.random) {
     const others = t.players.filter((x) => x !== p && x.bot && does(t, x, 'service'));
     const near = (s: Station) => others.some((x) => !x.item && Math.hypot(x.x - s.x, x.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) - 0.4);
     if (!h) {
-      const food = at(t, p, (s) => s.kind === 'hatch' && !!s.item && !near(s));
+      // Whoever sits at the belt takes it from there.
+      const carry = (i: Item) => !t.tickets.some((k) => k.group.table && t.byBelt(k.group.table) && !wrong(i.on, k.parts));
+      const food = at(t, p, (s) => !!s.item && !near(s) && (s.kind === 'hatch' || (s.kind === 'belt' && carry(s.item))));
       if (food) return go(food, 'main');
       const ask = at(t, p, (s) => s.kind === 'table' && t.mine(s)?.state === 'order' && !t.players.some((x) => x !== p && x.mode?.group.table === s) && !near(s));
       if (ask) return go(ask, 'second');

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ball, box, dice, hoop, limb, melt, painted, put, rod, tube, turned, V } from '../kutter/parts.ts';
 import { P, plate, raw } from './food.ts';
 import type { MenuId } from './menu.ts';
-import { DISHES, seatsOf, type Shift, type Station } from './sim.ts';
+import { seatsOf, type Shift, type Station } from './sim.ts';
 
 /** Height of everything one can put something on. */
 export const TOP = 0.72;
@@ -14,6 +14,8 @@ interface Style { kitchen: [string, string]; dining: 'wood' | 'tiles' | 'planks'
 export const STYLES: Record<MenuId, Style> = {
   doener: { kitchen: ['#f4efe2', '#9fd6d2'], dining: 'tiles', dine: ['#e9d3b0', '#d9b98c'], brick: ['#e0694a', '#c85339'], cap: '#7d2f2a', counter: '#2f8f8c', top: '#dff1ea', cloth: '#ffcf3f', chair: '#d8432f', ground: '#4a5268', sky: '#26304f', fog: '#26304f', sun: '#ffe2b8', power: 2.3, soft: 1.25, shade: '#5d6ea8' },
   pizza: { kitchen: ['#fff3d6', '#f2cf8e'], dining: 'planks', dine: ['#b8683f', '#a65932'], brick: ['#f0c27a', '#dfa85a'], cap: '#a8432f', counter: '#3f8a4e', top: '#fff6e4', cloth: '#ffffff', chair: '#3f8a4e', ground: '#d8a56a', sky: '#ffc58a', fog: '#ffd2a0', sun: '#ffd9a0', power: 2.8, soft: 1.15, shade: '#c98a6a' },
+  truck: { kitchen: ['#e9eef0', '#c4d3d8'], dining: 'wood', dine: ['#c9a06a', '#b98e58'], brick: ['#ff6a4a', '#ff6a4a'], cap: '#fff6e0', counter: '#3f6fb5', top: '#eef4f7', cloth: '#ffd23c', chair: '#3f6fb5', ground: '#8fc46a', sky: '#9fdcf5', fog: '#d9f2fb', sun: '#fff3d6', power: 2.8, soft: 1.25, shade: '#8fae7a' },
+  sushi: { kitchen: ['#eef3ee', '#b9d0c4'], dining: 'planks', dine: ['#d9b98a', '#cda978'], brick: ['#3a4a6b', '#33415f'], cap: '#c8323a', counter: '#4a3a3a', top: '#e8dfd0', cloth: '#c8323a', chair: '#2f3a55', ground: '#6a5a7a', sky: '#2b2450', fog: '#3a2f63', sun: '#ffd9e2', power: 2.2, soft: 1.35, shade: '#8a6aa8' },
   steak: { kitchen: ['#e8dcc8', '#c9b598'], dining: 'wood', dine: ['#a9713f', '#935d31'], brick: ['#a5683a', '#8d552c'], cap: '#5a3218', counter: '#8a4b2c', top: '#e9c896', cloth: '#d8432f', chair: '#6b4022', ground: '#e8b878', sky: '#8fd6ee', fog: '#ffe6bd', sun: '#fff0cc', power: 2.9, soft: 1.2, shade: '#e0a870' },
 };
 
@@ -75,7 +77,14 @@ function block(w: number, h: number, d: number, m: THREE.Material, x: number, y:
   return put(g, m, x, y + h / 2, z, to);
 }
 
-export interface Live { s: Station; spit?: THREE.Object3D; stack?: THREE.Object3D[]; glow?: THREE.MeshStandardMaterial; flaps?: THREE.Object3D[] }
+const PI2 = Math.PI / 2;
+export interface Live { s: Station; run?: THREE.Object3D; wheel?: THREE.Object3D; wash?: THREE.Object3D; spit?: THREE.Object3D; stack?: THREE.Object3D[]; glow?: THREE.MeshStandardMaterial; flaps?: THREE.Object3D[] }
+/** Something that comes towards the truck, and starts anew once it is behind it. */
+export interface Passing { o: THREE.Object3D; x: number }
+/** How far it goes until then. */
+export const ROAD = 64;
+/** How deep the ground lies under the floor of the truck. */
+const DROP = 0.95;
 /** Where an item lies on a station. */
 export const lies = (s: Station) => (s.kind === 'heat' ? { fry: TOP + 0.1, oven: TOP + 0.1, pot: TOP + 0.2, grill: TOP + 0.1 }[s.heat!] : s.kind === 'board' ? TOP + 0.05 : TOP + 0.01);
 
@@ -85,7 +94,8 @@ export function room(t: Shift) {
   const { w, d, sign } = t.ground;
   const group = new THREE.Group();
   const still = new THREE.Group();
-  const wall = bricks(st.brick);
+  const truck = t.place.id === 'truck';
+  const wall = truck ? P(st.brick[0], 0.45) : bricks(st.brick);
   const cap = P(st.cap);
   const [body, top, steel, iron, wood, ink] = [P(st.counter), P(st.top, 0.45), P('#c3ced6', 0.35), P('#4b5a63', 0.45), P('#c98a4e'), P('#22282e', 0.4)];
   const live: Live[] = [];
@@ -193,7 +203,7 @@ export function room(t: Shift) {
       }
       case 'plates':
         counter(x, z);
-        l.stack = Array.from({ length: DISHES }, (_, i) => {
+        l.stack = Array.from({ length: t.dishes }, (_, i) => {
           const g = new THREE.Group();
           plate(g);
           melt(g).position.set(x, TOP + i * 0.055, z);
@@ -254,8 +264,67 @@ export function room(t: Shift) {
         l.spit = melt(g);
         break;
       }
+      case 'belt': {
+        const [dx, dz] = s.to!;
+        box(0.98, TOP - 0.16, 0.86, body, x, (TOP - 0.16) / 2, z, still, 0.03);
+        box(0.98, 0.1, 0.98, steel, x, TOP - 0.1, z, still, 0.03);
+        box(1, 0.04, 1, ink, x, TOP - 0.03, z, still, 0.005);
+        // Two arrows of paint that run along with it.
+        const g = new THREE.Group();
+        for (const k of [-0.25, 0.25]) for (const a of [-1, 1]) {
+          const o = box(0.24, 0.012, 0.06, P('#ffd23c'), dx * k - dz * a * 0.07, 0, dz * k + dx * a * 0.07, g, 0.002);
+          o.rotation.y = Math.atan2(-dz, dx) + a * 0.7;
+        }
+        l.run = melt(g);
+        l.run.position.set(x, TOP - 0.003, z);
+        group.add(l.run);
+        if (sign(x, z - 1) === '#' && z - 1 > 0) {
+          // It comes through the wall.
+          box(0.7, 0.42, 0.98, wall, x, 1.38, z, still, 0.02);
+          box(0.78, 0.1, 1.06, cap, x, 1.62, z, still, 0.03);
+        }
+        break;
+      }
+      case 'motor': {
+        counter(x, z);
+        box(0.7, 0.42, 0.56, P('#e8392a', 0.35), x, TOP + 0.22, z, still, 0.06);
+        for (let i = 0; i < 4; i++) box(0.05, 0.3, 0.6, P('#b5231a', 0.4), x - 0.2 + i * 0.13, TOP + 0.24, z, still, 0.01);
+        rod(0.03, 0.03, 0.4, steel, x + 0.24, TOP + 0.6, z, still, 8);
+        ball(0.08, P('#ffd23c', 0.3), x + 0.24, TOP + 0.82, z, still);
+        const g = limb(group, x - 0.16, TOP + 0.52, z);
+        hoop(0.17, 0.045, ink, 0, 0, 0, g);
+        for (let i = 0; i < 3; i++) box(0.3, 0.03, 0.04, steel, 0, 0, 0, g, 0.01).rotation.z = i * 1.05;
+        l.wheel = melt(g);
+        break;
+      }
+      case 'washer': {
+        // It has a face. Nobody has asked for it.
+        const face = z > d / 2 ? -1 : 1;
+        const g = new THREE.Group();
+        box(0.96, 1.12, 0.92, P('#fffaf0', 0.35), 0, 0.56, 0, g, 0.08);
+        rod(0.29, 0.29, 0.05, steel, 0, 0.5, face * 0.46, g, 26).rotation.x = PI2;
+        rod(0.23, 0.23, 0.06, P('#7fd4ee', 0.1), 0, 0.5, face * 0.465, g, 26).rotation.x = PI2;
+        box(0.7, 0.03, 0.6, P('#d9e6ea'), 0, 1.13, 0, g, 0.01);
+        for (const k of [-1, 1]) {
+          ball(0.1, P('#ffffff', 0.2), k * 0.17, 1.2, 0.2, g);
+          ball(0.045, ink, k * 0.17, 1.22, 0.29, g);
+        }
+        for (let i = 0; i < 5; i++) box(0.06, 0.07, 0.03, P('#ffffff'), -0.16 + i * 0.08, 1.1, 0.44, g, 0.01);
+        l.wash = melt(g);
+        l.wash.position.set(x, 0, z);
+        group.add(l.wash);
+        break;
+      }
       case 'sauce':
         counter(x, z);
+        if (t.menu.sauce !== 'scharf') {
+          const col = t.menu.sauce === 'wasabi' ? '#9ad64a' : '#c8381a';
+          turned([[0, 0.02], [0.24, 0.02], [0.32, 0.2], [0.33, 0.3], [0.29, 0.3], [0.27, 0.2]], P(t.menu.sauce === 'wasabi' ? '#2f3a55' : '#4b5a63', 0.35), still).position.set(x, TOP, z);
+          rod(0.28, 0.28, 0.04, P(col, 0.3), x, TOP + 0.24, z, still, 22);
+          ball(0.14, P(col, 0.4), x - 0.05, TOP + 0.28, z, still, 1, 0.6, 1);
+          rod(0.025, 0.025, 0.5, wood, x + 0.16, TOP + 0.45, z, still, 8).rotation.z = -0.5;
+          break;
+        }
         for (const [a, b, col] of [[-0.2, 0, '#d3140c'], [0.05, 0.1, '#ff6a1f'], [0.27, -0.06, '#d3140c']] as const) {
           rod(0.09, 0.1, 0.3, P(col, 0.35), x + a, TOP + 0.15, z + b, still, 14);
           put(new THREE.ConeGeometry(0.07, 0.16, 12), P('#fff6e4'), x + a, TOP + 0.38, z + b, still);
@@ -331,16 +400,17 @@ export function room(t: Shift) {
     live.push(l);
   }
 
-  surroundings(t, still, st);
+  const road: Passing[] = [];
+  surroundings(t, still, st, group, road);
   group.add(melt(still));
-  return { group, live, lights: glows };
+  return { group, live, lights: glows, road };
 }
 
 /** What lies around the house. */
-function surroundings(t: Shift, g: THREE.Group, st: Style) {
+function surroundings(t: Shift, g: THREE.Group, st: Style, group: THREE.Group, road: Passing[]) {
   const { w, d } = t.ground;
   const rnd = dice(23);
-  const land = put(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2), P(st.ground, 1), w / 2, -0.04, d / 2, g);
+  const land = put(new THREE.PlaneGeometry(90, 70).rotateX(-Math.PI / 2), P(st.ground, 1), w / 2, t.place.id === 'truck' ? -DROP : -0.04, d / 2, g);
   land.castShadow = false;
   const flat = (a: number, b: number, x: number, z: number, m: THREE.Material, y = -0.03) => {
     const o = put(new THREE.PlaneGeometry(a, b).rotateX(-Math.PI / 2), m, x, y, z, g);
@@ -386,6 +456,78 @@ function surroundings(t: Shift, g: THREE.Group, st: Style) {
     rod(0.95, 0.95, 0.02, P('#7fd4ee', 0.15), w + 2.7, 0.22, 3, g, 26);
     rod(0.1, 0.16, 0.8, P('#e9dcc4'), w + 2.7, 0.5, 3, g);
     ball(0.2, P('#e8392a', 0.3), w + 2.7, 1.02, 3, g);
+  } else if (t.place.id === 'truck') {
+    const y = -DROP;
+    // What it stands on, and what pulls it.
+    box(w, 0.3, d - 0.3, P('#33414f'), w / 2 - 0.5, -0.2, d / 2 - 0.5, g, 0.05);
+    const wheel = (x: number, z: number) => {
+      const o = new THREE.Group();
+      rod(0.52, 0.52, 0.34, P('#1d2226', 0.95), 0, 0, 0, o, 24);
+      rod(0.26, 0.26, 0.38, P('#d9e0e4', 0.35), 0, 0, 0, o, 16);
+      for (let i = 0; i < 5; i++) ball(0.05, P('#7d8a92'), Math.cos(i * 1.257) * 0.17, 0.2, Math.sin(i * 1.257) * 0.17, o);
+      const holder = new THREE.Group();
+      holder.add(melt(o));
+      o.rotation.x = 0;
+      holder.rotation.x = PI2;
+      holder.position.set(x, y + 0.5, z);
+      g.add(holder);
+    };
+    for (const x of [1.4, 2.7, 13.6, 14.9, w + 1.2]) for (const z of [-0.25, d - 0.65]) wheel(x, z);
+    const front = w + 0.9;
+    box(2.4, 2.1, d - 1.6, P('#ff6a4a', 0.4), front, 0.75, d / 2 - 0.5, g, 0.3);
+    box(0.5, 0.8, d - 2.3, P('#bfe9f7', 0.1), front + 1.05, 1.25, d / 2 - 0.5, g, 0.1);
+    box(1.1, 0.7, 0.06, P('#bfe9f7', 0.1), front + 0.2, 1.25, d - 1.29, g, 0.05);
+    box(0.25, 0.35, d - 1.4, P('#c3ced6', 0.3), front + 1.25, -0.35, d / 2 - 0.5, g, 0.1);
+    for (const z of [1.4, d - 2.4]) ball(0.22, P('#fff3b0', 0.2), front + 1.22, 0.25, z, g);
+    // A sausage on the roof, as one does.
+    tube([V(front - 0.8, 2.35, 2.4), V(front, 2.2, 3.6), V(front, 2.2, d - 4.6), V(front - 0.8, 2.35, d - 3.4)], 0.36, P('#a8452a', 0.4), g);
+    // The guests jump on from behind.
+    const door = t.door();
+    box(4.4, 0.12, 2.2, P('#c98a4e'), -2.7, -0.07, door.z, g, 0.03);
+    for (const s of [-1, 1]) box(4.4, 0.1, 0.1, P('#d8432f'), -2.7, 0.45, door.z + s * 1.05, g, 0.02);
+    for (const x of [-4.6, -2.7, -0.9]) for (const s of [-1, 1]) rod(0.04, 0.04, 0.5, P('#fff6e0'), x, 0.2, door.z + s * 1.05, g, 8);
+    for (const s of [-1, 1]) wheel(-2.9, door.z + s * 0.85);
+    flat(130, d + 4.6, w / 2, d / 2 - 0.3, P('#5d6670', 1), y + 0.01);
+    for (const z of [-2.5, d + 1.7]) flat(130, 0.16, w / 2, z, P('#fff6e0'), y + 0.02);
+    const pass = (x: number, make: (o: THREE.Group) => void) => {
+      const o = new THREE.Group();
+      make(o);
+      group.add(melt(o));
+      road.push({ o, x });
+    };
+    for (let i = 0; i < 16; i++) pass(i * 4, (o) => {
+      const s = put(new THREE.PlaneGeometry(1.8, 0.2).rotateX(-PI2), P('#fff6e0'), 0, y + 0.025, d + 0.85, o);
+      s.castShadow = false;
+    });
+    for (let i = 0; i < 13; i++) pass(i * 4.9 + rnd() * 2, (o) => {
+      const z = i % 4 === 3 ? d + 3 + rnd() : -4 - rnd() * 3.5;
+      const r = i % 3 ? 0 : 0.9 + rnd() * 0.3;
+      if (i === 5 || i === 10) {
+        // A cow that has seen it all.
+        box(1.1, 0.6, 0.5, P('#ffffff'), 0, y + 0.75, z, o, 0.15);
+        box(0.4, 0.38, 0.36, P('#ffffff'), 0.72, y + 1, z, o, 0.1);
+        box(0.16, 0.2, 0.3, P('#ffb3b3'), 0.95, y + 0.93, z, o, 0.05);
+        for (const [a, b] of [[-0.25, 0.1], [0.2, -0.1]] as const) ball(0.2, P('#2a2320'), a, y + 0.9, z + b, o, 1, 0.8, 1.1);
+        for (const a of [-0.4, 0.4]) for (const b of [-0.15, 0.15]) rod(0.06, 0.06, 0.5, P('#2a2320'), a, y + 0.25, z + b, o, 8);
+      } else if (r) put(new THREE.ConeGeometry(r, 2.7, 9), P('#4f8f4a', 0.95), 0, y + 1.8, z, o);
+      else for (const [a, b, c, q] of [[0, 1.6, 0, 0.72], [0.42, 1.3, 0.12, 0.5], [-0.4, 1.35, -0.08, 0.52]] as const) put(new THREE.IcosahedronGeometry(q, 1), P(i % 2 ? '#6fb05a' : '#5a9c4c', 0.95), a, y + b, z + c, o);
+      if (i !== 5 && i !== 10) rod(0.1, 0.15, 1, P('#8a5a34'), 0, y + 0.5, z, o, 8);
+    });
+  } else if (t.place.id === 'sushi') {
+    for (let i = 0; i < 70; i++) flat(0.8 + rnd() * 0.5, 0.7 + rnd() * 0.4, -5 + rnd() * (w + 10), rnd() < 0.5 ? -4 + rnd() * 3 : d + 0.4 + rnd() * 3.5, P(rnd() < 0.5 ? '#7a6a8c' : '#5f5070', 1), -0.03 + i * 0.0002);
+    for (const [x, z] of [[-1.8, 2], [-2, 7.4], [w + 1, 6.6], [5, -1.9], [14.5, -2]] as const) tree(x, z, ['#ff9ec4', '#ffc2da']);
+    for (const [x, z] of [[-1.4, 4.6], [w + 0.4, 9.4], [w + 0.3, 0.2], [9.5, -1.2]] as const) {
+      rod(0.05, 0.06, 1.7, P('#22282e'), x, 0.85, z, g, 8);
+      ball(0.26, new THREE.MeshStandardMaterial({ color: '#ff6a5a', emissive: '#ff3a2a', emissiveIntensity: 0.9 }), x, 1.75, z, g, 1, 1.15, 1);
+      for (const k of [-1, 1]) rod(0.12, 0.12, 0.06, P('#22282e'), x, 1.75 + k * 0.29, z, g, 12);
+    }
+    // The house is easy to find.
+    const [x, z] = [w + 1.9, 3.4];
+    ball(0.75, P('#ff8a5c', 0.35), x, 1.25, z, g, 1.6, 0.9, 0.6);
+    put(new THREE.ConeGeometry(0.6, 0.8, 4), P('#ff8a5c', 0.35), x - 1.4, 1.25, z, g).rotation.z = -PI2;
+    ball(0.17, P('#ffffff', 0.2), x + 0.75, 1.5, z + 0.36, g);
+    ball(0.08, P('#22282e'), x + 0.8, 1.52, z + 0.5, g);
+    rod(0.08, 0.08, 0.9, P('#22282e'), x, 0.3, z, g, 8);
   } else {
     const cactus = (x: number, z: number, k: number) => {
       rod(0.16 * k, 0.18 * k, 1.3 * k, P('#5a9a4a'), x, 0.65 * k, z, g, 12);

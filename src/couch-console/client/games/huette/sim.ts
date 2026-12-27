@@ -1,5 +1,6 @@
 import { cleanOrder, FOOD, HEAT, LEVELS, menuOf, partsOf, price, wrong, type Food, type Heat, type Level, type Menu, type Order, type Part } from './menu.ts';
-import { survey, type Ground, type Place, type Spot } from './places.ts';
+import type { Perk } from './career.ts';
+import { fitted, survey, type Ground, type Place, type Spot } from './places.ts';
 import { order as think, type GuestKind, GUESTS } from './guests.ts';
 
 // All rules of Volle Hütte. No DOM and no picture: scene.ts only looks at this.
@@ -15,6 +16,11 @@ const R = 0.3;
 export const DISHES = 12;
 const TOSS = { open: 0.6, late: 1.2, need: 2 };
 const STACK = 4;
+/** Seconds a plate needs from one part of the belt to the next; and when the belt has gone mad. */
+const BELT = { calm: 0.8, mad: 0.17 };
+/** A bend of the road: how long one is warned, when everything slides, and when it is over. */
+const BEND = { warn: 3, slides: [3.3, 4.1, 4.9], end: 5.4, push: 2.1 };
+const BENDS = [{ dx: 0, dz: 1, says: 'Linkskurve! Alles festhalten!' }, { dx: 0, dz: -1, says: 'Rechtskurve! Alles festhalten!' }, { dx: 1, dz: 0, says: 'Vollbremsung! Eine Ente!' }] as const;
 
 export const ROLES = ['prep', 'cook', 'service', 'till'] as const;
 export type Role = (typeof ROLES)[number];
@@ -134,7 +140,7 @@ export interface Group {
   log: { nearly: number; refused: number; calmed: number; short: boolean; angry: boolean; paid: boolean; tip: number; level: boolean };
 }
 export interface Ticket { id: number; group: Group; guest: number; table: number; order: Order; parts: Part[]; t: number }
-export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come';
+export type Happening = 'take' | 'put' | 'plate' | 'chop' | 'cut' | 'toss' | 'catch' | 'stick' | 'splat' | 'sizzle' | 'done' | 'burnt' | 'fire' | 'out' | 'washed' | 'bell' | 'seat' | 'raise' | 'order' | 'serve' | 'nearly' | 'refuse' | 'angry' | 'cash' | 'short' | 'toomuch' | 'calm' | 'clear' | 'smash' | 'fall' | 'mad' | 'meat' | 'tame' | 'warn' | 'bull' | 'rush' | 'last' | 'close' | 'slice' | 'dash' | 'bin' | 'sauce' | 'come' | 'curve' | 'burp' | 'grab';
 export interface Event { kind: Happening; x: number; z: number; text?: string; char?: number; money?: number; to?: { x: number; z: number } }
 
 export interface Act { label: string; at: Station | null; tap?: () => void; hold?: (dt: number) => void; busy?: string; /** Only if nothing else is within reach. */ weak?: boolean }
@@ -180,6 +186,10 @@ export function nameOf(i: Item): string {
 /** Where the chairs stand, seen from the middle of the table: left, right, left, right. */
 export const seatsOf = (t: { seats?: 2 | 4 }) => Array.from({ length: t.seats ?? 2 }, (_, i) => ({ x: i % 2 ? 0.92 : -0.92, z: t.seats === 4 ? (i < 2 ? -0.36 : 0.36) : 0 }));
 
+/** What the evening is like in a career: things that were bought, and how quickly guests come. */
+export interface Extras { own?: readonly Perk[]; crowd?: number }
+const LOOSE = ['counter', 'board', 'hatch'];
+
 export class Shift {
   readonly place: Place;
   readonly menu: Menu;
@@ -194,12 +204,22 @@ export class Shift {
   events: Event[] = [];
   time = 0;
   money = 0;
-  clean = DISHES;
+  readonly own: ReadonlySet<Perk>;
+  readonly crowd: number;
+  /** Plates when the evening begins, and those the washer has swallowed. */
+  readonly dishes: number;
+  eaten = 0;
+  clean: number;
   dirty = 0;
   over = false;
   rush = false;
   /** Dough on the ceiling. */
   ceiling: { x: number; z: number; t: number }[] = [];
+  /** The belt, one part after the other; `along` goes from 0 to 1 until everything moves on by one. */
+  readonly belt: Station[] = [];
+  along = 0;
+  /** The bend the truck is in, or about to be. */
+  bend: { dx: number; dz: number; t: number } | null = null;
   bull: { x: number; z: number; dir: 1 | -1; t: number; run: boolean } | null = null;
   /** Meat in the air. */
   meat: { x: number; z: number; tx: number; tz: number; t: number }[] = [];
@@ -211,14 +231,18 @@ export class Shift {
   private closing = false;
   private lastKind: GuestKind | null = null;
 
-  constructor(place: Place, crew: { who: Who; roles: Role[]; bot?: boolean }[], rng: () => number = Math.random) {
+  constructor(place: Place, crew: { who: Who; roles: Role[]; bot?: boolean }[], rng: () => number = Math.random, extras: Extras = {}) {
+    this.own = new Set(extras.own);
+    this.crowd = extras.crowd ?? 1;
+    this.clean = this.dishes = DISHES + (this.own.has('teller') ? 4 : 0);
     this.place = place;
     this.menu = menuOf(place.id);
-    this.ground = survey(place, this.menu.food);
+    this.ground = survey(fitted(place, this.own), this.menu.food);
     this.rng = rng;
     let no = 0;
     this.stations = this.ground.spots.map((s, i) => ({ ...s, i, item: null, work: 0, toss: null, caught: 0, fire: false, mad: 0, dirty: 0, no: s.kind === 'table' ? ++no : 0 }));
     this.tables = this.stations.filter((s) => s.kind === 'table');
+    for (let s = this.stations.find((x) => x.kind === 'belt'); s && !this.belt.includes(s); s = this.stations.find((x) => x.kind === 'belt' && x.x === s!.x + s!.to![0] && x.z === s!.z + s!.to![1])) this.belt.push(s);
     this.trouble = 38 + rng() * 12;
     for (const c of crew) this.join(c.who, c.roles, c.bot);
   }
@@ -314,17 +338,21 @@ export class Shift {
     this.events.push({ kind, x: at.x, z: at.z, ...more });
   }
   make = (k: Item['k'], n = 1): Item => ({ id: this.ids++, k, cut: false, heat: 0, on: [], n });
-  /** All plates there are, wherever they are. Always the same number. */
+  /** All plates there are, wherever they are. Always the same number, but for those the washer has eaten. */
   plates() {
     const of = (i: Item | null) => (i?.k === 'teller' ? 1 : i?.k === 'dreck' ? i.n : 0);
     return this.clean + this.dirty + this.stations.reduce((s, x) => s + of(x.item) + x.dirty, 0) + this.players.reduce((s, p) => s + of(p.item), 0)
       + this.groups.reduce((s, g) => s + (g.state === 'wait' || g.state === 'eat' ? g.guests.filter((x) => x.got).length : 0), 0);
   }
+  /** Something falls down; its plate is found again in the sink. */
+  private drop(i: Item, at: { x: number; z: number }) {
+    if (i.k === 'teller') this.dirty++;
+    if (i.k === 'dreck') this.dirty += i.n;
+    this.say(i.k === 'teller' || i.k === 'dreck' ? 'smash' : 'splat', at);
+  }
   /** Drops what they carry; plates break into the sink, as if by magic. */
   private lose(p: Player) {
-    if (p.item?.k === 'teller') this.dirty++;
-    if (p.item?.k === 'dreck') this.dirty += p.item.n;
-    if (p.item) this.say(p.item.k === 'teller' || p.item.k === 'dreck' ? 'smash' : 'splat', p);
+    if (p.item) this.drop(p.item, p);
     p.item = null;
     p.mode = null;
     if (p.lead) {
@@ -336,7 +364,7 @@ export class Shift {
   fall(p: Player, long: number, from?: { x: number; z: number }) {
     if (p.down > 0) return;
     this.lose(p);
-    p.down = long;
+    p.down = long * (this.own.has('matten') ? 0.55 : 1);
     p.stats.falls++;
     if (from) {
       const l = Math.hypot(p.x - from.x, p.z - from.z) || 1;
@@ -345,7 +373,8 @@ export class Shift {
     }
     this.say('fall', p, { char: p.who.char });
   }
-  tableOf = (g: Group) => g.table!;
+  /** Whoever sits here can reach the belt. */
+  byBelt = (t: Station) => this.belt.some((s) => Math.abs(s.x - t.x) <= 1 && Math.abs(s.z - t.z) <= 1);
   mine = (s: Station) => this.groups.find((g) => g.table === s) ?? null;
   /** The smallest table that is free and clean and large enough. */
   tableFor = (g: Group) => this.tables.filter((s) => !s.dirty && !this.mine(s) && s.seats! >= g.guests.length).sort((a, b) => a.seats! - b.seats!)[0] ?? null;
@@ -444,6 +473,9 @@ export class Shift {
         if (!s.item) return s.kind === 'hatch' && !(isPlate(h) && h.on.length) ? null : put(s.kind === 'hatch' ? 'Service!' : 'Ablegen');
         return this.join2(p, s);
       }
+      case 'belt':
+        if (!h) return s.item ? take('Vom Band nehmen') : null;
+        return !s.item && isPlate(h) && h.on.length ? put('Aufs Band!') : null;
       case 'heat': {
         if (!this.has(p, 'cook') || s.fire) return null;
         if (!h) return s.item ? take(state(s.item) === 'black' ? 'Kohle raus' : 'Rausnehmen') : null;
@@ -469,14 +501,14 @@ export class Shift {
           this.say('bin', s);
         });
       case 'sauce':
-        return this.has(p, 'cook') && isPlate(h) && !h.on.includes('scharf') ? act('Scharf machen', () => {
-          h.on.push('scharf');
+        return this.has(p, 'cook') && this.menu.sauce && isPlate(h) && !h.on.includes(this.menu.sauce) ? act({ scharf: 'Scharf machen', wasabi: 'Wasabi drauf', curry: 'Curry drauf' }[this.menu.sauce], () => {
+          h.on.push(this.menu.sauce!);
           this.say('sauce', s);
         }) : null;
     }
     if (inside) return null;
     if (this.has(p, 'service')) {
-      if (s.kind === 'hatch') {
+      if (s.kind === 'hatch' || s.kind === 'belt') {
         if (!h && s.item) return take('Teller nehmen');
         return isPlate(h) && !s.item ? put('Zurückstellen') : null;
       }
@@ -577,7 +609,7 @@ export class Shift {
       done();
     } });
     if (kitchen && this.inKitchen(p)) {
-      if (s.fire) return work('Löschen', 1.8, () => {
+      if (s.fire) return work('Löschen', this.own.has('loescher') ? 0.5 : 1.8, () => {
         s.fire = false;
         s.item = null;
         p.stats.fires++;
@@ -608,7 +640,7 @@ export class Shift {
               this.say('cut', s);
             } };
           }
-          return work(FOOD[i.k].cut!, 1.3, () => {
+          return work(FOOD[i.k].cut!, this.own.has('messer') ? 0.75 : 1.3, () => {
             i.cut = true;
             p.stats.cuts++;
             this.say('cut', s);
@@ -685,7 +717,8 @@ export class Shift {
   cancel(p: Player) {
     p.mode = null;
   }
-  private serve(p: Player, g: Group, plate: Item) {
+  /** Somebody brings it, or the guests take it off the belt themselves. */
+  private serve(p: Player | null, g: Group, plate: Item) {
     const open = g.guests.map((x, i) => ({ x, i, bad: x.got ? 99 : wrong(plate.on, partsOf(this.menu, x.order)) })).sort((a, b) => a.bad - b.bad)[0]!;
     if (open.bad > 1) {
       g.mood = Math.max(0.02, g.mood - 0.12);
@@ -693,8 +726,10 @@ export class Shift {
       this.say('refuse', open.x, { text: 'Das habe ich nicht bestellt!' });
       return;
     }
-    p.item = null;
-    p.stats.served++;
+    if (p) {
+      p.item = null;
+      p.stats.served++;
+    }
     open.x.got = open.bad ? 'nearly' : 'right';
     open.x.plate = plate.on;
     this.tickets = this.tickets.filter((t) => !(t.group === g && t.guest === open.i));
@@ -724,7 +759,7 @@ export class Shift {
       this.say('short', g.guests[0]!, { text: 'Da fehlt doch was!' });
       return true;
     }
-    const tip = back > right || g.log.nearly || g.log.short ? 0 : Math.round((g.bill * 0.3 * g.mood * GUESTS[g.kind].tip) / 50) * 50;
+    const tip = back > right || g.log.nearly || g.log.short ? 0 : Math.round((g.bill * 0.3 * g.mood * GUESTS[g.kind].tip * (this.own.has('geige') ? 1.5 : 1)) / 50) * 50;
     const got = Math.max(0, g.bill - (back - right)) + tip;
     this.money += got;
     g.log.tip = tip;
@@ -762,7 +797,7 @@ export class Shift {
   /** Hands in the crew; a phone that is away does not count. */
   private pace() {
     const n = Math.max(1, Math.min(8, this.players.length));
-    return (n === 1 ? 55 : n === 2 ? 42 : 78 / (n + 0.4)) * this.place.slow * (this.rush ? this.place.rush.quick : 1);
+    return (n === 1 ? 55 : n === 2 ? 42 : 78 / (n + 0.4)) * this.place.slow * this.crowd * (this.rush ? this.place.rush.quick : 1);
   }
   private arrive() {
     const kind = think.kind(this.place.id, this.rush, this.lastKind, this.rng);
@@ -801,7 +836,7 @@ export class Shift {
     const patience = { queue: 62, order: 55, wait: 115, pay: 60 }[g.state as 'queue'] ?? 0;
     // Fewer hands, more patience.
     // Many plates take longer, and they know it.
-    if (patience) g.mood -= dt / (patience * (g.state === 'wait' ? 1 + Math.max(0, g.guests.length - 2) * 0.25 : 1) * k.patience * (this.few() ? 1.6 : 1));
+    if (patience) g.mood -= dt / (patience * (g.state === 'wait' ? 1 + Math.max(0, g.guests.length - 2) * 0.25 : 1) * k.patience * (this.few() ? 1.6 : 1) * (this.own.has('kissen') ? 1.25 : 1));
     g.calm = Math.max(0, g.calm - dt);
     if (g.mood <= 0 && patience) return this.storm(g);
     if (g.state === 'queue') {
@@ -926,6 +961,111 @@ export class Shift {
     }
   }
 
+  /** Plates ride past the guests, and whoever sees theirs takes it. */
+  private ride(dt: number) {
+    if (!this.belt.length) return;
+    const motor = this.stations.find((s) => s.kind === 'motor')!;
+    if (this.trouble < 0) {
+      motor.mad = 14;
+      motor.work = 0;
+      this.trouble = 50 + this.rng() * 18;
+      this.say('mad', motor);
+    }
+    const mad = motor.mad > 0;
+    if (mad) motor.mad = Math.max(0, motor.mad - dt);
+    this.along += dt / (mad ? BELT.mad : BELT.calm);
+    if (this.along >= 1) {
+      this.along %= 1;
+      const items = this.belt.map((s) => s.item);
+      this.belt.forEach((s, i) => (s.item = items.at(i - 1)!));
+      // Too quick for the corners.
+      if (mad) for (const [i, s] of this.belt.entries()) if (s.item && this.belt.at(i - 1)!.to !== s.to && this.rng() < 0.3) {
+        this.drop(s.item, s);
+        s.item = null;
+      }
+    }
+    if (mad || this.along < 0.35) return;
+    for (const g of this.groups) if (g.state === 'wait' && g.table && g.guests.every((x) => !x.moving)) for (const s of this.belt) {
+      const i = s.item;
+      if (!i || Math.abs(s.x - g.table.x) > 1 || Math.abs(s.z - g.table.z) > 1) continue;
+      // What they ordered; also when it was typed in a little wrong.
+      const mine = g.guests.some((x, n) => {
+        if (x.got) return false;
+        const bad = wrong(i.on, partsOf(this.menu, x.order));
+        return !bad || (bad === 1 && !wrong(i.on, this.ticketOf(g, n)?.parts ?? []));
+      });
+      if (!mine) continue;
+      s.item = null;
+      this.serve(null, g, i);
+      this.say('grab', s);
+      if ((g.state as Mood) !== 'wait') break;
+    }
+  }
+  /** The truck never stops, but it bends. */
+  private steer(dt: number) {
+    if (this.place.mishap !== 'curve') return;
+    if (!this.bend && this.trouble < 0) {
+      const b = BENDS[Math.floor(this.rng() * BENDS.length)]!;
+      this.bend = { dx: b.dx, dz: b.dz, t: 0 };
+      this.say('warn', { x: this.ground.w / 2, z: this.ground.d / 2 }, { text: b.says });
+    }
+    const b = this.bend;
+    if (!b) return;
+    const was = b.t;
+    b.t += dt;
+    if (was < BEND.warn && b.t >= BEND.warn) this.say('curve', this.desk());
+    if (b.t > BEND.warn) {
+      const k = BEND.push * dt * (this.own.has('matten') ? 0.5 : 1);
+      for (const p of this.players) [p.x, p.z] = [p.x + b.dx * k, p.z + b.dz * k];
+    }
+    if (!this.own.has('matten')) for (const at of BEND.slides) if (was < at && b.t >= at) this.slide(b.dx, b.dz);
+    if (b.t > BEND.end) {
+      this.bend = null;
+      this.trouble = 26 + this.rng() * 14;
+    }
+  }
+  /** Everything loose goes one square that way: onto what is next to it, into somebody's hands, or down. */
+  private slide(dx: number, dz: number) {
+    const list = this.stations.filter((s) => s.item && LOOSE.includes(s.kind)).sort((a, b) => (b.x - a.x) * dx + (b.z - a.z) * dz);
+    for (const s of list) {
+      const i = s.item!;
+      const [x, z] = [s.x + dx, s.z + dz];
+      const to = this.stations.find((o) => o.x === x && o.z === z);
+      if (to) {
+        if (to.item || !LOOSE.includes(to.kind) || (to.kind === 'hatch' && !(isPlate(i) && i.on.length))) continue;
+        to.item = i;
+      } else {
+        if (!this.floorAt(x, z)) continue;
+        const by = this.players.find((p) => !p.item && !p.lead && !p.mode && p.down <= 0 && Math.hypot(p.x - x, p.z - z) < 0.95);
+        if (by) {
+          by.item = i;
+          by.stats.caught++;
+          this.say('catch', by, { text: 'Gefangen!' });
+        } else this.drop(i, { x, z });
+      }
+      s.item = null;
+      s.work = s.caught = 0;
+      s.toss = null;
+    }
+  }
+  private washing(dt: number) {
+    for (const s of this.stations) if (s.kind === 'washer') {
+      if (!this.dirty) s.work = 0;
+      else if ((s.work += dt / 5) >= 1) {
+        s.work = 0;
+        this.dirty--;
+        // She is hungry, too. But she leaves enough to go on.
+        if (this.dishes - this.eaten > 9 && this.rng() < 0.1) {
+          this.eaten++;
+          this.say('burp', s, { text: 'Rülps! Ein Teller weniger.' });
+        } else {
+          this.clean++;
+          this.say('washed', s);
+        }
+      }
+    }
+  }
+
   private heat(dt: number) {
     for (const s of this.stations) {
       if (s.toss !== null) {
@@ -944,7 +1084,7 @@ export class Shift {
       if (s.kind !== 'heat' || !s.item || s.fire) continue;
       const h = HEAT[s.heat!];
       const before = s.item.heat;
-      s.item.heat += dt * (before >= h.done && this.few() ? 0.6 : 1);
+      s.item.heat += dt * (before >= h.done ? (this.few() ? 0.6 : 1) * (this.own.has('uhr') ? 0.6 : 1) : 1);
       const past = (t: number) => before < t && s.item!.heat >= t;
       if (past(h.done)) this.say('done', s);
       if (past(h.black)) {
@@ -986,7 +1126,7 @@ export class Shift {
         }
         if (second?.busy === 'toss' && second.at?.toss !== null) p.busy = 'toss';
       }
-      const speed = still || p.busy ? 0 : SPEED * (p.dash > 0 ? 2.3 : 1) * (p.item?.k === 'dreck' ? 0.92 : 1);
+      const speed = still || p.busy ? 0 : SPEED * (this.own.has('schuhe') ? 1.15 : 1) * (p.dash > 0 ? 2.3 : 1) * (p.item?.k === 'dreck' ? 0.92 : 1);
       const k = Math.min(1, 14 * dt);
       p.vx += (i.x * speed - p.vx) * k;
       p.vz += (i.z * speed - p.vz) * k;
@@ -1031,6 +1171,9 @@ export class Shift {
     for (const p of this.players) this.walls(p);
     this.heat(dt);
     this.mishap(dt);
+    this.ride(dt);
+    this.steer(dt);
+    this.washing(dt);
     for (const g of [...this.groups]) this.host(g, dt);
     for (const t of this.tickets) t.t += dt;
     if (!this.rush && this.time > SHIFT - RUSH) {
