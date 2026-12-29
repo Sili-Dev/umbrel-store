@@ -25,7 +25,7 @@ environment:
     note: Server log verbosity.
 category: developer
 name: Happier
-version: "0.2.29"
+version: "0.2.30"
 tagline: Self-hosted relay and web UI for AI coding agents
 icon: https://raw.githubusercontent.com/happier-dev/happier/main/apps/website/public/icons/icon-512.png
 description: >-
@@ -48,7 +48,7 @@ description: >-
   All session transcripts, prompts, and code context are end-to-end encrypted on
   your devices before reaching this relay, and all server state is stored locally
   in SQLite under your Umbrel app data directory.
-releaseNotes: ""
+releaseNotes: "Updates Happier relay server to 0.2.30. Full release notes: https://github.com/happier-dev/happier/releases/tag/server-stable"
 developer: Happier
 website: https://happier.dev
 dependencies: []

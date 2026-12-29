@@ -12,7 +12,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: happierdev/relay-server:stable-df39da7b4599@sha256:4a40574b2fa700703cdcf0a5ec784d40ea93357a945e94bf3643abd4b15153aa
+    image: happierdev/relay-server:stable-c239aa8416ee@sha256:e986e52aa2ff19aa6aa753ee6232f0fda092074f0a681701ac7d931a93ad9789
     user: "1000:1000"
     init: true
     restart: on-failure
