@@ -12,7 +12,8 @@ every piece.
 
 - **Add** a zip with one folder per piece, or the PDFs of a single piece.
 - **Check** the proposed parts as rows of page thumbnails. Rename a part, cut
-  it in two, join it to its neighbour, or leave pages out.
+  it in two, join it to its neighbour, drag pages to another place (by touch:
+  press and hold first), or leave pages out.
 - **Download** a zip ready for the band's cloud.
 
 All the work happens in your browser: reading the pages, OCR, splitting and

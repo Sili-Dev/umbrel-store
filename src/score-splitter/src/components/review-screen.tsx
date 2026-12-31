@@ -3,11 +3,13 @@
 import { AlertTriangle, ArrowDown, Download, EyeOff, Link2, Scissors, Trash2, Undo2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Brand } from '@/components/brand';
+import { dragPageProps, PageDragLayer } from '@/components/page-drag-layer';
 import { PageLightbox } from '@/components/page-lightbox';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { t } from '@/lib/i18n/en';
 import type { EditOp } from '@/lib/jobs/edit';
 import type { FileView, JobView, PieceView } from '@/lib/jobs/view';
+import { moveByStep, pageOrder } from '@/lib/page-order';
 import { STANDARD_PARTS } from '@/lib/parts/catalog';
 import type { FileClass, Part } from '@/lib/types';
 
@@ -130,12 +132,15 @@ function PageThumb({
   fileId,
   page,
   discarded,
+  movable = false,
   onOpen,
 }: {
   thumb: ReviewProps['thumb'];
   fileId: string;
   page: number;
   discarded: boolean;
+  /** Whether the page can be dragged to another place. */
+  movable?: boolean;
   onOpen(): void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -157,6 +162,7 @@ function PageThumb({
       type="button"
       onClick={onOpen}
       aria-label={t.page.open(page + 1)}
+      {...(movable && { ...dragPageProps(fileId, page), title: t.page.dragHint })}
       style={{ width: THUMB_W, height: THUMB_H }}
       className={`group/thumb relative shrink-0 overflow-hidden rounded-[3px] bg-paper shadow-[0_1px_2px_rgb(0_0_0/0.12),0_4px_12px_-4px_rgb(0_0_0/0.18)] ring-1 ring-black/5 transition-transform duration-150 hover:-translate-y-0.5 ${focusRing} ${discarded ? 'page-struck' : ''}`}
     >
@@ -165,6 +171,7 @@ function PageThumb({
         <img
           src={src}
           alt=""
+          draggable={false}
           decoding="async"
           width={THUMB_W}
           height={THUMB_H}
@@ -274,6 +281,7 @@ function PartGroup({
               fileId={file.id}
               page={page}
               discarded={file.discarded.includes(page)}
+              movable={file.pageCount > 1}
               onOpen={() => onOpen(page)}
             />
           </Fragment>
@@ -489,6 +497,10 @@ export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumb }: Revie
 
   const openFile = open ? job.pieces.flatMap((p) => p.files).find((f) => f.id === open.fileId) : undefined;
   const openPart = openFile?.parts.find((p) => p.pages.includes(open!.page));
+  const openOrder = openFile ? pageOrder(openFile) : [];
+  const openAt = open ? openOrder.indexOf(open.page) : -1;
+  const earlier = open && openFile ? moveByStep(openFile, open.page, -1) : null;
+  const later = open && openFile ? moveByStep(openFile, open.page, 1) : null;
   const openSrc = useThumbSrc(thumb, openFile?.id ?? null, open?.page ?? 0, 1600);
 
   const nextToCheck = useCallback(() => {
@@ -569,16 +581,18 @@ export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumb }: Revie
           </ul>
         )}
 
-        {job.pieces.map((piece) => (
-          <PieceSection
-            key={piece.id}
-            piece={piece}
-            namesId={namesId}
-            onEdit={onEdit}
-            thumb={thumb}
-            onOpen={(fileId, page) => setOpen({ fileId, page })}
-          />
-        ))}
+        <PageDragLayer job={job} onEdit={onEdit}>
+          {job.pieces.map((piece) => (
+            <PieceSection
+              key={piece.id}
+              piece={piece}
+              namesId={namesId}
+              onEdit={onEdit}
+              thumb={thumb}
+              onOpen={(fileId, page) => setOpen({ fileId, page })}
+            />
+          ))}
+        </PageDragLayer>
       </main>
 
       <datalist id={namesId}>
@@ -594,7 +608,12 @@ export function ReviewScreen({ job, onEdit, onDelete, onDownload, thumb }: Revie
           pageCount={openFile.pageCount}
           partName={openPart?.name ?? t.file.kind[openFile.class]}
           discarded={openFile.discarded.includes(open.page)}
-          onStep={(delta) => setOpen({ fileId: openFile.id, page: open.page + delta })}
+          hasPrevious={openAt > 0}
+          hasNext={openAt < openOrder.length - 1}
+          onStep={(delta) => setOpen({ fileId: openFile.id, page: openOrder[openAt + delta] })}
+          movable={openFile.class !== 'score' && openFile.pageCount > 1}
+          onMoveEarlier={earlier && (() => onEdit(earlier))}
+          onMoveLater={later && (() => onEdit(later))}
           onToggleDiscard={() =>
             onEdit({
               op: 'discard',

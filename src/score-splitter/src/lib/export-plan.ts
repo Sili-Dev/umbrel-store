@@ -36,9 +36,11 @@ function keptPages(file: SourceFile, part: Part): number[] {
 }
 
 function allPages(file: SourceFile): number[] | 'all' {
-  // Only a file that needs no page dropped and no page turned is copied as it is.
-  if (file.discarded.length === 0 && !file.rotations) return 'all';
-  return Array.from({ length: file.pageCount }, (_, i) => i).filter((p) => !file.discarded.includes(p));
+  const order =
+    file.class === 'single' && file.parts[0] ? file.parts[0].pages : Array.from({ length: file.pageCount }, (_, i) => i);
+  // Only a file that needs no page dropped, moved or turned is copied as it is.
+  if (file.discarded.length === 0 && !file.rotations && order.every((p, i) => p === i)) return 'all';
+  return order.filter((p) => !file.discarded.includes(p));
 }
 
 /** The files the export zip will contain, in order. Pure: reads no file. */

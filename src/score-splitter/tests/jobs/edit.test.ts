@@ -76,6 +76,46 @@ describe('split', () => {
   });
 });
 
+describe('movePage', () => {
+  const move = (job: Job, page: number, toPartId: string, before: number | null) =>
+    applyEdit(job, { op: 'movePage', fileId: 'f', page, toPartId, before });
+
+  it('reorders within a part', () => {
+    expect(shape(move(base(), 3, 'b', 1))[1]).toEqual(['Solo Cornet', [3, 1, 2]]);
+    expect(shape(move(base(), 1, 'b', null))[1]).toEqual(['Solo Cornet', [2, 3, 1]]);
+  });
+  it('moves a page into another part and keeps it left out', () => {
+    const out = move(applyEdit(base(), { op: 'discard', fileId: 'f', page: 3, discarded: true }), 3, 'c', 4);
+    expect(shape(out)).toEqual([
+      ['Soprano Cornet', [0]],
+      ['Solo Cornet', [1, 2]],
+      ['Timpani', [3, 4]],
+    ]);
+    expect(out.pieces[0].files[0].discarded).toEqual([3]);
+  });
+  it('removes a part that loses its only page', () => {
+    expect(shape(move(base(), 0, 'c', null))).toEqual([
+      ['Solo Cornet', [1, 2, 3]],
+      ['Timpani', [4, 0]],
+    ]);
+  });
+  it('leaves everything alone when a page is put where it is', () => {
+    expect(shape(move(base(), 0, 'a', null))).toEqual(shape(base()));
+    expect(shape(move(base(), 2, 'b', 2))).toEqual(shape(base()));
+  });
+  it('rejects a page, part or place that does not exist', () => {
+    expect(() => move(base(), 9, 'b', null)).toThrow(EditError);
+    expect(() => move(base(), 1, 'nope', null)).toThrow(EditError);
+    expect(() => move(base(), 1, 'b', 4)).toThrow(EditError);
+  });
+  it('never gives two parts the same id when a page is cut off, moved back and cut off again', () => {
+    let job = applyEdit(base(), { op: 'split', fileId: 'f', partId: 'b', atPage: 2 });
+    job = move(job, 2, 'b', null);
+    job = applyEdit(job, { op: 'split', fileId: 'f', partId: 'b', atPage: 2 });
+    expect(new Set(partsOf(job).map((p) => p.id)).size).toBe(5);
+  });
+});
+
 describe('join', () => {
   it('merges a part into the one before it, keeping that name', () => {
     const out = applyEdit(base(), { op: 'join', fileId: 'f', partId: 'b' });
@@ -187,7 +227,7 @@ describe('guards', () => {
   });
 });
 
-it('keeps every page in exactly one part through any sequence of splits and joins', () => {
+it('keeps every page in exactly one part through any sequence of splits, joins and moves', () => {
   let job = makeJob([part('a', 'A', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])]);
   let seed = 42;
   const rand = (n: number) => {
@@ -197,8 +237,18 @@ it('keeps every page in exactly one part through any sequence of splits and join
   for (let i = 0; i < 200; i++) {
     const parts = partsOf(job);
     const target = parts[rand(parts.length)];
+    const other = parts[rand(parts.length)];
+    const kind = rand(97) % 3;
     const op: EditOp =
-      rand(2) === 0
+      kind === 2
+        ? {
+            op: 'movePage',
+            fileId: 'f',
+            page: target.pages[rand(target.pages.length)],
+            toPartId: other.id,
+            before: other.pages[rand(other.pages.length + 1)] ?? null,
+          }
+        : kind === 0
         ? { op: 'split', fileId: 'f', partId: target.id, atPage: target.pages[rand(target.pages.length)] }
         : { op: 'join', fileId: 'f', partId: target.id };
     try {
@@ -206,7 +256,7 @@ it('keeps every page in exactly one part through any sequence of splits and join
     } catch (e) {
       expect(e).toBeInstanceOf(EditError);
     }
-    expect(partsOf(job).flatMap((p) => p.pages)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(partsOf(job).flatMap((p) => p.pages).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(new Set(partsOf(job).map((p) => p.id)).size).toBe(partsOf(job).length);
   }
 });

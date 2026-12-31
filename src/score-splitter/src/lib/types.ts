@@ -25,7 +25,7 @@ export type FileClass = 'score' | 'single' | 'combined';
 
 export type PartFlag = 'fuzzy' | 'long' | 'duplicate' | 'unknown';
 
-/** `pages` are zero-based indexes into the source PDF, contiguous and ascending. */
+/** `pages` are zero-based indexes into the source PDF, in the order they are exported. */
 export type Part = {
   id: string;
   name: string;

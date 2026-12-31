@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-score-splitter
 category: files
 name: Score Splitter
-version: "0.2.0"
+version: "0.3.0"
 tagline: Split band sheet-music scans into one PDF per part
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/score-splitter.svg
 description: >-
@@ -18,10 +18,10 @@ description: >-
   never re-encoded, and work is kept in the browser for a day. The app on
   your Umbrel only hands out its own pages and cannot receive a file.
 releaseNotes: >-
-  All the work now happens in the browser. Files are no longer uploaded to
-  your Umbrel; work in progress is kept in the browser for 24 hours, and the
-  start page lists recent work on this device. The app keeps no data on your
-  Umbrel any more. Uploads from earlier versions are not carried over.
+  Pages can now be moved. Drag a page to another place in its part, or into
+  another part of the same PDF; on a phone or tablet, press and hold it first.
+  The enlarged view has buttons that do the same. The new order is the order
+  of the pages in the downloaded PDFs.
 developer: Sili-Dev
 website: https://github.com/Sili-Dev/umbrel-store
 dependencies: []
