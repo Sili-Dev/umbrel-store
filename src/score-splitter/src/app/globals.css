@@ -225,3 +225,19 @@
   }
 }
 
+
+/* Pages that can be dragged: no text selection, picture menu or native image drag. */
+[data-drag-page] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-dragging] {
+  opacity: 0.35;
+}
+
+[data-dragging-page],
+[data-dragging-page] * {
+  cursor: grabbing !important;
+}

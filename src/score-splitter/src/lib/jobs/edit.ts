@@ -7,6 +7,8 @@ export type EditOp =
   | { op: 'rename'; fileId: string; partId: string; name: string }
   | { op: 'split'; fileId: string; partId: string; atPage: number }
   | { op: 'join'; fileId: string; partId: string }
+  /** Puts a page in front of page `before` of a part, or at that part's end when `before` is null. */
+  | { op: 'movePage'; fileId: string; page: number; toPartId: string; before: number | null }
   | { op: 'discard'; fileId: string; page: number; discarded: boolean }
   | { op: 'discardPart'; fileId: string; partId: string; discarded: boolean }
   | { op: 'setClass'; fileId: string; class: FileClass }
@@ -66,8 +68,8 @@ function setDiscarded(file: SourceFile, pages: number[], discarded: boolean): So
 
 /**
  * Applies one edit and returns the new job; the input is not modified.
- * Splits and joins only move the boundaries between neighbouring parts, so
- * every page stays in exactly one part and in its original order.
+ * Splits and joins only move the boundaries between neighbouring parts, and a
+ * moved page leaves its old place, so every page stays in exactly one part.
  */
 export function applyEdit(job: Job, op: EditOp): Job {
   switch (op?.op) {
@@ -92,11 +94,13 @@ export function applyEdit(job: Job, op: EditOp): Job {
         const at = part.pages.indexOf(op.atPage);
         if (at <= 0) throw new EditError('A part can only be cut between two of its own pages.');
         const head: Part = { ...part, pages: part.pages.slice(0, at) };
+        // Derived, not random: the browser applies this edit too, and a follow-up
+        // edit it sends must name the same part the server created. A page can have
+        // been moved out of the part once named after it, so check that the id is free.
+        let id = `${part.id.split('~')[0]}~${op.atPage}`;
+        while (file.parts.some((p) => p.id === id)) id += `~${op.atPage}`;
         const tail: Part = {
-          // Derived, not random: the browser applies this edit too, and a follow-up
-          // edit it sends must name the same part the server created. No two parts
-          // can start on the same page, so this is unique within the file.
-          id: `${part.id.split('~')[0]}~${op.atPage}`,
+          id,
           name: nextUnknownName(file.parts.map((p) => p.name)),
           pages: part.pages.slice(at),
           confidence: 'low',
@@ -113,6 +117,25 @@ export function applyEdit(job: Job, op: EditOp): Job {
         const before = file.parts[index - 1];
         const merged: Part = { ...before, pages: [...before.pages, ...file.parts[index].pages] };
         return { ...file, parts: reflag([...file.parts.slice(0, index - 1), merged, ...file.parts.slice(index + 1)]) };
+      });
+
+    case 'movePage':
+      return withFile(job, op.fileId, (file) => {
+        ready(file);
+        const target = file.parts[partIndex(file, op.toPartId)];
+        if (!file.parts.some((p) => p.pages.includes(op.page))) throw new EditError('That page is not part of this file.');
+        if (op.before !== null && !target.pages.includes(op.before)) {
+          throw new EditError('That place no longer exists.');
+        }
+        if (op.before === op.page) return file;
+        const parts = file.parts
+          .map((part) => {
+            const pages = part.pages.filter((p) => p !== op.page);
+            if (part === target) pages.splice(op.before === null ? pages.length : pages.indexOf(op.before), 0, op.page);
+            return { ...part, pages };
+          })
+          .filter((part) => part.pages.length > 0);
+        return { ...file, parts: reflag(parts) };
       });
 
     case 'discard':

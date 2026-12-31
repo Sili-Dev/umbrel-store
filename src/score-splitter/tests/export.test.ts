@@ -74,6 +74,11 @@ describe('planExport', () => {
     ]);
   });
 
+  it('exports a reordered single-part file in its new order, without left out pages', () => {
+    expect(planExport(job([file('single', [part('A', [2, 0, 1])])]))[0].pages).toEqual([2, 0, 1]);
+    expect(planExport(job([file('single', [part('A', [2, 0, 1])], { discarded: [0] })]))[0].pages).toEqual([2, 1]);
+  });
+
   it('appends (2) to a duplicate name', () => {
     const j = job([file('combined', [part('Solo Cornet', [0]), part('2nd Cornet', [1]), part('Solo Cornet', [2])])]);
     expect(paths(j)).toEqual([
