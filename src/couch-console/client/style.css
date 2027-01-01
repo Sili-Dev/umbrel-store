@@ -64,7 +64,7 @@ input, textarea { width: 100%; padding: .75em .9em; border: 3px solid var(--ink)
 .ticket code { font: 600 1.05em 'Figtree Variable', sans-serif; overflow-wrap: anywhere; }
 .link { color: #cfe5da; text-decoration: underline; text-underline-offset: .2em; font-size: 1.05em; padding: .3em; }
 .shelf { grid-area: shelf; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2em; min-height: 0; }
-.covers { --w: min(13vw, 24vmin); display: flex; flex-wrap: wrap; justify-content: center; gap: 1vw; max-width: calc(var(--w) * 4 + 4vw); }
+.covers { --w: min(11.2vw, 24vmin); display: flex; flex-wrap: wrap; justify-content: center; gap: 1vw; max-width: calc(var(--w) * 5 + 5vw); }
 .cover { position: relative; container-type: inline-size; width: var(--w); aspect-ratio: 5 / 6; border: 4px solid var(--ink); border-radius: 1.6em; overflow: hidden; transition: transform .18s; padding: 0; transform: scale(.88); box-shadow: 0 .5em 0 var(--felt-dark); }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover b { position: absolute; inset: .55em .3em auto; font-size: 14.5cqw; color: var(--paper); -webkit-text-stroke: .2em var(--ink); paint-order: stroke fill; }

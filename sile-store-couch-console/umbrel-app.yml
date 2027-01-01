@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.29.0"
+version: "0.30.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -12,7 +12,7 @@ description: >-
   anything.
 
 
-  Eight games are included. Stille Kritzelpost (3 to 8 players): write a
+  Nine games are included. Stille Kritzelpost (3 to 8 players): write a
   sentence, draw it, guess what the drawing was, and watch the stories fall
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with items and drifting. Wabbel-Wrestling
@@ -33,11 +33,13 @@ description: >-
   mountain hut, a castle or a bar, for one shift or as a career.
   Foto-Roulette (3 to 8 players): everyone picks lots of their own photos and
   videos on the phone, one after another is drawn at random, and all guess whose
-  it is.
+  it is. Falscher Fuffziger (3 to 8 players): thieves hide among the guests of a
+  museum, copy paintings by hand on the phone and swap them for the originals,
+  while the guards look for whoever does not belong there.
 
 
-  In every game but Stille Kritzelpost and Foto-Roulette you choose whether
-  computers play along, and how many.
+  In every game but Stille Kritzelpost, Foto-Roulette and Falscher Fuffziger you
+  choose whether computers play along, and how many.
 
 
   Photos and videos for Foto-Roulette stay on your Umbrel and are deleted when
@@ -48,6 +50,16 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  A new game: Falscher Fuffziger, for 3 to 8 players. Thieves walk among the
+  guests of a museum, and only their own phone tells them which figure they are.
+  They photograph a painting, copy it by hand on the phone in the WC, swap it and
+  carry the original to the exit. Everybody sees the copy on the big screen, and
+  the worse it is, the more the guests whisper. One or two guards have three wrong
+  arrests before they are fired. Whoever is caught goes on as a ghost. Roles are
+  drawn anew every round.
+
+
+  New in 0.29.0:
   A new game: Foto-Roulette, for 3 to 8 players. Before it starts everyone picks
   as many photos and videos as they like on the phone, up to 50. Each round one is
   drawn at random and shown on the big screen, and everybody guesses whose it is.

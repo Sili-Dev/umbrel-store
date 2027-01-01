@@ -1,6 +1,7 @@
 import type { GameInfo } from './types.ts';
 import drawCover from './draw/cover.svg';
 import fotoCover from './foto/cover.svg';
+import fuffzigerCover from './fuffziger/cover.svg';
 import heroesCover from './heroes/art/cover.webp';
 import huetteCover from './huette/cover.svg';
 import kartCover from './kart/cover.svg';
@@ -88,6 +89,16 @@ export const GAMES: GameInfo[] = [
     cover: fotoCover,
     host: () => import('./foto/host.ts'),
     phone: () => import('./foto/phone.ts'),
+  },
+  {
+    id: 'fuffziger',
+    name: 'Falscher Fuffziger',
+    tagline: 'Diebe unter Museumsgästen: abmalen, austauschen, abhauen. Wer ist hier nicht echt?',
+    min: 3,
+    max: 8,
+    cover: fuffzigerCover,
+    host: () => import('./fuffziger/host.ts'),
+    phone: () => import('./fuffziger/phone.ts'),
   },
 ];
 
