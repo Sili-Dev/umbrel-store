@@ -4,7 +4,7 @@ import { local, token } from '../../lib/store.ts';
 import type { Kind } from './logic.ts';
 
 const SIDE = 1920;
-/** Small pictures for the list: fifty large ones are too much for a phone. */
+/** Small pictures for the list: a hundred large ones are too much for a phone. */
 const THUMB = 200;
 const seat = () => token(local, 'cc-phone');
 

@@ -4,7 +4,7 @@ import type { PlayerInfo } from '../../../shared/protocol.ts';
 export const ROUNDS = [10, 15, 20, 30];
 /** How many pictures everybody needs, and how many they can have: the more, the less anyone can guess what comes. */
 export const LEAST = 3;
-export const MOST = 50;
+export const MOST = 100;
 export const GUESS_MS = 20_000;
 /** How long everybody looks at who tapped whom before the owner is shown. */
 export const TIPS_MS = 2600;
@@ -22,6 +22,8 @@ export interface Item {
   kind: Kind;
   /** Whether the big screen can show it. */
   state: 'new' | 'ok' | 'bad';
+  /** It had its turn, maybe in an earlier game with the same pictures. */
+  seen?: boolean;
 }
 export interface Who { id: number; name: string; color: number }
 interface Stats { right: number; speed: number; fooled: number; caught: number }
@@ -43,6 +45,7 @@ export type FotoView =
   | { phase: 'end'; place: number; points: number; award: Award | null };
 
 const who = ({ id, name, color }: Who): Who => ({ id, name, color });
+const none = (): Stats => ({ right: 0, speed: 0, fooled: 0, caught: 0 });
 const times = (n: number) => `${n} Mal`;
 
 /** All rules of the game. Knows neither the screen nor the files. */
@@ -65,7 +68,7 @@ export class FotoGame {
   /** Who is in the room now. Whoever gave up the seat is gone, and so are their pictures. */
   sync(players: PlayerInfo[], rnd = Math.random) {
     this.here = new Map(players.map((p) => [p.id, p.connected]));
-    for (const p of players) if (!this.person(p.id)) this.people.push({ ...who(p), items: [], ready: false, points: 0, stats: { right: 0, speed: 0, fooled: 0, caught: 0 } });
+    for (const p of players) if (!this.person(p.id)) this.people.push({ ...who(p), items: [], ready: false, points: 0, stats: none() });
     if (this.phase === 'end') return;
     // The picture on the screen stays until its round is over.
     const now = this.phase === 'pick' ? null : this.card;
@@ -137,6 +140,10 @@ export class FotoGame {
       this.next(rnd);
       return true;
     }
+    if (this.phase === 'end' && m.t === 'again' && leader) {
+      this.again();
+      return true;
+    }
     return false;
   }
   /** The big screen tried the file. */
@@ -147,6 +154,15 @@ export class FotoGame {
     }
   }
 
+  /** Back to picking, with the pictures that are already there. */
+  private again() {
+    this.phase = 'pick';
+    this.card = null;
+    // With few pictures there were fewer rounds than chosen.
+    this.rounds = ROUNDS.find((n) => n >= this.rounds)!;
+    this.people = this.people.filter((p) => this.here.has(p.id));
+    for (const p of this.people) Object.assign(p, { ready: false, points: 0, stats: none() });
+  }
   private maybeStart(rnd: () => number) {
     if (this.phase === 'pick' && this.people.length >= 3 && !this.waiting().length) this.start(rnd);
   }
@@ -158,11 +174,19 @@ export class FotoGame {
     this.at = 0;
     this.draw(rnd);
   }
-  /** First the person, then one of their pictures: otherwise whoever brought the most would come all the time. */
+  /**
+   * First the person, then one of their pictures: otherwise whoever brought the most would come all the time.
+   * What everybody knows from an earlier game only comes when nothing new is left.
+   */
   private draw(rnd: () => number) {
     const one = <T>(from: T[]) => from[Math.floor(rnd() * from.length)]!;
-    const owner = one([...new Set(this.pool.map((c) => c.owner))]);
-    const card = one(this.pool.filter((c) => c.owner === owner));
+    const fresh = this.pool.filter((c) => !c.item.seen);
+    const from = fresh.length ? fresh : this.pool;
+    const owner = one([...new Set(from.map((c) => c.owner))]);
+    const card = one(from.filter((c) => c.owner === owner));
+    // Looked up, because after a reload the cards are copies.
+    const item = this.person(owner)?.items.find((i) => i.id === card.item.id);
+    if (item) item.seen = true;
     this.card = card;
     this.pool = this.pool.filter((c) => c !== card);
     this.phase = 'spin';

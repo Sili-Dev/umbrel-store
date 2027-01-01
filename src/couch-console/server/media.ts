@@ -13,12 +13,12 @@ interface File {
 }
 export interface Limits { file: number; all: number; perSeat: number; /** What must stay free on the disk. */ spare: number }
 const GB = 1024 ** 3;
-const LIMITS: Limits = { file: MEDIA_MAX, all: 8 * GB, perSeat: 70, spare: GB };
+export const LIMITS: Limits = { file: MEDIA_MAX, all: 8 * GB, perSeat: 120, spare: GB };
 const NAME = /^[0-9a-f]{32}$/;
 
 /**
- * Photos and videos of the players, for one game. Whoever knows the random name can fetch
- * a file. They are private, so they are deleted when the game is over, and at the latest
+ * Photos and videos of the players, for one game and its repeats. Whoever knows the random name can fetch
+ * a file. They are private, so they are deleted when the game is left, and at the latest
  * when the server starts again.
  */
 export class Media {

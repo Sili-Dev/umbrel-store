@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.30.0"
+version: "0.31.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -43,13 +43,20 @@ description: >-
 
 
   Photos and videos for Foto-Roulette stay on your Umbrel and are deleted when
-  the game is over.
+  you go back to the menu.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Foto-Roulette: the pictures stay until you go back to the menu. After the
+  podium you can play again with the same photos and videos, and add or remove
+  some before. Those nobody has seen yet come first. Everyone can now pick up to
+  100 instead of 50.
+
+
+  New in 0.30.0:
   A new game: Falscher Fuffziger, for 3 to 8 players. Thieves walk among the
   guests of a museum, and only their own phone tells them which figure they are.
   They photograph a painting, copy it by hand on the phone in the WC, swap it and

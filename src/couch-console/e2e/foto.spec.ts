@@ -45,6 +45,7 @@ test('three phones play Foto-Roulette with photos and a video, through reloads',
   await shot(anna, 'foto-pick');
   await anna.locator('.fr-tile.bad .fr-x').click();
   await expect(anna.locator('.fr-tile:not(.fr-add)')).toHaveCount(4);
+  files.length = 0; // without the broken one, which is deleted now
 
   await field(ben).setInputFiles({ name: 'clip.webm', mimeType: 'video/webm', buffer: clip });
   await expect(ben.getByRole('button', { name: 'Noch mindestens 2' })).toBeDisabled();
@@ -100,9 +101,25 @@ test('three phones play Foto-Roulette with photos and a video, through reloads',
   await expect(host.locator('.fr-podium')).toBeVisible();
   await shot(host, 'foto-end'); await shot(anna, 'foto-phone-end');
   expect(files.length).toBeGreaterThan(10);
-  for (const url of new Set(files)) expect((await host.request.get(url)).status()).toBe(404);
-  await anna.getByRole('button', { name: 'Zurück zum Menü' }).click();
+  // The pictures stay for another game, also through a reload, until everybody goes back to the menu.
+  await host.reload();
+  await expect(host.locator('.fr-podium')).toBeVisible();
+  const status = async (url: string) => (await host.request.get(url, { headers: { range: 'bytes=0-0' } })).status();
+  for (const url of new Set(files)) expect(await status(url)).toBe(206);
+  await anna.getByRole('button', { name: 'Nochmal mit diesen Bildern' }).click();
+  await expect(host.locator('.fr-people small')).toHaveText(['4 Bilder', '3 Bilder', '4 Bilder']);
+  await expect(ben.locator('[data-state=ok]')).toHaveCount(3);
+  await expect(ben.locator('[data-state=ok] img')).toHaveCount(1); // one was sent before the reload, two are the same clip and share it
+  await field(ben).setInputFiles({ name: 'more.webm', mimeType: 'video/webm', buffer: clip });
+  await expect(ben.locator('[data-state=ok]')).toHaveCount(4);
+  await shot(ben, 'foto-again');
+  for (const p of all) await p.getByRole('button', { name: /^Fertig mit/ }).click();
+  await expect(host.locator('.foto header p')).toHaveText('Runde 1 von 10');
+  await expect(host.locator('.fr-round.guess')).toBeVisible({ timeout: 20_000 });
+  await anna.getByRole('button', { name: 'Menü' }).click();
+  await anna.getByRole('button', { name: /beenden/i }).click();
   await expect(host.locator('.home')).toBeVisible();
+  for (const url of new Set(files)) await expect.poll(() => status(url)).toBe(404);
 });
 
 test('stopping Foto-Roulette deletes the pictures, and the next game starts empty', async ({ browser }) => {

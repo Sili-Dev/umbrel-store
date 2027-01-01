@@ -45,7 +45,8 @@ function unload(el: HTMLElement | undefined) {
 export default function create(ctx: HostCtx): HostGame {
   const game = FotoGame.restore(ctx.saved, Date.now()) ?? new FotoGame();
   if (!ctx.saved) ctx.media(false);
-  ctx.media(game.phase !== 'end');
+  // Until the game is left: with the same pictures another one can follow.
+  ctx.media(true);
 
   const hint = h('p.unheard', null, 'Für Ton: einmal klicken oder eine Taste drücken');
   const mute = h('button.mute', { onclick: () => sound.toggle(), title: 'Ton an oder aus (M)' });
@@ -101,7 +102,7 @@ export default function create(ctx: HostCtx): HostGame {
     board.replaceChildren(h('div.fr-pick', null,
       title('Sucht eure Bilder aus!', `Nehmt auf dem Handy möglichst viele Fotos und Videos. Daraus wird ${game.rounds} Mal zufällig eines gezogen.`),
       people,
-      h('p.fr-safe', null, 'Die Bilder bleiben auf eurem Umbrel und werden nach dem Spiel gelöscht.')));
+      h('p.fr-safe', null, 'Die Bilder bleiben auf eurem Umbrel und werden gelöscht, sobald ihr das Spiel beendet.')));
   }
   function renderPeople() {
     if (game.phase === 'pick') {
@@ -226,7 +227,7 @@ export default function create(ctx: HostCtx): HostGame {
     board.replaceChildren(h('div.fr-end', null, h('h1', null, all.filter((p) => p.place === 1).map((p) => p.name).join(' und ') + (all[1]?.place === 1 ? ' gewinnen!' : ' gewinnt!')),
       h('div.fr-podium', null, top.map((p) => h(`div.fr-step.p${p.place}` as 'div', null, pawn(p.color), h('b', null, p.name), h('span', null, `${p.points}`)))),
       h('ul.fr-prizes', null, all.map((p, i) => (p.award || i > 2) && h('li', null, pawn(p.color), h('div', null, h('b', null, p.award?.name ?? p.name), h('small', null, p.award ? `${p.name}: ${p.award.why}` : `${p.points} Punkte`))))),
-      h('p.fr-safe', null, 'Alle Bilder sind gelöscht.')));
+      h('p.fr-safe', null, 'Gelöscht wird erst im Menü.')));
   }
 
   /** Brings everything up to date: this screen, the phones, and what a reload finds. */
@@ -240,7 +241,6 @@ export default function create(ctx: HostCtx): HostGame {
       if (game.phase === 'pick') renderPick();
       else if (game.phase === 'spin') renderSpin();
       else if (game.phase === 'end') {
-        ctx.media(false);
         renderEnd();
         play('win');
       } else renderRound();
@@ -270,10 +270,7 @@ export default function create(ctx: HostCtx): HostGame {
 
   return {
     input(id, d) {
-      if (game.phase === 'end') {
-        if (id === ctx.leader() && (d as { t?: string } | null)?.t === 'done') ctx.end();
-        return;
-      }
+      if (game.phase === 'end' && id === ctx.leader() && (d as { t?: string } | null)?.t === 'done') return ctx.end();
       const tips = game.tips.size;
       if (!game.input(id, d, id === ctx.leader(), Date.now())) return;
       if (game.tips.size > tips) play('tip');
