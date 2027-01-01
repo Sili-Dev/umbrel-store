@@ -23,6 +23,8 @@ export interface HostCtx {
   leader(): number | null;
   /** Sends a player (or everyone) their current view. */
   refresh(id?: number): void;
+  /** Lets phones send photos and videos to `/media`, or deletes them all. The end of a game deletes them too. */
+  media(open: boolean): void;
   /** Back to the menu. */
   end(): void;
   /** Keeps a state through a reload of the big screen; it comes back as `saved`. */

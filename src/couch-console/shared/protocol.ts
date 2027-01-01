@@ -7,6 +7,11 @@ export const COLORS = 8;
 /** Close code: a newer tab or screen took this one's place, so do not reconnect. */
 export const REPLACED = 4001;
 
+/** The largest photo or video a phone may send, in bytes. */
+export const MEDIA_MAX = 200 * 1024 * 1024;
+/** What phones may send, and as what the server hands it out: browsers play most MOV files, if nobody calls them that. */
+export const MEDIA_TYPES = new Map([['image/jpeg', 'image/jpeg'], ['video/mp4', 'video/mp4'], ['video/quicktime', 'video/mp4'], ['video/webm', 'video/webm']]);
+
 export interface PlayerInfo {
   id: number;
   name: string;
@@ -22,6 +27,8 @@ export type ToServer =
   | { t: 'leave' }
   | { t: 'kick'; id: number }
   | { t: 'input'; d: unknown }
+  /** From the big screen: phones may send photos and videos, or everything they sent is deleted. */
+  | { t: 'media'; open: boolean }
   | { t: 'view'; id: number; d: unknown };
 
 export type ToClient =

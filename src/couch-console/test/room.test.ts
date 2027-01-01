@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToClient } from '../shared/protocol.ts';
-import { Room, SEAT_MS } from '../server/room.ts';
+import { MEDIA_MS, Room, SEAT_MS } from '../server/room.ts';
 
 let now = 0;
 let room: Room;
@@ -142,5 +142,51 @@ describe('relay', () => {
     for (const m of ['', '{', 'null', '[]', '{"t":"join"}', '{"t":"join","token":5,"name":{}}', '{"t":"__proto__"}', '{"t":"input"}', '{"t":"join","token":"abcdefghij","name":"A","color":"x"}']) c.send(m);
     expect(h.got.filter((m) => m.t === 'input')).toHaveLength(0);
     expect(c.last('seat').me.color).toBe(0);
+  });
+});
+
+describe('photos and videos', () => {
+  const store = { open: vi.fn(), close: vi.fn(), drop: vi.fn() };
+  beforeEach(() => { vi.clearAllMocks(); room = new Room(() => now, store); });
+
+  it('are opened and closed by the big screen alone', () => {
+    const h = host();
+    store.close.mockClear();
+    player(1).send({ t: 'media', open: true });
+    expect(store.open).not.toHaveBeenCalled();
+    h.send({ t: 'media', open: true });
+    expect(store.open).toHaveBeenCalledOnce();
+    h.send({ t: 'media', open: false });
+    expect(store.close).toHaveBeenCalledOnce();
+  });
+  it('survive a reload of the big screen, but not another screen', () => {
+    host().conn.closed();
+    store.close.mockClear();
+    host();
+    expect(store.close).not.toHaveBeenCalled();
+    host('host-token-2', true);
+    expect(store.close).toHaveBeenCalledOnce();
+  });
+  it('go when the big screen stays away', () => {
+    host().conn.closed();
+    store.close.mockClear();
+    now += MEDIA_MS;
+    room.sweep();
+    expect(store.close).not.toHaveBeenCalled();
+    now += 1;
+    room.sweep();
+    expect(store.close).toHaveBeenCalled();
+  });
+  it('go with the seat', () => {
+    const a = player(1);
+    const b = player(2);
+    expect(room.seatOf('player-token-1')).toBe(a.last('seat').me.id);
+    a.send({ t: 'leave' });
+    expect(store.drop).toHaveBeenLastCalledWith(a.last('seat').me.id);
+    expect(room.seatOf('player-token-1')).toBeNull();
+    b.conn.closed();
+    now += SEAT_MS + 1;
+    room.sweep();
+    expect(store.drop).toHaveBeenLastCalledWith(b.last('seat').me.id);
   });
 });

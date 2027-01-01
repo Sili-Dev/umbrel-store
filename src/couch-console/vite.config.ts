@@ -22,6 +22,6 @@ export default defineConfig(({ command }) => ({
     chunkSizeWarningLimit: 900,
     rollupOptions: { input: { index: at('client/index.html'), join: at('client/join.html') } },
   },
-  server: { proxy: { '/ws': { target: 'ws://localhost:3000', ws: true } } },
+  server: { proxy: { '/ws': { target: 'ws://localhost:3000', ws: true }, '/media': 'http://localhost:3000' } },
   test: { root: at('.'), include: ['test/**/*.test.ts'] },
 }));

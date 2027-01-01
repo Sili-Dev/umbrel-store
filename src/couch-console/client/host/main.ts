@@ -20,6 +20,8 @@ let selected = 0;
 let state: 'connecting' | 'taken' | 'lost' | 'ok' = 'connecting';
 /** A game that was running before this page was reloaded. */
 let pending: { id: string; state: unknown } | null = null;
+/** Whether the running game takes photos and videos. */
+let media = false;
 let takeBack = false;
 /** The build to change to as soon as no game is running. */
 let newer: string | null = null;
@@ -35,6 +37,11 @@ const net = connect({
   replaced: () => {},
 });
 const claim = (takeover = false) => net.send({ t: 'host', token: token(tab, 'cc-host'), takeover });
+
+function setMedia(open: boolean) {
+  media = open;
+  net.send({ t: 'media', open });
+}
 
 /** The first person whose phone is reachable runs the menu. */
 const leader = () => players.find((p) => p.connected) ?? null;
@@ -56,6 +63,8 @@ function message(m: ToClient) {
         if (saved && GAMES.some((g) => g.id === saved.id)) pending = saved;
         renderHome();
       }
+      // It may have been said while the connection was down. A game that comes back says it itself.
+      if (!pending) setMedia(media);
       break;
     }
     case 'host-taken':
@@ -139,6 +148,7 @@ async function start(id: string, saved: unknown) {
       players: () => players,
       leader: () => leader()?.id ?? null,
       refresh: (to) => (to === undefined ? sendViews() : sendView(to)),
+      media: setMedia,
       end: () => running === mine && stop(),
       save: (s) => tab.set('cc-game', JSON.stringify({ id, state: s })),
       saved,
@@ -154,6 +164,8 @@ async function start(id: string, saved: unknown) {
 function stop(home = true) {
   running?.game?.destroy();
   running = null;
+  if (state === 'ok') setMedia(false);
+  media = false;
   tab.set('cc-game', null);
   if (!home || (newer && renew(newer))) return;
   renderHome();

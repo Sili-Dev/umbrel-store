@@ -2,9 +2,11 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { REPLACED, type ToClient } from '../shared/protocol.ts';
+import { Media } from './media.ts';
 import { Room } from './room.ts';
 
 const TYPES: Record<string, string> = {
@@ -18,19 +20,23 @@ const TYPES: Record<string, string> = {
 const BEAT_MS = 4000;
 const MAX_MESSAGE = 1024 * 1024;
 
-export async function startServer(port: number, dist: string) {
+export async function startServer(port: number, dist: string, mediaDir = join(tmpdir(), `couch-console-${process.pid}`)) {
   const root = resolve(dist);
   // Missing if the pages were never built, as with `npm run dev`.
   const build = (await readFile(join(root, 'build.txt'), 'utf8').catch(() => '')).trim();
+  const media = new Media(mediaDir);
+  await media.tidy();
+  const room = new Room(Date.now, media);
   const http = createServer(async (req, res) => {
     const end = (code: number, text: string) => res.writeHead(code, { 'content-type': 'text/plain' }).end(text);
-    if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'Method not allowed');
     let path: string;
     try {
       path = decodeURIComponent((req.url ?? '/').split('?')[0]!);
     } catch {
       return end(404, 'Not found');
     }
+    if (path === '/media' || path.startsWith('/media/')) return media.handle(req, res, path, (t) => room.seatOf(t));
+    if (req.method !== 'GET' && req.method !== 'HEAD') return end(405, 'Method not allowed');
     if (path === '/health') return end(200, 'ok');
     if (path === '/') path = '/index.html';
     if (path === '/join' || path === '/join/') path = '/join.html';
@@ -49,7 +55,6 @@ export async function startServer(port: number, dist: string) {
     createReadStream(file).on('error', () => res.destroy()).pipe(res);
   });
 
-  const room = new Room();
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: MAX_MESSAGE });
   const alive = new WeakSet<WebSocket>();
   wss.on('connection', (ws) => {
@@ -68,6 +73,8 @@ export async function startServer(port: number, dist: string) {
     ws.on('close', conn.closed);
     ws.on('error', () => ws.terminate());
   });
+  // A long video over a slow Wi-Fi.
+  http.requestTimeout = 30 * 60_000;
   const beat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!alive.has(ws)) {
@@ -86,6 +93,7 @@ export async function startServer(port: number, dist: string) {
     port: (http.address() as AddressInfo).port,
     close: () => {
       clearInterval(beat);
+      media.close();
       for (const ws of wss.clients) ws.terminate();
       wss.close();
       http.close();
