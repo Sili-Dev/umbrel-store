@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 480" preserveAspectRatio="xMidYMid slice">
+  <rect width="400" height="480" fill="#35d0c8"/>
+  <g fill="#2bbdb5"><path d="M200 290L-60 130V0h110zM200 290L150-20h110zM200 290L350-20h110v130zM200 290l300-60v130zM200 290l260 190v60H330zM200 290l40 250H120zM200 290L10 540h-90V430zM200 290l-280 40V220z"/></g>
+  <g stroke="#13271f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="rotate(-15 110 260)"><path d="M36 150h150v186H36z" fill="#fffdf6"/><path d="M52 166h118v118H52z" fill="#ff8cc0"/><path d="M84 284c0-8 8-12 12-22 5-10 6-18 6-26h18c0 8 1 16 6 26 4 10 12 14 12 22z" fill="#b086ff"/><circle cx="111" cy="222" r="19" fill="#b086ff"/></g>
+    <g transform="rotate(14 290 260)"><path d="M214 150h150v186H214z" fill="#fffdf6"/><path d="M230 166h118v118H230z" fill="#4f97ff"/><path d="M230 284v-26l36-44 32 38 18-20 32 34v18z" fill="#a5d93f"/><circle cx="318" cy="194" r="12" fill="#ffc928"/></g>
+    <path d="M96 288h56l20-32h56l20 32h56c10 0 16 6 16 16v106c0 10-6 16-16 16H96c-10 0-16-6-16-16V304c0-10 6-16 16-16z" fill="#ff5a47"/>
+    <circle cx="200" cy="354" r="52" fill="#fffdf6"/><circle cx="200" cy="354" r="36" fill="#13271f"/>
+    <path d="M272 308h24" fill="none" stroke="#fffdf6" stroke-width="10"/>
+  </g>
+  <path d="M187 343c0-20 28-20 28-2 0 12-15 11-15 22M200 375v1" fill="none" stroke="#ffc928" stroke-width="8" stroke-linecap="round"/>
+</svg>

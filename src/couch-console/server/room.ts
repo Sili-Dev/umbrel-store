@@ -2,6 +2,11 @@ import { COLORS, MAX_PLAYERS, NAME_MAX, type PlayerInfo, type ToClient } from '.
 
 /** How long an unreachable phone keeps its seat. */
 export const SEAT_MS = 10 * 60_000;
+/** How long photos and videos wait for the big screen to come back. */
+export const MEDIA_MS = 5 * 60_000;
+
+/** Where the photos and videos are, see media.ts. */
+export interface Store { open(): void; close(): void; drop(seat: number): void }
 
 interface Conn {
   send: (m: ToClient) => void;
@@ -26,9 +31,13 @@ export class Room {
   private phones = new Set<Conn>();
   private nextId = 1;
   private now: () => number;
+  private store: Store | null;
+  private lastHost = '';
+  private hostGoneAt = 0;
 
-  constructor(now: () => number = Date.now) {
+  constructor(now: () => number = Date.now, store: Store | null = null) {
     this.now = now;
+    this.store = store;
   }
 
   connect(send: (m: ToClient) => void, close: () => void) {
@@ -41,9 +50,16 @@ export class Room {
 
   /** Frees the seats of phones that stayed away too long. */
   sweep() {
-    const before = this.seats.length;
-    this.seats = this.seats.filter((s) => s.conn || this.now() - s.goneAt <= SEAT_MS);
-    if (this.seats.length !== before) this.changed();
+    const gone = this.seats.filter((s) => !s.conn && this.now() - s.goneAt > SEAT_MS);
+    for (const s of gone) this.store?.drop(s.id);
+    this.seats = this.seats.filter((s) => !gone.includes(s));
+    if (gone.length) this.changed();
+    if (!this.host && this.now() - this.hostGoneAt > MEDIA_MS) this.store?.close();
+  }
+
+  /** Whose token this is. */
+  seatOf(token: string) {
+    return this.seats.find((s) => s.token === token)?.id ?? null;
   }
 
   private receive(conn: Conn, text: string) {
@@ -57,6 +73,7 @@ export class Room {
 
     if (this.host?.conn === conn) {
       if (m.t === 'kick') this.remove(this.seats.find((s) => s.id === m.id));
+      if (m.t === 'media') m.open === true ? this.store?.open() : this.store?.close();
       if (m.t === 'view') this.seats.find((s) => s.id === m.id)?.conn?.send({ t: 'view', d: m.d });
       return;
     }
@@ -84,6 +101,7 @@ export class Room {
     this.phones.delete(conn);
     if (this.host?.conn === conn) {
       this.host = null;
+      this.hostGoneAt = this.now();
       this.tellPhones();
       return;
     }
@@ -98,6 +116,9 @@ export class Room {
     const old = this.host;
     if (old && old.token !== token && !takeover) return conn.send({ t: 'host-taken' });
     this.host = { conn, token };
+    // Another screen knows nothing of the game these belong to.
+    if (this.lastHost !== token) this.store?.close();
+    this.lastHost = token;
     if (old) {
       old.conn.send({ t: 'host-lost' });
       old.conn.close();
@@ -153,6 +174,7 @@ export class Room {
 
   private remove(seat: Seat | undefined) {
     if (!seat) return;
+    this.store?.drop(seat.id);
     this.seats = this.seats.filter((s) => s !== seat);
     this.changed();
     for (const p of this.phones) if (!this.seats.some((s) => s.conn === p)) this.noSeat(p);

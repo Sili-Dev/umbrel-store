@@ -8,3 +8,6 @@ services:
     read_only: true
     ports:
       - "4774:3000"
+    # Photos and videos of a running Foto-Roulette; deleted when it is over.
+    volumes:
+      - /data

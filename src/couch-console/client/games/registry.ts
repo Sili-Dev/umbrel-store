@@ -1,5 +1,6 @@
 import type { GameInfo } from './types.ts';
 import drawCover from './draw/cover.svg';
+import fotoCover from './foto/cover.svg';
 import heroesCover from './heroes/art/cover.webp';
 import huetteCover from './huette/cover.svg';
 import kartCover from './kart/cover.svg';
@@ -77,6 +78,16 @@ export const GAMES: GameInfo[] = [
     cover: huetteCover,
     host: () => import('./huette/host.ts'),
     phone: () => import('./huette/phone.ts'),
+  },
+  {
+    id: 'foto',
+    name: 'Foto-Roulette',
+    tagline: 'Eure Fotos und Videos auf dem großen Bildschirm. Von wem ist das bloß?',
+    min: 3,
+    max: 8,
+    cover: fotoCover,
+    host: () => import('./foto/host.ts'),
+    phone: () => import('./foto/phone.ts'),
   },
 ];
 

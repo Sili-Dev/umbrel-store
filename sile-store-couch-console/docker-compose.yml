@@ -6,7 +6,8 @@ services:
       APP_HOST: sile-store-couch-console_web_1
       APP_PORT: 3000
       # Disabled so guests can join by scanning the QR code, without the Umbrel
-      # password. The app holds no personal data and stores nothing.
+      # password. Photos and videos of Foto-Roulette have random names, and are
+      # deleted when the game is over.
       PROXY_AUTH_ADD: "false"
 
   web:
@@ -15,3 +16,6 @@ services:
     restart: on-failure
     init: true
     read_only: true
+    volumes:
+      # Photos and videos of a running Foto-Roulette, nothing else.
+      - ${APP_DATA_DIR}/data:/data

@@ -186,7 +186,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t couch-console:smoke src/couch-console
-      - run: docker run -d --name cc --init --read-only -p 3000:3000 couch-console:smoke
+      - run: docker run -d --name cc --init --read-only -v /data -p 3000:3000 couch-console:smoke
       - name: Wait until it answers
         run: |
           for i in $(seq 1 30); do curl -fs http://localhost:3000/health > /dev/null && exit 0; sleep 1; done
@@ -199,6 +199,7 @@ jobs:
             -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' http://localhost:3000/ws > ws.txt || true
           grep -a '101 Switching Protocols' ws.txt
           test "$(docker exec cc id -u)" != 0
+          docker exec cc sh -c 'touch /data/x && rm /data/x'
 
   # Pull the pinned Happier image and verify /ready, /health, /v1/features, Web UI, and non-root UID.
   happier-smoke:

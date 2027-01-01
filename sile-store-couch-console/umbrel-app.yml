@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.28.0"
+version: "0.29.0"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -12,7 +12,7 @@ description: >-
   anything.
 
 
-  Seven games are included. Stille Kritzelpost (3 to 8 players): write a
+  Eight games are included. Stille Kritzelpost (3 to 8 players): write a
   sentence, draw it, guess what the drawing was, and watch the stories fall
   apart. Seifenkisten-Cup (1 to 8 players, four at a time): a 3D kart race on
   a split screen with items and drifting. Wabbel-Wrestling
@@ -31,16 +31,32 @@ description: >-
   players, all together): run a restaurant, from the chopping board to the till,
   in a kebab shop, a pizzeria, a steakhouse, a snack truck, a sushi bar, a
   mountain hut, a castle or a bar, for one shift or as a career.
+  Foto-Roulette (3 to 8 players): everyone picks lots of their own photos and
+  videos on the phone, one after another is drawn at random, and all guess whose
+  it is.
 
 
-  In every game but Stille Kritzelpost you choose whether computers play along,
-  and how many.
+  In every game but Stille Kritzelpost and Foto-Roulette you choose whether
+  computers play along, and how many.
+
+
+  Photos and videos for Foto-Roulette stay on your Umbrel and are deleted when
+  the game is over.
 
 
   The app is in German. It asks for no Umbrel password, so everyone in your
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  A new game: Foto-Roulette, for 3 to 8 players. Before it starts everyone picks
+  as many photos and videos as they like on the phone, up to 50. Each round one is
+  drawn at random and shown on the big screen, and everybody guesses whose it is.
+  Fast and right brings the most points, and whoever owns the picture earns points
+  for every wrong guess. The pictures stay on your Umbrel and are deleted after the
+  game.
+
+
+  New in 0.28.0:
   Volle Hütte: taking orders is much simpler, in every place. Guests say clearly
   what they want, and it is highlighted on the phone. One tap on the dish or
   drink, now with pictures, is the whole order; extra wishes and how a steak
