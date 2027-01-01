@@ -35,11 +35,11 @@ export function cleanStrokes(raw: unknown): Stroke[] | null {
   return out;
 }
 
-export function drawStroke(g: CanvasRenderingContext2D, s: Stroke, points = Infinity) {
+export function drawStroke(g: CanvasRenderingContext2D, s: Stroke, points = Infinity, widths = WIDTHS) {
   const n = Math.min(s.p.length, points * 2);
   if (n < 2) return;
   g.strokeStyle = g.fillStyle = INKS[s.c]!;
-  g.lineWidth = WIDTHS[s.w]!;
+  g.lineWidth = widths[s.w]!;
   g.lineCap = g.lineJoin = 'round';
   g.beginPath();
   const at = (i: number) => s.p[i]!;
