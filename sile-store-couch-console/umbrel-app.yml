@@ -2,7 +2,7 @@ manifestVersion: 1
 id: sile-store-couch-console
 category: media
 name: Couch Console
-version: "0.29.0"
+version: "0.29.1"
 tagline: A party console for your living room, with phones as controllers
 icon: https://raw.githubusercontent.com/Sili-Dev/umbrel-store/main/assets/couch-console.svg
 description: >-
@@ -48,6 +48,11 @@ description: >-
   home network can join. If a phone cannot find the page, enter the IP address
   of your Umbrel below the QR code.
 releaseNotes: >-
+  Fixed: in Foto-Roulette no photo or video could be uploaded after updating from
+  an older version.
+
+
+  New in 0.29.0:
   A new game: Foto-Roulette, for 3 to 8 players. Before it starts everyone picks
   as many photos and videos as they like on the phone, up to 50. Each round one is
   drawn at random and shown on the big screen, and everybody guesses whose it is.

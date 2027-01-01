@@ -33,6 +33,7 @@ jobs:
               - ".github/workflows/**"
             couch-console:
               - "src/couch-console/**"
+              - "sile-store-couch-console/**"
               - ".github/workflows/**"
             happier:
               - "sile-store-happier/**"
@@ -186,7 +187,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t couch-console:smoke src/couch-console
-      - run: docker run -d --name cc --init --read-only -v /data -p 3000:3000 couch-console:smoke
+      # With the store's own compose file, and no data folder, as after an update on Umbrel.
+      - name: Start it as Umbrel does
+        env:
+          APP_DATA_DIR: ${{ runner.temp }}/app-data
+        run: |
+          cat > "$RUNNER_TEMP/smoke.yml" <<'EOF'
+          services:
+            app_proxy:
+              image: couch-console:smoke
+            web:
+              image: couch-console:smoke
+              container_name: cc
+              ports: ["3000:3000"]
+          EOF
+          docker compose -p smoke -f sile-store-couch-console/docker-compose.yml -f "$RUNNER_TEMP/smoke.yml" up -d --pull never web
       - name: Wait until it answers
         run: |
           for i in $(seq 1 30); do curl -fs http://localhost:3000/health > /dev/null && exit 0; sleep 1; done

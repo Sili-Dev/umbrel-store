@@ -17,5 +17,11 @@ services:
     init: true
     read_only: true
     volumes:
-      # Photos and videos of a running Foto-Roulette, nothing else.
-      - ${APP_DATA_DIR}/data:/data
+      # Photos and videos of a running Foto-Roulette, nothing else. Not in
+      # APP_DATA_DIR: an app update does not create new folders there, so Docker
+      # would, for root, and the server could not write. A volume gets its owner
+      # from the image.
+      - media:/data
+
+volumes:
+  media:

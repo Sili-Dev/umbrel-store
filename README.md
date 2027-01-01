@@ -30,6 +30,9 @@ scripts/validate.ps1          # sanity-check the store before pushing
   provides the proxy itself; you only set those two variables.
 - Persist data under `${APP_DATA_DIR}` — anything else is lost on update.
   Other useful variables: `${APP_PASSWORD}`, `${APP_SEED}`, `${DEVICE_DOMAIN_NAME}`, `${TZ}`.
+- An update copies `docker-compose.yml`, `umbrel-app.yml`, hooks and templates, but
+  no new folders. If an app gets its first `data/` in an update, Docker creates it
+  for root, and a container with another user cannot write there.
 - Pin images by digest (`image:tag@sha256:…`) so every install gets the same build.
   Get one with `docker buildx imagetools inspect image:tag`.
 
