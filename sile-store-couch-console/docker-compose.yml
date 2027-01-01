@@ -7,7 +7,7 @@ services:
       APP_PORT: 3000
       # Disabled so guests can join by scanning the QR code, without the Umbrel
       # password. Photos and videos of Foto-Roulette have random names, and are
-      # deleted when the game is over.
+      # deleted when the game is left.
       PROXY_AUTH_ADD: "false"
 
   web:

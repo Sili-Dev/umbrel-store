@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { FotoGame, GUESS_MS, TIPS_MS } from '../client/games/foto/logic.ts';
+import { FotoGame, GUESS_MS, MOST, TIPS_MS } from '../client/games/foto/logic.ts';
+import { LIMITS } from '../server/media.ts';
 
 const P = (id: number, connected = true) => ({ id, name: `P${id}`, color: id, connected });
 const file = (who: number, n: number) => `${who}${String(n).padStart(2, '0')}`.padStart(32, '0');
@@ -51,6 +52,13 @@ describe('picking', () => {
     let n = 0;
     while (g.phase !== 'end') { n++; g.skip(); }
     expect(n).toBe(10);
+  });
+  it('takes 100 pictures from everybody, and a few more that turn out to be broken', () => {
+    expect(MOST).toBe(100);
+    pick(1, 110);
+    expect(g.good(g.person(1)!)).toHaveLength(110);
+    // A file is on the server before the game knows of it.
+    expect(LIMITS.perSeat).toBeGreaterThan(110);
   });
   it('draws everybody about equally often, however much they brought', () => {
     const came = [0, 0, 0, 0];
@@ -186,5 +194,51 @@ describe('a round', () => {
     expect(back.deadline).toBe(90_000 + GUESS_MS - 5000);
     for (const i of [1, 2, 3]) expect(back.view(i, false)).toEqual(g.view(i, false));
     expect(FotoGame.restore({ v: 0 }, 0)).toBeNull();
+  });
+});
+
+describe('once more', () => {
+  const finish = () => { while (g.phase !== 'end') g.skip(); };
+  const again = (id = 1) => send(id, { t: 'again' });
+  it('keeps the pictures and the chosen rounds, and starts from zero', () => {
+    send(1, { t: 'rounds', n: 10 });
+    pick(1); pick(2); pick(3);
+    expect(again()).toBe(false);
+    g.show(0);
+    const { owner } = g.card!;
+    const guesser = [1, 2, 3].find((i) => i !== owner)!;
+    send(guesser, { t: 'tip', at: 0, on: owner });
+    g.tick(GUESS_MS); g.tick(GUESS_MS + TIPS_MS);
+    expect(g.person(guesser)!.points).toBeGreaterThan(0);
+    send(1, { t: 'next', at: 0 });
+    finish();
+    expect(again(2)).toBe(false);
+    expect(again()).toBe(true);
+    expect([g.phase, g.rounds]).toEqual(['pick', 10]);
+    expect(g.ranking().map((r) => [r.points, r.award])).toEqual([[0, null], [0, null], [0, null]]);
+    expect(g.waiting()).toHaveLength(3);
+    expect(g.people.map((p) => g.good(p).length)).toEqual([3, 3, 3]);
+    for (const i of [1, 2, 3]) send(i, { t: 'ready', on: true });
+    expect([g.phase, g.at, g.pool.length]).toEqual(['spin', 0, 8]);
+  });
+  it('shows what nobody has seen first, also after a reload', () => {
+    send(1, { t: 'rounds', n: 10 });
+    pick(1, 7); pick(2, 7); pick(3, 7);
+    g = FotoGame.restore(JSON.parse(JSON.stringify(g.snapshot(0))), 0)!;
+    g.sync([P(1), P(2), P(3)]);
+    const seen = new Set<string>();
+    const play = () => { while (g.phase !== 'end') { seen.add(g.card!.item.id); g.skip(); } };
+    play();
+    again();
+    for (const i of [1, 2, 3]) send(i, { t: 'ready', on: true });
+    play();
+    expect(seen.size).toBe(20);
+  });
+  it('goes on without whoever left after the end, and with whoever came', () => {
+    pick(1); pick(2); pick(3);
+    finish();
+    g.sync([P(1), P(2), P(4)]);
+    again();
+    expect(g.people.map((p) => p.id)).toEqual([1, 2, 4]);
   });
 });

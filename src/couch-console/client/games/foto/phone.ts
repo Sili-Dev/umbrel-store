@@ -142,13 +142,14 @@ export default function create(ctx: PhoneCtx): PhoneGame {
   function end(v: Extract<FotoView, { phase: 'end' }>) {
     ctx.root.replaceChildren(h('div.page', null, h('h1', null, v.place === 1 ? 'Gewonnen!' : `Platz ${v.place}`), h('p.fr-won', null, `${v.points} Punkte`),
       v.award && h('p', null, `${v.award.name}: ${v.award.why}`),
-      h('p', null, 'Deine Bilder sind gelöscht.'),
-      leads && h('button.slab.go', { onclick: () => ctx.send({ t: 'done' }) }, 'Zurück zum Menü')));
+      h('p', null, 'Deine Bilder werden gelöscht, sobald es zurück ins Menü geht.'),
+      leads && h('button.slab.go', { onclick: () => ctx.send({ t: 'again' }) }, 'Nochmal mit diesen Bildern'),
+      leads && h('button.slab', { onclick: () => ctx.send({ t: 'done' }) }, 'Zurück zum Menü')));
   }
-  function clean() {
-    for (const m of mine) m.stop.abort();
-    mine = [];
-    thumbs.clear();
+  /** Stops what is still on its way. The rest keeps its small picture for another game. */
+  function halt() {
+    for (const m of mine) if (!m.id) m.stop.abort();
+    mine = mine.filter((m) => m.id);
   }
 
   return {
@@ -163,7 +164,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
       view = v;
       leads = leader;
       if (v.phase === 'pick') return pick();
-      clean();
+      halt();
       if (v.phase === 'guess') guess(v);
       else if (v.phase === 'reveal') reveal(v);
       else if (v.phase === 'end') end(v);
@@ -171,7 +172,7 @@ export default function create(ctx: PhoneCtx): PhoneGame {
     },
     destroy() {
       gone = true;
-      clean();
+      halt();
       field.remove();
     },
   };
